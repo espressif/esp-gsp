@@ -1,22 +1,22 @@
 {
   "product": "gspc-browser",
-  "version": "0.11.3",
+  "version": "0.12.0",
   "api_version": 1,
   "config": {
     "abi_version": 4,
     "schema_version": 2
   },
-  "source_commit": "c2440f3138d551a7a46de3b5420eb19db03475c4",
+  "source_commit": "35014d4b0a840463c503468298a831e436f92732",
   "files": {
-    "package.json": "4cfdee697575bfb47bb0b92c193d325c99f7ea55d7450e58b6b19f64bddb821c",
+    "package.json": "2e53ed6f94dd28bfe9670a03721cee54ead2def02b82333fe881c4d4e9289810",
     "README.md": "74f123b865c74736ea9c000efff8840be600cf9101811afa9efe47ae137edd4c",
     "node.js": "7b1d4f23e9ee534b0e515761816b1b9e0f461f28a564abcf48d1030cfabed73a",
     "node-worker.js": "6b2cd0a862fbf4dfbfb16e9a9798b73c18b4403eadde5d7b877062eee5498bac",
     "pkg/gspc_wasm.js": "ee9a33b043827db1ab4fbbae79578570d1f1f650b4527e8a423bb5b46d865720",
-    "pkg/gspc_wasm_bg.wasm": "8ea8c45efa5b1a1700a548fe912cc39dde00cf32b550a7ef650ba6ade4fe2fe3",
+    "pkg/gspc_wasm_bg.wasm": "7fc124ae0d0f32a63708a7274058245c8faefc6bdb4f645722e9134c6ca1423c",
     "pkg/gspc_wasm.d.ts": "451eddd35192eb541d6710db1616815e8942d25a9e4a2648519800e62993068b",
     "pkg/gspc_wasm_bg.wasm.d.ts": "4f49fddfd463487fbfac58ffe10af75814c1c26c283c8058684f7c65c8e6f3d3",
-    "pkg/package.json": "c8fc3989a31dc196e0920c6e5200f68f9d080455d91ef9a0cf0c4b3e29f8eddb",
+    "pkg/package.json": "0badef4477565e72bb9212530acff78e104b14b036d0eb4ee6fe99b7cdf170ab",
     "web/index.js": "8738532ff8f2763245a8556eefb492d91e51f801a92b59d057b474cc7a5add30",
     "web/index.d.ts": "18fe6c948280899d6660f09c2eb5c9f694c50d9fd7e5b24b38545c9288c00f5d",
     "web/worker.js": "cbc8d8422ea49923820bfe0f746c257bf39beb43ae425630a2a9ba56afb9a959",
