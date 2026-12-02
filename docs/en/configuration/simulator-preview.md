@@ -29,7 +29,17 @@ invoking through the manager, substitute
 
 ## Interactive browser preview
 
-Start the simulator with no frame limit to keep the preview running:
+From the project root, pack the [Getting Started scene](../getting-started.md#3-add-a-scene)
+with your project's GSPC. If you already built the UI bundle, skip this step
+and use its path in place of `app.gspb`.
+
+```sh
+gspc pack scenes/main.json --deployable -o app.gspb
+```
+
+If the tool manager supplies GSPC, replace `gspc` with
+`python -m gsp.execute --version '<GSPC version>' gspc`, using the compiler
+version in `.gspc_version`. Start the preview with no frame limit.
 
 ```sh
 gsp_sim_host --bundle app.gspb --frames 0
@@ -100,9 +110,10 @@ python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py \
 On Windows, use a compiler developer terminal and `C:/path/to/tool.exe`
 paths. The native build does not require an active ESP-IDF environment or
 the compiler/simulator implementation sources.
-The host must support `--ready-file` and advertise
-`dynamic_backend_abi_version: 1`; older simulators cannot run the default
-shared-library workflow.
+The runner uses `--ready-file` in both modes. It loads the Backend shared
+library on hosts that support dynamic Backend ABI 1 and shared-library loading.
+When the host reports `dynamic_backend_loader_supported: false`, the runner
+starts the Socket Backend automatically.
 
 For your own C UI sources, create a `pc/` project using the
 [bridge CMake example](../../../tools/sim_bridge/README.md#add-your-own-application),

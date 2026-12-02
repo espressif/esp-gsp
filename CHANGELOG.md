@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.11.0
+
+Use with GSPC 0.12.0, simulator 1.11.0 and Studio 0.14.0. Configuration ABI remains 4.
+Use esp_display_present 1.2.4 for partial redraw recovery after cancelled or rejected frames.
+
+- Animate layered artwork with timelines, two-bone IK, raster warp grids and local alpha masks. Spring tracks restart from the current pose, and paused blends and springs resume in place.
+- Align wrapped labels, ellipsize the last visible line, narrow text redraws and repaint repeated text updates in template widgets. Dynamic text can use PSRAM, and GFB 1.3 supports lossless glyph compression.
+- Reduce RGB blending and PNG decode costs, and avoid repeated scene scans on partial redraws. Layered DIRECT redraws use in-place bands on ESP32-P4/S31 (RGB565 and RGB888) or optional RGB565 staging on ESP32-S3.
+- Schedule media and timers by deadline, report exhausted timer capacity, refresh decoded image slots and preserve the active UI when an LCD pause times out.
+- Let swipes skip utility scenes, validate goto requests and cancel pending swipes on explicit navigation or runtime disable.
+- Resolve viewport targets by name or index and handle scene changes during cancellation. Apply actions in order, let input take over existing tweens, preserve additive motion and clamp animated values to their rendering limits.
+- Bind list components once in native simulator previews and validate callbacks from recycled rows.
+- Check project diagnostics and bundle budgets with `gspc verify`, preview interactions in the simulator and [reload UI bundles over native USB](examples/usage/device_live_reload/README.md).
+
 ## 1.10.4
 
 Use with GSPC 0.11.3 and simulator 1.10.4. Configuration ABI 4 and resource formats are unchanged.

@@ -237,7 +237,7 @@ esp_gsp_err_t esp_gsp_get_visible(esp_gsp_handle_t gsp, uint16_t bind, bool *out
 
 ### `esp_gsp_get_toggle()`
 
-Logical state of a toggle's value bind (the knob tweens 0..100; >= 50 reads as ON so a mid-animation read reports the target side). Checkbox/radio store plain 0/1 — read those with esp_gsp_get_value.
+Logical state of a toggle's value bind. Taps publish their target before the knob animation starts. esp_gsp_get_value reads its current 0..100 position. Checkbox/radio use plain 0/1 values.
 
 - **Header:** `include/esp_gsp.h`
 - **Return type:** `esp_gsp_err_t`
@@ -806,7 +806,7 @@ esp_gsp_err_t esp_gsp_drawer_is_open(esp_gsp_handle_t gsp, gsp_component_key_t k
 
 ### `esp_gsp_goto_scene()`
 
-Switches scenes (multi-scene bundles) with an optional transition. Use ESP_GSP_CROSS_FADE to blend overlapping scenes, or ESP_GSP_FADE_THROUGH_BLACK to dim the old scene fully to black before revealing the new scene. Strip displays can render fade-through-black incrementally without full-screen snapshots; cross-fade still requires both scene snapshots. If no visual path is available, the scene still switches safely. Safe from any task; also invoked automatically by `goto` actions and swipe navigation.
+Switches scenes (multi-scene bundles) with an optional transition. Use ESP_GSP_CROSS_FADE to blend overlapping scenes, or ESP_GSP_FADE_THROUGH_BLACK to dim the old scene fully to black before revealing the new scene. Strip displays can render fade-through-black incrementally without full-screen snapshots; cross-fade still requires both scene snapshots. If no visual path is available, the scene still switches safely. Returns ESP_GSP_ERR_NOT_FOUND if scene_id is outside the loaded Bundle. An invalid transition returns ESP_GSP_ERR_INVALID_ARG. Safe from any task.
 
 - **Header:** `include/esp_gsp.h`
 - **Return type:** `esp_gsp_err_t`
@@ -817,7 +817,7 @@ esp_gsp_err_t esp_gsp_goto_scene(esp_gsp_handle_t gsp, uint16_t scene_id, esp_gs
 
 ### `esp_gsp_set_swipe_enabled()`
 
-Enables or disables horizontal swipe scene navigation at runtime. Multi-scene bundles enable swipes by default (`disable_swipe=false` in esp_gsp_config_t); this mirrors that flag. The default classifier locks only when horizontal travel clearly dominates vertical travel. Release commits after a one-fifth-screen pull, or after a shorter deliberate fling; tiny fast movements remain below the fling-distance guard. Safe from any task.
+Enables or disables horizontal swipe scene navigation at runtime. Multi-scene bundles enable swipes by default (`disable_swipe=false` in esp_gsp_config_t). When the UI task observes the disabled state, it cancels any scene swipe that has not yet committed. The default classifier locks only when horizontal travel clearly dominates vertical travel. Release commits after a one-fifth-screen pull, or after a shorter deliberate fling; tiny fast movements remain below the fling-distance guard. Safe from any task.
 
 - **Header:** `include/esp_gsp.h`
 - **Return type:** `esp_gsp_err_t`
@@ -1811,7 +1811,7 @@ esp_gsp_err_t esp_gsp_query_visibility(esp_gsp_handle_t gsp, const esp_gsp_visib
 
 ### `esp_gsp_timer_create()`
 
-Periodic callback in render-task context (lv_timer equivalent). Returns a handle usable with esp_gsp_timer_delete; NULL on error. ESP-IDF schedules the first callback one period after registration using its monotonic clock and wakes an idle service. Callback execution can still be delayed by rendering or other task work; this is not a real-time deadline. With the ESP-IDF runtime attached, creation and deletion may be called from application tasks or timer callbacks, but not from an ISR. Keep the app and runtime alive throughout these calls. Unattached portable apps require caller serialization with app stepping and other timer operations. The caller owns user_ctx and must keep it alive until callbacks have exited.
+Periodic callback in render-task context (lv_timer equivalent). Returns a handle usable with esp_gsp_timer_delete, or NULL on failure. Check the return value. Capacity defaults to ESP_GSP_MAX_TIMERS in Kconfig and can be overridden with ESP_GSP_FIELD_MAX_TIMERS before start. A full timer table logs the effective capacity once until registration succeeds again. ESP-IDF schedules the first callback one period after registration using its monotonic clock and wakes an idle service. Callback execution can still be delayed by rendering or other task work; this is not a real-time deadline. With the ESP-IDF runtime attached, creation and deletion may be called from application tasks or timer callbacks, but not from an ISR. Keep the app and runtime alive throughout these calls. Unattached portable apps require caller serialization with app stepping and other timer operations. The caller owns user_ctx and must keep it alive until callbacks have exited.
 
 - **Header:** `include/esp_gsp.h`
 - **Return type:** `void *`
@@ -2007,6 +2007,288 @@ Plays an EAF frame animation into a profile-native RGB565/RGB888 placeholder ima
 esp_gsp_err_t esp_gsp_play(esp_gsp_handle_t gsp, const void *eaf, size_t size, bool once);
 ```
 
+### `esp_gsp_timeline_play()`
+
+Controls a named component-property timeline compiled into the active scene. Commands are applied on the render task and expire when the scene changes. Calls may be made from any task except an ISR. The name is consumed on submit. Play restarts at 0 ms (applying compiled alternate flags if authored). Zero- duration poses complete once their optional blend finishes. Seek clamps to the clip duration and holds the sampled pose. Pause holds the current pose, resume continues from it (reclaiming any yielded tracks), and stop discards the playhead while retaining the last pose. Resume restarts an idle or completed clip once. Starting or seeking a clip displaces playing clips with overlapping tracks (or masks only overlapping tracks when options->mask_conflicts is true) and cancels conflicting single-property animations. Direct application writes or single-property animations to a property driven by a playing timeline yield only that track so disjoint parts keep animating.
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_play(esp_gsp_handle_t gsp, const char *name, bool loop);
+```
+
+### `esp_gsp_timeline_play_ex()`
+
+Play timeline ex.
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_play_ex(esp_gsp_handle_t gsp, const char *name, const esp_gsp_timeline_play_options_t *options);
+```
+
+### `esp_gsp_timeline_seek()`
+
+Use the timeline seek operation.
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_seek(esp_gsp_handle_t gsp, const char *name, uint32_t position_ms);
+```
+
+### `esp_gsp_timeline_pause()`
+
+Pause timeline.
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_pause(esp_gsp_handle_t gsp, const char *name);
+```
+
+### `esp_gsp_timeline_resume()`
+
+Resume timeline.
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_resume(esp_gsp_handle_t gsp, const char *name);
+```
+
+### `esp_gsp_timeline_stop()`
+
+Stop timeline.
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_stop(esp_gsp_handle_t gsp, const char *name);
+```
+
+### `esp_gsp_timeline_play_key()`
+
+Key-addressed variants used by generated scene *_actions.h wrappers.
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_play_key(esp_gsp_handle_t gsp, gsp_timeline_key_t key, bool loop);
+```
+
+### `esp_gsp_timeline_play_key_ex()`
+
+Play timeline key ex.
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_play_key_ex(esp_gsp_handle_t gsp, gsp_timeline_key_t key, const esp_gsp_timeline_play_options_t *options);
+```
+
+### `esp_gsp_timeline_seek_key()`
+
+Use the timeline seek key operation.
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_seek_key(esp_gsp_handle_t gsp, gsp_timeline_key_t key, uint32_t position_ms);
+```
+
+### `esp_gsp_timeline_pause_key()`
+
+Pause timeline key.
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_pause_key(esp_gsp_handle_t gsp, gsp_timeline_key_t key);
+```
+
+### `esp_gsp_timeline_resume_key()`
+
+Resume timeline key.
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_resume_key(esp_gsp_handle_t gsp, gsp_timeline_key_t key);
+```
+
+### `esp_gsp_timeline_stop_key()`
+
+Stop timeline key.
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_stop_key(esp_gsp_handle_t gsp, gsp_timeline_key_t key);
+```
+
+### `esp_gsp_timeline_pause_all()`
+
+Pause or stop all timelines in the active scene.
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_pause_all(esp_gsp_handle_t gsp);
+```
+
+### `esp_gsp_timeline_stop_all()`
+
+Stop timeline all.
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_stop_all(esp_gsp_handle_t gsp);
+```
+
+### `esp_gsp_timeline_get_state()`
+
+Query the committed playback state of a timeline in the active scene. Like component getters, call from the render task or a caller-serialized portable app.
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_get_state(esp_gsp_handle_t gsp, const char *name, esp_gsp_timeline_state_info_t *out_state);
+```
+
+### `esp_gsp_timeline_get_state_key()`
+
+Get timeline state key.
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_get_state_key(esp_gsp_handle_t gsp, gsp_timeline_key_t key, esp_gsp_timeline_state_info_t *out_state);
+```
+
+### `esp_gsp_on_timeline_event()`
+
+Subscribe to timeline lifecycle events (started, looped, completed, paused, stopped, displaced). Registration is serialized like setters; NULL unsubscribes. Notifications are coalesced per clip per UI step and dispatched on the render task after stepping. Callbacks may start or stop timelines but must not block, flush or destroy the app. Scene exit discards pending events.
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_on_timeline_event(esp_gsp_handle_t gsp, esp_gsp_timeline_event_cb_t cb, void *user_ctx);
+```
+
+### `esp_gsp_rig_get_joint_world()`
+
+Query the current world-space pivot position and angle (in tenths of a degree) of a compiled 2D rig joint in the active scene. Like component getters, call from the render task or a caller-serialized portable app.
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_rig_get_joint_world(esp_gsp_handle_t gsp, gsp_component_key_t joint_key, int32_t *out_x, int32_t *out_y, int32_t *out_angle_deci);
+```
+
+### `esp_gsp_rig_solve_ik_2bone()`
+
+Solve 2-bone analytical inverse kinematics (e.g. shoulder + elbow) so that the local tip (end_x, end_y) on `lower_joint` reaches (`target_x`, `target_y`). `bend_sign` (+1 or -1) selects the bend direction. Joint limits are clamped and updated atomically.
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_rig_solve_ik_2bone(esp_gsp_handle_t gsp, gsp_component_key_t upper_joint, gsp_component_key_t lower_joint, int16_t end_x, int16_t end_y, int32_t target_x, int32_t target_y, int8_t bend_sign, int32_t *out_upper_deci, int32_t *out_lower_deci);
+```
+
+**Contract details**
+
+When `out_upper_deci` and `out_lower_deci` are both NULL, this call is
+serialized through the command queue like other setters and may be called
+safely from any task. When either output pointer is non-NULL, call only from
+the render task or a caller-serialized portable app.
+
+### `esp_gsp_deci_degrees()`
+
+Round a finite angle in the authored range to tenths of a degree. Use for rig joints and images with deci_deg rotation precision. Images with deg precision take whole degrees directly.
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `int32_t`
+
+```c
+static inline int32_t esp_gsp_deci_degrees(double degrees);
+```
+
+### `esp_gsp_rig_ik_config_init()`
+
+Initialize a stateful 2-bone IK configuration with smooth defaults (180 ms weight cross-fade, 6 Hz / 0.96 target-space spring, full weight).
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `esp_gsp_rig_ik_config_t`
+
+```c
+static inline esp_gsp_rig_ik_config_t esp_gsp_rig_ik_config_init(int16_t end_x, int16_t end_y, int32_t target_x, int32_t target_y, int8_t bend);
+```
+
+### `esp_gsp_rig_set_ik_2bone()`
+
+Smoothly drive a 2-bone IK chain toward target_x/target_y using target-space spring smoothing and weight cross-fade against active timelines. Thread-safe: serialized through the command queue like other setters.
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_rig_set_ik_2bone(esp_gsp_handle_t gsp, gsp_component_key_t upper_joint, gsp_component_key_t lower_joint, const esp_gsp_rig_ik_config_t *config);
+```
+
+### `esp_gsp_rig_release_ik_2bone()`
+
+Smoothly release a stateful 2-bone IK chain back to timelines/rest pose over `blend_ms` milliseconds. Thread-safe from any task.
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_rig_release_ik_2bone(esp_gsp_handle_t gsp, gsp_component_key_t upper_joint, gsp_component_key_t lower_joint, uint16_t blend_ms);
+```
+
+### `esp_gsp_rig_set_look_at()`
+
+Set or update the scene's shared Look-At target point for compiled rig `aim` constraints (e.g. head/torso/eye tracking) with smooth weight blending. `weight_q16` is 0..65536 (0 defaults to 65536). Thread-safe from any task.
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_rig_set_look_at(esp_gsp_handle_t gsp, int32_t target_x, int32_t target_y, uint32_t weight_q16, uint16_t blend_ms);
+```
+
+### `esp_gsp_rig_clear_look_at()`
+
+Smoothly fade out the active Look-At target over `blend_ms` milliseconds. Thread-safe from any task.
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_rig_clear_look_at(esp_gsp_handle_t gsp, uint16_t blend_ms);
+```
+
 ### `esp_gsp_animate()`
 
 Animates a value bind from `from` to `to` (0..100 domain) over `duration_ms`. A new animation on the same bind replaces the running one.
@@ -2108,7 +2390,7 @@ esp_gsp_err_t esp_gsp_component_animate_position_to(esp_gsp_handle_t gsp, gsp_co
 
 ### `esp_gsp_widget_animate()`
 
-Same, driving a widget's first VALUE slot.
+Animates a widget's first VALUE slot. Endpoints are percentages 0..100. Pass ESP_GSP_ANIM_CURRENT as `from` to start from its committed value.
 
 - **Header:** `include/esp_gsp.h`
 - **Return type:** `esp_gsp_err_t`
@@ -2162,6 +2444,7 @@ shared presenter transfer/present fences to retire.
 Decoded image caches are released while the scene and source ownership are
 retained. Resume prepares the current scene again before rendering; a paused
 UI is not a prepared image-cache snapshot for direct renderer calls.
+On ESP_ERR_TIMEOUT the original UI remains active and *out_pause is NULL.
 ESP_ERR_NOT_FINISHED means pause rollback could not restore the original
 app: *out_pause contains a valid token for retry with resume_paused(). This
 does not certify quiescence; do not hand the display to another producer.
@@ -2776,7 +3059,7 @@ void gsp_app_destroy(gsp_app_t *app);
 
 ### `gsp_app_apply()`
 
-Use the app apply operation.
+A goto command returns GSP_ERR_NOT_FOUND for an unloaded scene ID.
 
 - **Header:** `include/gsp/gsp_app.h`
 - **Return type:** `gsp_err_t`

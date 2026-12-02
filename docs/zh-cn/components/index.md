@@ -1,6 +1,11 @@
 # 控件库
 
-这里列出当前 GSPC 注册的全部控件。每个页面都包含用途、可运行的 JSON 示例、生成的 C API、字段说明和浏览器预览。
+从下表选择控件，可查看 JSON 示例、字段说明和 C 接口。例如，显示文字可以选用[标签](./label.md)，
+运行 `gspc cards label` 可以查询已安装编译器支持的标签字段。只想取一个字段或完整示例路径时，见[控件卡片查询示例](../guide/agent-assisted-ui.md#按任务查找)。
+
+[场景 Schema](../../en/reference/scene.schema.json) 列出了可用字段和取值。
+把 `gspc diagnose scenes/main.json --format json` 中的路径换成工程中的场景文件，即可检查该场景。
+如何定位报错字段见[诊断说明](../configuration/troubleshooting.md#结构化修复建议)。
 
 ## 数值控件
 

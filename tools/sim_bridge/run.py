@@ -280,6 +280,8 @@ def validate_session(args: argparse.Namespace) -> None:
 
 
 def prepare_scenario(args: argparse.Namespace) -> None:
+    if getattr(args, "overwrite_report", False) and args.report_dir is None:
+        raise ValueError("--overwrite-report requires --report-dir")
     if args.scenario is None:
         if args.report_dir is not None:
             raise ValueError("--report-dir requires --scenario")
@@ -288,7 +290,13 @@ def prepare_scenario(args: argparse.Namespace) -> None:
     if args.duration or args.input_mode not in (None, "api-exclusive"):
         raise ValueError("--scenario requires API input ownership and cannot be combined with --duration")
     if args.report_dir is not None and args.report_dir.exists():
-        raise ValueError("--report-dir must be a new directory; previous reports are preserved")
+        if not args.overwrite_report:
+            raise ValueError("--report-dir must be a new directory; previous reports are preserved")
+        previous = args.report_dir.resolve()
+        if any(previous in Path(step["reference"]).parents for step in args.scenario_plan["steps"]
+               if "reference" in step):
+            raise ValueError("place reference screenshots outside the report directory being overwritten")
+        args.scenario_output = scenario.output_directory({}, args.report_dir, overwrite=True)
     args.api_port = 0 if args.api_port is None else args.api_port
     args.input_mode = "api-exclusive"
     args.headless = args.no_browser = True
@@ -310,7 +318,7 @@ def report_scenario_startup_failure(args: argparse.Namespace, error: Exception,
         report = {"schema_version": 1, "status": "fail", "scenario": plan,
                   "steps": [], "error": str(error),
                   "elapsed_seconds": round(time.monotonic() - started, 3),
-                  "evidence_scope": "scenario did not start; no runtime observations were collected"}
+                  "evidence_scope": scenario.STARTUP_EVIDENCE_SCOPE}
         if manifest is not None:
             report["manifest"] = manifest
         if prepared is not None:
@@ -383,7 +391,7 @@ def run_backend(args: argparse.Namespace, manifest: dict, *, prepared=None) -> i
                 match = re.fullmatch(r"tcp://127\.0\.0\.1:([0-9]+)", endpoint)
                 if not match:
                     raise RuntimeError("scenario requires a loopback TCP API endpoint from sim_host")
-                output = scenario.output_directory(manifest, args.report_dir)
+                output = getattr(args, "scenario_output", None) or scenario.output_directory(manifest, args.report_dir)
                 args.scenario_output = output
                 print(f"Scenario report: {output / 'report.json'}", flush=True)
                 with connect(port=int(match[1])) as peer:
@@ -451,11 +459,18 @@ def add_run_arguments(parser: argparse.ArgumentParser) -> None:
                         help="Seconds for simulator download/startup (default: 180)")
     parser.add_argument("--scenario", type=Path,
                         help="Run a bounded headless JSON scenario, then exit; optional checks/check labels track acceptance; steps: " + ", ".join(scenario.ACTIONS))
+    parser.add_argument("--scenario-schema", action="store_true",
+                        help="Print the compact JSON schema and runnable example for --scenario files, then exit")
     parser.add_argument("--report-dir", type=Path,
-                        help="New directory for scenario report and PNGs; default: a unique directory in the build tree")
+                        help="Directory for scenario report and PNGs; default: a unique directory in the build tree")
+    parser.add_argument("--overwrite-report", action="store_true",
+                        help="Reuse a finished scenario report directory containing only its generated files")
 
 
 def main() -> int:
+    if "--scenario-schema" in sys.argv[1:]:
+        print(json.dumps(scenario.schema_summary(), indent=2))
+        return 0
     parser = argparse.ArgumentParser(description=__doc__)
     add_run_arguments(parser)
     args = parser.parse_args()

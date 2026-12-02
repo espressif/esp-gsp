@@ -1,181 +1,83 @@
 # 安装与集成
 
-本文介绍默认的嵌入式 Bundle 流程：在 ESP-IDF 应用中编写 JSON 场景，构建时自动
-编译为 Bundle 并生成 C API，应用通过这些 API 更新界面。
+[在电脑上运行示例](#在电脑上运行示例)，可以看到 C 代码驱动的进度条。要在产品屏幕上显示自己的场景，从[集成到现有 ESP-IDF 工程](#开始之前)开始。
 
-如果你想先体验一下 ESP-GSP 再决定是否集成，可以直接创建示例工程：
+## 在电脑上运行示例
+
+打开已配置 ESP32-C3 支持的 ESP-IDF 6.0 或更高版本终端，准备 Python 3.10+、
+CMake 3.20+ 和本机 C11 编译器。从 Component Registry 创建示例：
 
 <!-- gsp-version:registry-example -->
 ```sh
-idf.py create-project-from-example "espressif/esp-gsp=1.10.4:usage/hello_world"
+idf.py create-project-from-example "espressif/esp-gsp=1.11.0:usage/hello_world"
 cd hello_world
 python -m pip install -U esp-gsp-tools
 ```
 <!-- /gsp-version:registry-example -->
 
-然后参照示例 `README.md` 选择模拟器预览或匹配的开发板配置。本文其余部分介绍
-如何把 ESP-GSP 集成到你的现有应用中。
+在示例目录中选择支持的目标芯片以安装工程依赖，再启动本机模拟器。无需连接开发板。
+
+```sh
+idf.py set-target esp32c3
+python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py --project pc
+```
+
+已有解压后的组件和工具管理器时，可在组件根目录直接运行
+`python tools/sim_bridge/run.py --project examples/usage/hello_world/pc`。这个本机构建使用 CMake 和 C 编译器。
+
+浏览器中会显示每 250 ms 更新一次的进度条。模拟器运行与固件相同的 C 定时器和控件更新函数。
+只想预览场景或在无窗口环境中截图时，见[模拟器参考](reference/simulator.md)。
 
 ## 开始之前
 
-请确认以下条件：
-
-- 当前终端已导出 **ESP-IDF 6.0** 或更高版本，ESP32-S31 使用 6.1 或更高版本；
-- 板级支持层（BSP）能够创建 `esp_display_present_target_config_t`；
-- 已安装 `esp-gsp-tools`，或准备好兼容的 GSPC 可执行文件，通过 `GSPC_EXECUTABLE` 指定；
-- （可选）独立模拟器，用于在没有硬件时预览 Bundle。
-
-## 首次启动前：任务栈与 CRC 校验
-
-Bundle 创建和资源校验运行在启动 ESP-GSP 的那个任务上。新工程可以参考 `hello_world`
-中的 `CONFIG_ESP_MAIN_TASK_STACK_SIZE=20480`；如果你从自建任务启动，请为那个任务
-预留同等空间。
-
-> **这只是起点，不是最低值。** 你应该根据实际使用的字体、解码器和日志级别，用
-> `uxTaskGetStackHighWaterMark()` 测量后再做调整。渲染任务的栈配置不会增加调用者
-> 任务的栈。
-
-默认保留 Bundle CRC 校验。不要通过关闭任务看门狗来掩盖启动卡顿——只有在其他可信
-机制已经校验了静态资源时，才使用 `disable_bundle_crc`。
+集成到现有工程时，先在当前终端导出 ESP-IDF 6.0 或更高版本，ESP32-S31 使用
+6.1 或更高版本。根据屏幕选择场景尺寸和像素格式。BSP 提供显示目标
+`esp_display_present_target_config_t`。如果使用触摸，还需提供与逻辑画面方向一致的
+`esp_lcd_touch_handle_t`。
 
 ## 添加组件
 
-选择下面任意一种方式，**同一构建中不要同时引入两份 ESP-GSP**。
-
-### Component Registry 命令
+在工程根目录运行：
 
 <!-- gsp-version:dependency-command -->
 ```sh
 cd /path/to/your/esp-idf-project
-idf.py add-dependency "espressif/esp-gsp^1.10.4"
+idf.py add-dependency "espressif/esp-gsp^1.11.0"
 ```
 <!-- /gsp-version:dependency-command -->
 
-### `idf_component.yml`
+也可以在 `main/idf_component.yml` 中声明同一依赖：
 
 <!-- gsp-version:dependency-manifest -->
 ```yaml
 dependencies:
-  espressif/esp-gsp: "^1.10.4"
+  espressif/esp-gsp: "^1.11.0"
 ```
 <!-- /gsp-version:dependency-manifest -->
 
-### 本地覆盖（用于框架开发）
+开发本地组件时，使用 `override_path` 选择源码目录：
 
 <!-- gsp-version:local-override -->
 ```yaml
 dependencies:
   espressif/esp-gsp:
-    version: "^1.10.4"
+    version: "^1.11.0"
     override_path: /absolute/path/to/esp-gsp
 ```
 <!-- /gsp-version:local-override -->
 
-`override_path` 适用于框架开发调试。正式产品通常应锁定 Registry 版本，确保依赖
-可复现。
-
-## 安装 GSPC；按需使用模拟器
-
-先安装工具链管理器。CMake 在构建时会读取组件中的 `.gspc_version` 并调用
-`esp-gsp-tools`；首次调用时，管理器会自动下载、校验并缓存对应版本的 GSPC：
+## 安装编译器管理工具
 
 ```sh
 python -m pip install -U esp-gsp-tools
 ```
 
-组件包里的 `.gspc_version` 记录了发布时推荐的兼容 GSPC 版本。如果你需要为某个
-工程指定其他版本，可以在工程根目录创建 `.gspc_version`，工程标记优先于组件标记：
-
-<!-- gsp-version:compiler-pin -->
-```sh
-echo '0.11.3' > .gspc_version
-idf.py build
-```
-<!-- /gsp-version:compiler-pin -->
-
-新增、修改或删除任一版本标记后，下次构建会自动重新选择编译器并检查兼容性。
-显式指定的 `GSPC_EXECUTABLE` 仍然优先。
-
-本组件应使用上文选定的配套编译器。升级时还应更新旧工程标记，组件升级不会自动
-改写它。配置 ABI 变化时，需要一起重新构建核心库、工程配置桥接层和调用者，
-详见[配置说明](reference/configuration.md)。
-默认解析会跳过 PATH 中的旧工具，并拒绝实际版本与所请求版本不符的管理器结果。
-旧的版本化缓存会保留，供原有工程继续使用。
-
-> [!TIP]
->
-> 如果无法安装管理器或不希望自动下载，可参考 [兼容性](reference/compatibility.md)
-> 手动解压到稳定目录，再通过环境变量或 CMake 参数覆盖：
->
-> ```shell
-> export GSPC_EXECUTABLE=/absolute/path/to/gspc
-> # 或在 CMake 中覆盖
-> idf.py -D GSPC_EXECUTABLE=/absolute/path/to/gspc build
-> ```
-
-`gsp_add_bundle()` 会在 CMake 配置阶段验证 GSPC 兼容性。如果可执行文件缺失、
-路径无效，或 Scene/GSPB 版本超出组件支持范围，配置会明确失败。
-
-模拟器**不是**固件构建依赖。`sim` 不会自动检测版本号——你需要手动使用
-`idf_component.yml` 中的 `version` 字段（ESP-GSP 组件版本），而不是
-`.gspc_version` 中的 GSPC 版本：
-
-```sh
-python -m gsp.execute --version '<ESP-GSP version>' sim --bundle product.gspb
-```
-
-也可以从 [ESP-GSP Releases](https://github.com/espressif/esp-gsp/releases)
-下载匹配的模拟器资产，设置 `GSP_SIM_EXECUTABLE` 后直接调用。
-
-能力查询、CLI 参数和使用说明见 [模拟器参考](reference/simulator.md)。
-
-> [!WARNING]
-> **保持版本匹配：** 不要从无关的源码目录随意复制 GSPC。应使用组件发布时标注的
-> 兼容版本和对应的发布资产。`--version` 运行成功并不代表 Scene/GSPB 兼容——
-> `gspc compatibility` 和组件配置阶段的检查才是最终判定。
-
-## 创建工程目录
-
-默认约定是在工程根目录下使用 `scenes/`：
-
-```text
-product-ui/
-├── CMakeLists.txt
-├── sdkconfig.defaults
-├── main/
-│   ├── CMakeLists.txt
-│   ├── idf_component.yml
-│   └── app_main.c
-└── scenes/
-    ├── main.json
-    ├── settings.json
-    ├── fonts/
-    └── images/
-```
-
-`scenes` 这个名字明确表示"场景内容"，不会与 ESP-GSP 组件名或泛化的 `ui` 源码
-目录混淆。图片、字体等资源路径都相对于所在的 JSON 文件解析。
-
-### JSON 文件已经散落在其他目录？
-
-默认目录只是约定，不是硬性限制。已有工程可以在 CMake 中列出准确路径：
-
-```cmake
-gsp_add_bundle(${COMPONENT_LIB}
-    SCENES
-        "../features/home/home.json"
-        "../features/settings/settings.json"
-        "../shared/dialogs/confirm.json"
-    SYMBOL product
-    PIXEL_FORMAT rgb888)
-```
-
-显式 `SCENES` 是唯一的替代发现机制，同时决定顺序。不同的 `SYMBOL` 可创建多个
-独立 Bundle，不需要再维护第二份配置清单。
+CMake 通过工具管理器下载并缓存组件 `.gspc_version` 指定的编译器。
+离线构建和工程版本固定方式见[编译器选择](guide/workflow.md#编译器选择)。
 
 ## 编写第一个场景
 
-创建 `scenes/main.json`：
+在工程根目录创建 `scenes/main.json`。这个场景包含进度条和开关，无需字体或图片。
 
 ```json
 {
@@ -210,20 +112,12 @@ gsp_add_bundle(${COMPONENT_LIB}
 }
 ```
 
-这个场景只用了 Progress 和 Toggle，不依赖字体或图片。添加文字时请按
-[字体说明](guide/media-and-data.md#静态图片与字体)配置字体。
-
-**命名规则：**
-
-- 需要从应用代码读写的对象，给它设置 `name`——GSPC 会生成对应的类型化函数。
-- 需要产品逻辑响应的操作，给它设置 `callback`。
-- 纯装饰对象无需命名，也不会生成多余 API。
+`name` 让应用可以读写控件，`callback` 声明交给应用处理的事件。
+添加字体或图片时，使用相对于场景文件的路径。更多完整示例见[控件库](components/index.md)。
 
 ## 在工程构建中编译场景
 
-在 `idf_component_register()` 之后调用 `gsp_add_bundle()`。
-
-### 使用默认 `scenes/` 目录
+在 `main/CMakeLists.txt` 中注册 Bundle：
 
 ```cmake
 idf_component_register(
@@ -233,37 +127,21 @@ idf_component_register(
 gsp_add_bundle(${COMPONENT_LIB})
 ```
 
-### 指定场景路径
+默认按文件名排序编译 `scenes/*.json`，将场景和资源嵌入 RGB565 Bundle，并生成
+`bundle_gsp.h` 和各场景头文件。其他像素格式、场景路径和 Bundle 名称见[构建配置](reference/configuration.md)。
 
-```cmake
-idf_component_register(
-    SRCS "app_main.c"
-    PRIV_REQUIRES esp-gsp)
+## 首次启动前：任务栈与 CRC 校验
 
-gsp_add_bundle(${COMPONENT_LIB}
-    SCENES "../features/home/home.json"
-    SYMBOL product
-    PIXEL_FORMAT rgb565)
-```
+启动 ESP-GSP 的任务也负责校验 Bundle。示例设置
+`CONFIG_ESP_MAIN_TASK_STACK_SIZE=20480`。若从自建任务启动 UI，为该任务预留同等栈空间。
+缩减前，使用产品的字体、解码器和日志配置测量 `uxTaskGetStackHighWaterMark()`。
 
-`SYMBOL product` 对应 `product_gsp.h` 和 `gsp_product_config()`。后面的启动代码
-使用默认的 `bundle` 符号，对应 `bundle_gsp.h` 和 `gsp_bundle_config()`。
-
-默认形式会发现并按字典序排列 `PROJECT_DIR/scenes/*.json`，使用 RGB565，Bundle
-名称为 `bundle`。`idf.py build` 期间自动完成以下工作：
-
-1. 校验全部场景和引用的资源；
-2. 推导场景需求，转换图片和字体；
-3. 打包为可嵌入的 GSPB；
-4. 生成 `bundle_gsp.h` 和各场景的类型化头文件；
-5. 把 JSON 与资源注册为构建依赖——修改后自动重编。
-
-生成的文件不需要提交，也不应手动修改。
+默认保留 Bundle CRC 校验。只有其他可信机制已校验资源时才使用 `disable_bundle_crc`。
+如启动卡顿，保留任务看门狗并排查原因。
 
 ## 启动 ESP-GSP
 
-BSP 负责面板初始化、Framebuffer 分配、旋转、字节序和可选的触控映射。ESP-GSP
-接收 BSP 提供的显示目标：
+传入 BSP 的显示目标和可选的触控句柄，启动 Bundle 并连接应用状态与事件：
 
 ```c
 #include "esp_gsp_esp_lcd.h"
@@ -300,98 +178,38 @@ void app_main(void)
 }
 ```
 
-上面的 `board_display_init()`、`board_touch_init()` 是产品 BSP 函数，不是
-ESP-GSP API。完整的显示配置请参考维护例程。
+将 `board_display_init()` 和 `board_touch_init()` 替换为产品 BSP 的初始化函数。
+面板配置、帧缓冲、旋转、字节序和触控映射可参考[例程硬件配置](../../examples/common/hw_init)。
 
 ## 构建、烧录并查看 API
 
-### 构建
+以 ESP32-P4 为例：
 
 ```sh
 idf.py set-target esp32p4
 idf.py build
 ```
 
-ESP32-H4、ESP32-S31 等预览目标使用
-`idf.py --preview set-target <target>` 选择芯片后再构建。
+选择实际开发板的目标芯片，ESP32-H4 和 ESP32-S31 使用
+`idf.py --preview set-target <target>`。确认面板引脚、时序与开发板一致后，运行
+`idf.py -p PORT flash monitor`，将 `PORT` 换成开发板串口。
 
-### 烧录与日志
+构建后，打开 `bundle_gsp.h` 查看当前场景的控件操作和事件函数。示例中，
+`gsp_main_load_set_value()` 更新进度条，`gsp_main_event_is_power_changed()` 识别开关事件。
 
+## 工程可选设置
+
+若要单独固定本工程的编译器版本，可在工程根目录创建 `.gspc_version`：
+
+<!-- gsp-version:compiler-pin -->
 ```sh
-idf.py -p PORT flash monitor
+echo '0.12.0' > .gspc_version
+idf.py build
 ```
+<!-- /gsp-version:compiler-pin -->
 
-把 `PORT` 替换为你本机实际连接的串口。
+工程版本标记优先于组件标记，显式设置的 `GSPC_EXECUTABLE` 优先级最高。
+升级组件后，请核对工程固定版本是否仍然兼容。见[兼容性说明](reference/compatibility.md)。
 
-### 全新配置
-
-```sh
-idf.py fullclean
-idf.py -D GSPC_EXECUTABLE=/absolute/path/to/gspc build
-```
-
-构建成功后，对 `bundle_gsp.h` 使用编辑器补全。生成的接口命名大致是
-`gsp_<scene>_<name>_<operation>()`，但具体操作由控件类型和动态字段决定——
-请以生成头文件中的声明为准。
-
-## 烧录前预览
-
-先安装 `esp-gsp-tools`，编译 Deployable Bundle，再通过 Python 入口打开：
-
-```sh
-python -m gsp.execute --version '<GSPC version>' gspc pack scenes/main.json \
-  --deployable -o product.gspb
-python -m gsp.execute --version '<ESP-GSP version>' sim --bundle product.gspb
-```
-
-`sim` 不会自动检测版本号。`<ESP-GSP version>` 对应 `idf_component.yml` 中的
-`version` 字段，`<GSPC version>` 对应组件包中 CI 生成的 `.gspc_version`。两者
-版本相互独立。
-
-也可以从 [ESP-GSP Releases](https://github.com/espressif/esp-gsp/releases)
-下载匹配的 GSPC 和模拟器资产，设置 `GSPC_EXECUTABLE`、`GSP_SIM_EXECUTABLE` 后
-直接调用。
-
-无窗口的 CI 或远程终端可以输出静态帧：
-
-```sh
-python -m gsp.execute --version '<ESP-GSP version>' sim --bundle product.gspb \
-  --headless --frames 3 --dump product.ppm
-```
-
-[控件库](components/index.md)为每个控件提供了可在本地运行模拟器的命令。
-烧录后还需在目标板上检查布局、颜色、撕裂、触控手感和性能。
-
-## 选择正确的配置层
-
-| 你要配置什么 | 推荐机制 |
-|---|---|
-| 场景层级、对象、模板和自动推导的需求 | JSON |
-| 固件级运行策略和堆容量默认值 | ESP-IDF Kconfig / `sdkconfig.defaults` |
-| 某个 Bundle 或实例与工程默认值不同 | `esp_gsp_config_set()` |
-| 场景位置和 Bundle 像素格式 | `gsp_add_bundle()` 参数 |
-| 面板、触控、旋转、Presenter 和缓冲策略 | BSP 显示目标 |
-
-它们形成一条优先级链，而不是多个互相竞争的配置系统：
-
-```text
-工程 Kconfig → JSON 推导的 GSPB 需求 → 单实例覆盖 → 预编译库能力上限
-```
-
-普通场景需求由 JSON 自动推导。如果应用需要动态创建模板实例，在 JSON 模板上设置
-`max_instances`，GSPC 会把峰值计入 Bundle。只有无法写入场景的实例差异，才需要
-用单实例覆盖。
-
-## 下一步
-
-- 按 [工程工作流](guide/workflow.md) 完成日常开发。
-- 学习 [场景结构与命名](guide/scenes.md)。
-- 用 [运行时与生成 API](guide/runtime-api.md) 连接产品状态。
-- 理解统一的 [配置模型](configuration/index.md)。
-- 从 [控件库](components/index.md) 复制并预览完整示例。
-
-> [!TIP]
-> **从维护例程开始：** `examples/usage/hello_world` 是最小的完整板级集成；
-> `examples/scenarios` 提供贴合目标分辨率的产品界面示例；`examples/usage`
-> 展示控件、媒体、导航和数据绑定的用法。
-> 例程中的引脚与时序只是示例，烧录前务必与实际硬件保持一致。
+若编译器报告容量不足，打开 `idf.py menuconfig` 并进入 `Component config -> ESP-GSP`。
+容量与内存设置见 [Kconfig 指南](reference/kconfig.md)，应用状态、事件与资源的日常开发见[工程工作流](guide/workflow.md)。

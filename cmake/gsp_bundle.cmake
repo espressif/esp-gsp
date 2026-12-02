@@ -9,6 +9,9 @@ include("${CMAKE_CURRENT_LIST_DIR}/gsp_features.cmake")
 #                [SCENES <scene0.json> [scene1.json ...]]
 #                [PIXEL_FORMAT rgb565|rgb888]
 #                [IMAGE_CACHE_BYTES <bytes>]
+#                [BUNDLE_MAX_BYTES <bytes>]
+#                [STATIC_BAKE_MAX_BYTES <bytes>]
+#                [FONT_CODEC a8|a8_rle]
 #                [DYNAMIC_FONT <font.ttf>]
 #                [PROFILE <expert-override.yaml>]
 #                [COMPONENTS_DIR <directory>]
@@ -149,14 +152,16 @@ function(gsp_add_bundle target)
     endif()
     cmake_parse_arguments(
         ARG "DEPLOYABLE"
-        "PROFILE;SYMBOL;PIXEL_FORMAT;IMAGE_CACHE_BYTES;DYNAMIC_FONT;COMPONENTS_DIR"
+        "PROFILE;SYMBOL;PIXEL_FORMAT;IMAGE_CACHE_BYTES;BUNDLE_MAX_BYTES;STATIC_BAKE_MAX_BYTES;FONT_CODEC;DYNAMIC_FONT;COMPONENTS_DIR"
         "SCENES" ${ARGN})
     if(ARG_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR "gsp_add_bundle: unknown arguments: ${ARG_UNPARSED_ARGUMENTS}")
     endif()
-    if("COMPONENTS_DIR" IN_LIST ARG_KEYWORDS_MISSING_VALUES)
-        message(FATAL_ERROR "gsp_add_bundle: missing values for: COMPONENTS_DIR")
-    endif()
+    foreach(gsp_missing_kw IN ITEMS COMPONENTS_DIR FONT_CODEC BUNDLE_MAX_BYTES STATIC_BAKE_MAX_BYTES)
+        if("${gsp_missing_kw}" IN_LIST ARG_KEYWORDS_MISSING_VALUES)
+            message(FATAL_ERROR "gsp_add_bundle: missing values for: ${gsp_missing_kw}")
+        endif()
+    endforeach()
     esp_gsp_component_inputs(component_args component_deps "${ARG_COMPONENTS_DIR}")
     if(NOT ARG_SCENES)
         set(gsp_default_scene_dir "${PROJECT_DIR}/scenes")
@@ -379,6 +384,49 @@ function(gsp_add_bundle target)
     _esp_gsp_apply_jpeg_disable_constraint(profile_args)
     _esp_gsp_apply_animation_deflate_constraint(profile_args)
 
+    # Bundle-only resource overrides stay separate from ESP_GSP_ASSET_PROFILE_ARGS
+    # because gspc assets compiles media packages rather than scene/font bundles.
+    set(bundle_override_args "")
+    if(DEFINED ARG_FONT_CODEC AND NOT "${ARG_FONT_CODEC}" STREQUAL "")
+        string(TOLOWER "${ARG_FONT_CODEC}" gsp_font_codec)
+        if(NOT gsp_font_codec STREQUAL "a8" AND NOT gsp_font_codec STREQUAL "a8_rle")
+            message(FATAL_ERROR "gsp_add_bundle: FONT_CODEC must be a8 or a8_rle (got '${ARG_FONT_CODEC}')")
+        endif()
+        get_property(gsp_cli_overrides GLOBAL PROPERTY ESP_GSPC_CLI_RESOURCE_OVERRIDES)
+        get_property(gsp_font_rle GLOBAL PROPERTY ESP_GSPC_FONT_A8_RLE)
+        if(NOT gsp_cli_overrides STREQUAL "1" OR (gsp_font_codec STREQUAL "a8_rle" AND NOT gsp_font_rle STREQUAL "1"))
+            message(FATAL_ERROR
+                "gsp_add_bundle: FONT_CODEC ${gsp_font_codec} requires a matching GSPC with "
+                "font_a8_rle and cli_resource_overrides support. Update/rebuild GSPC together with this component.")
+        endif()
+        list(APPEND bundle_override_args --font-codec "${gsp_font_codec}")
+    endif()
+    if(DEFINED ARG_BUNDLE_MAX_BYTES AND NOT "${ARG_BUNDLE_MAX_BYTES}" STREQUAL "")
+        if(NOT ARG_BUNDLE_MAX_BYTES MATCHES "^[0-9]+$")
+            message(FATAL_ERROR "gsp_add_bundle: BUNDLE_MAX_BYTES must be a non-negative integer (got '${ARG_BUNDLE_MAX_BYTES}')")
+        endif()
+        get_property(gsp_cli_overrides GLOBAL PROPERTY ESP_GSPC_CLI_RESOURCE_OVERRIDES)
+        get_property(gsp_bundle_budget GLOBAL PROPERTY ESP_GSPC_BUNDLE_BYTE_BUDGET)
+        if(NOT gsp_cli_overrides STREQUAL "1" OR NOT gsp_bundle_budget STREQUAL "1")
+            message(FATAL_ERROR
+                "gsp_add_bundle: BUNDLE_MAX_BYTES requires a matching GSPC with "
+                "bundle_byte_budget and cli_resource_overrides support. Update/rebuild GSPC together with this component.")
+        endif()
+        list(APPEND bundle_override_args --bundle-max-bytes "${ARG_BUNDLE_MAX_BYTES}")
+    endif()
+    if(DEFINED ARG_STATIC_BAKE_MAX_BYTES AND NOT "${ARG_STATIC_BAKE_MAX_BYTES}" STREQUAL "")
+        if(NOT ARG_STATIC_BAKE_MAX_BYTES MATCHES "^[0-9]+$")
+            message(FATAL_ERROR "gsp_add_bundle: STATIC_BAKE_MAX_BYTES must be a non-negative integer (got '${ARG_STATIC_BAKE_MAX_BYTES}')")
+        endif()
+        get_property(gsp_cli_overrides GLOBAL PROPERTY ESP_GSPC_CLI_RESOURCE_OVERRIDES)
+        if(NOT gsp_cli_overrides STREQUAL "1")
+            message(FATAL_ERROR
+                "gsp_add_bundle: STATIC_BAKE_MAX_BYTES requires a matching GSPC with "
+                "cli_resource_overrides support. Update/rebuild GSPC together with this component.")
+        endif()
+        list(APPEND bundle_override_args --static-bake-max-bytes "${ARG_STATIC_BAKE_MAX_BYTES}")
+    endif()
+
     # A component's ordinary assets inherit the same target/profile decisions.
     get_target_property(previous_profile ${target} ESP_GSP_ASSET_PROFILE_ARGS)
     if(previous_profile AND NOT "${previous_profile}" STREQUAL "${profile_args}")
@@ -394,7 +442,7 @@ function(gsp_add_bundle target)
         BYPRODUCTS ${scene_api_byproducts}
         COMMAND ${CMAKE_COMMAND} -E env "GSPC_RESOURCE_SUMMARY=pretty"
                 ${gspc_command} compile ${scene_paths}
-                ${component_args} ${profile_args} -o "${bundle_path}"
+                ${component_args} ${profile_args} ${bundle_override_args} -o "${bundle_path}"
                 --gen-dir "${gen_dir}" --depfile "${bundle_depfile}"
                 --api-header "${api_header}" --symbol "${ARG_SYMBOL}"
                 ${deployable_args}

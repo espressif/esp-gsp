@@ -8,6 +8,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -67,7 +68,34 @@ def add_build_arguments(parser: argparse.ArgumentParser) -> None:
                         help="ESP-GSP component used by the PC project (default: this script's component)")
 
 
-def build_project(args: argparse.Namespace, *, before_build=None) -> dict:
+def api_signatures(sidecar: Path, names: list[str] | None) -> dict[str, list[str]]:
+    """Look up the sidecar's named helpers in the headers from the same build."""
+    select_all = not names or names == ["*"]
+    result: dict[str, list[str]] = {} if select_all else {name: [] for name in names}
+    declaration = re.compile(r"^static inline ([^\n{;]*?\b(gsp_\w+)\([^;{}]*?\))\s*\{", re.MULTILINE)
+    for index, scene in enumerate(json.loads(sidecar.read_text(encoding="utf-8"))["scenes"]):
+        for section, suffix in (("objects", "objects"), ("callbacks", "actions")):
+            entries = scene[section] if select_all else [entry for entry in scene[section] if entry["name"] in result]
+            if not entries:
+                continue
+            header = sidecar.parent / f"scene{index}" / f"{scene['stem']}_{suffix}.h"
+            signatures = {symbol: " ".join(signature.split()) + ";"
+                          for signature, symbol in declaration.findall(header.read_text(encoding="utf-8"))}
+            for entry in entries:
+                helpers = entry["helpers"] if section == "objects" else [entry["helper"]]
+                bucket = result.setdefault(entry["name"], [])
+                for helper in helpers:
+                    if helper not in signatures:
+                        raise RuntimeError(f"Missing declaration for {helper} in {header}")
+                    bucket.append(signatures[helper])
+    if not select_all:
+        missing = [name for name, signatures in result.items() if not signatures]
+        if missing:
+            raise RuntimeError(f"Unknown object or callback: {', '.join(missing)} (see {sidecar})")
+    return result
+
+
+def build_project(args: argparse.Namespace, *, before_build=None, api_names=None) -> dict:
     """Configure, validate the selected manifest, then compile under one build lock."""
     project = args.project.resolve()
     if not (project / "CMakeLists.txt").is_file():
@@ -90,15 +118,33 @@ def build_project(args: argparse.Namespace, *, before_build=None) -> dict:
     try:
         with os.fdopen(fd, "w") as stream:
             stream.write(str(os.getpid()))
+        definitions = {
+            "CMAKE_BUILD_TYPE": args.config,
+            "GSPC_EXECUTABLE": gspc,
+            "ESP_GSP_COMPONENT_DIR": component.as_posix(),
+            "ESP_GSP_PYTHON_EXECUTABLE": Path(sys.executable).as_posix(),
+            "PROJECT_DIR": Path.cwd().as_posix(),
+        }
         command = [cmake, "-S", str(project), "-B", str(build),
-                   f"-DCMAKE_BUILD_TYPE={args.config}", f"-DGSPC_EXECUTABLE={gspc}",
-                   f"-DESP_GSP_COMPONENT_DIR={component.as_posix()}",
-                   f"-DESP_GSP_PYTHON_EXECUTABLE={Path(sys.executable).as_posix()}",
-                   f"-DPROJECT_DIR={Path.cwd().as_posix()}"]
-        if args.generator:
-            command += ["-G", args.generator]
-        subprocess.run(command, check=True)
+                   *(f"-D{key}={value}" for key, value in definitions.items())]
+        generator = args.generator or os.environ.get("CMAKE_GENERATOR")
+        if generator:
+            command += ["-G", generator]
+        build_output = sys.stderr if api_names else None
+        cache_file = build / "CMakeCache.txt"
         pattern = f"{args.target or '*'}-{args.config}.json"
+        cached = {}
+        if cache_file.is_file() and (build / "build.ninja").is_file() and any(build.glob(pattern)):
+            entries = cache_file.read_text(encoding="utf-8", errors="replace")
+            cached = dict(re.findall(r"^([\w]+):\w+=(.*)$", entries, re.MULTILINE))
+        expected = {**definitions, "CMAKE_HOME_DIRECTORY": project.as_posix(), "CMAKE_GENERATOR": "Ninja"}
+        if (generator in (None, "Ninja")
+                and all(cached.get(key) == value for key, value in expected.items())):
+            # Refresh configure-time outputs before reading the manifest or choosing targets.
+            subprocess.run([cmake, "--build", str(build), "--target", "build.ninja"],
+                           check=True, stdout=build_output)
+        else:
+            subprocess.run(command, check=True, stdout=build_output)
         manifests = list(build.glob(pattern))
         if len(manifests) != 1:
             raise RuntimeError(f"Expected one backend manifest matching {pattern}; specify --target")
@@ -109,8 +155,13 @@ def build_project(args: argparse.Namespace, *, before_build=None) -> dict:
         if before_build is not None:
             before_build(manifest)
         target = manifests[0].name.removesuffix(f"-{args.config}.json")
+        targets = [f"{target}_bundle"] if api_names else [target, f"{target}_module"]
         subprocess.run([cmake, "--build", str(build), "--config", args.config,
-                        "--target", target, f"{target}_module", "--parallel"], check=True)
+                        "--target", *targets, "--parallel"], check=True, stdout=build_output)
+        if api_names:
+            if not manifest.get("api_json"):
+                raise RuntimeError("This backend manifest has no api_json for named lookup")
+            return api_signatures(Path(manifest["api_json"]), api_names)
         required = ["executable", "backend_library", "bundle"]
         for sidecar in ("api_json", "context"):
             if sidecar in manifest:
@@ -126,9 +177,12 @@ def build_project(args: argparse.Namespace, *, before_build=None) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     add_build_arguments(parser)
+    parser.add_argument("--api", metavar="NAME", nargs="*", default=None,
+                        help="Build only the scene bundle and print C signatures for named objects/callbacks (omit names or pass '*' for all)")
     args = parser.parse_args()
     try:
-        print(json.dumps(build_project(args), indent=2))
+        api_names = ["*"] if args.api == [] else args.api
+        print(json.dumps(build_project(args, api_names=api_names), indent=2))
         return 0
     except (RuntimeError, OSError, ValueError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f"sim_bridge: {exc}\n")

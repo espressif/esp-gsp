@@ -25,9 +25,17 @@ gsp_add_bundle(${COMPONENT_LIB}
 Use `{"event": "click", "action": "goto", "scene": 1}` to navigate to the
 second scene in `SCENES`, or call `esp_gsp_goto_scene()`. Use `target` or
 `target_name` for a layer in the current scene.
-Horizontal scene swiping is enabled by default and can
-be disabled per scene with `"swipe": false` or at runtime with
-`esp_gsp_set_swipe_enabled()`.
+Horizontal scene swiping is enabled by default. Set `"swipe": false` to
+disable starting a swipe from a scene. Set `"swipe_target": false` to skip
+that scene when swiping in either direction. Set both on a settings screen
+that should open through `goto` or `esp_gsp_goto_scene()`. Swipes wrap in
+bundle order and stay on the current scene when no other target is eligible.
+Use `esp_gsp_set_swipe_enabled()` to change swipe availability for the app.
+The UI task cancels any scene swipe that is still pending when it observes
+that swiping has been disabled.
+
+Scenes that opt out of swipe targeting use GSB 2.27. Build and preview them
+with GSPC 0.12.0 and ESP-GSP/simulator 1.11.0 or a later compatible pair.
 
 Available scene transitions include directional slides, cross-fade, and
 slide/fade-through-black. Cross-fade needs enough memory for both scene

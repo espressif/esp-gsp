@@ -1,7 +1,7 @@
 {
   "authoring": {
     "component": {
-      "allows_nested_instances": false,
+      "allows_nested_instances": true,
       "definition_keys": [
         "params",
         "objects",
@@ -10,6 +10,7 @@
         "category"
       ],
       "instance_key": "use",
+      "max_nesting_depth": 8,
       "param_default_makes_optional": true,
       "param_keys": [
         "name",
@@ -33,9 +34,19 @@
       "root_overrides": [
         "x",
         "y",
+        "w",
+        "h",
         "parent",
         "parent_name",
-        "name"
+        "name",
+        "hidden",
+        "dynamic",
+        "grow",
+        "margin",
+        "margin_top",
+        "margin_right",
+        "margin_bottom",
+        "margin_left"
       ]
     },
     "interaction": {
@@ -56,7 +67,12 @@
         "stack_pop",
         "drawer_open",
         "drawer_close",
-        "play_glow"
+        "play_glow",
+        "timeline_play",
+        "timeline_pause",
+        "timeline_resume",
+        "timeline_stop",
+        "timeline_seek"
       ],
       "animated": {
         "actions": [
@@ -104,6 +120,13 @@
         "drawer_close",
         "play_glow"
       ],
+      "needs_timeline": [
+        "timeline_play",
+        "timeline_pause",
+        "timeline_resume",
+        "timeline_stop",
+        "timeline_seek"
+      ],
       "top_level_source_key": "src_name",
       "unavailable_actions": {
         "back": {
@@ -115,12 +138,100 @@
         }
       }
     },
+    "raster_warp": {
+      "field": "warp_grid",
+      "forms": [
+        "point_list",
+        "points_object",
+        "preset_object"
+      ],
+      "grid_sizes": [
+        2,
+        3
+      ],
+      "presets": [
+        "turn_x",
+        "turn_y",
+        "bend_x",
+        "breathe"
+      ],
+      "signed_morph": [
+        -100,
+        100
+      ],
+      "strength": [
+        -100,
+        100
+      ],
+      "turn_x_tilt": [
+        -32,
+        32
+      ],
+      "widget": "image"
+    },
+    "rig": {
+      "angle_precision_deg": 0.1,
+      "angle_unit": "deg",
+      "component_rotation_unit": "deci_deg",
+      "constraint_kinds": [
+        "couple",
+        "aim",
+        "look_at_x",
+        "look_at_y"
+      ],
+      "constraint_properties": [
+        "rotation",
+        "x",
+        "y",
+        "morph"
+      ],
+      "couple_source": "committed_local_rotation",
+      "derived_target_properties": [
+        "x",
+        "y",
+        "rotation",
+        "morph"
+      ],
+      "ik_chain_keys": [
+        "upper",
+        "lower",
+        "end",
+        "bend",
+        "blend_ms",
+        "release_blend_ms",
+        "smooth_freq_hz",
+        "smooth_damping_ratio"
+      ],
+      "joint_keys": [
+        "name",
+        "parent",
+        "target",
+        "offset",
+        "pivot",
+        "rotation",
+        "spring",
+        "x",
+        "y"
+      ],
+      "max_constraints": 128,
+      "max_joints": 64,
+      "root_key": "rigs",
+      "supports_2bone_ik": true,
+      "supports_auto_trim_native": true,
+      "supports_joint_spring": true,
+      "supports_look_at": true,
+      "supports_parent_inertia": true,
+      "supports_stateful_ik_blend": true
+    },
     "scene_keys": [
       "styles",
       "themes",
       "components",
       "actions",
-      "swipe"
+      "swipe",
+      "swipe_target",
+      "timelines",
+      "rigs"
     ],
     "style": {
       "allows_nested": false,
@@ -161,6 +272,51 @@
         "theme": "<name>"
       },
       "value_type": "color"
+    },
+    "timeline": {
+      "clip_keys": [
+        "duration_ms",
+        "auto_play",
+        "loop",
+        "alternate",
+        "additive",
+        "blend_ms",
+        "loop_delay_ms",
+        "tracks"
+      ],
+      "interpolations": [
+        "step",
+        "linear",
+        "ease_in",
+        "ease_out",
+        "ease_in_out",
+        "cubic_bezier",
+        "ease_out_back",
+        "ease_in_out_back"
+      ],
+      "keyframe_keys": [
+        "time_ms",
+        "value",
+        "interpolation",
+        "bezier"
+      ],
+      "max_clips": 64,
+      "max_tracks_per_clip": 128,
+      "root_key": "timelines",
+      "supports_additive": true,
+      "supports_blend_ms": true,
+      "supports_loop_delay": true,
+      "supports_spring": true,
+      "supports_zero_duration_pose": true,
+      "track_keys": [
+        "target",
+        "property",
+        "interpolation",
+        "bezier",
+        "spring",
+        "value",
+        "keyframes"
+      ]
     }
   },
   "capabilities": [
@@ -168,9 +324,9 @@
     "authoring",
     "canvas_resource_views"
   ],
-  "compiler_version": "0.11.3",
+  "compiler_version": "0.12.0",
   "protocol_version": 1,
-  "registry_hash": "crc32:e7e1bf78",
+  "registry_hash": "crc32:77a99ddc",
   "schema_version": 2,
   "widgets": {
     "arc": {
@@ -308,12 +464,21 @@
           "doc": "reduce RGB565 banding in images and animations; overrides profile image_dither",
           "type": "bool"
         },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
+        },
         "dynamic_color": {
           "doc": "template member exposes a per-instance color slot",
           "type": "bool"
         },
         "dynamic_image": {
           "doc": "template image exposes a per-instance resource slot",
+          "type": "bool"
+        },
+        "dynamic_reflow": {
+          "default": false,
+          "doc": "promote direct named layout children to runtime-positioned and emit gsp_<stem>_<name>_reflow[_ex]() and _scroll_attach/_scroll_reflow()",
           "type": "bool"
         },
         "enabled": {
@@ -333,10 +498,11 @@
             "stretch",
             "fill",
             "contain",
-            "cover"
+            "cover",
+            "native"
           ],
           "default": "stretch",
-          "doc": "image fit mode",
+          "doc": "image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds)",
           "type": "enum"
         },
         "font": {
@@ -554,7 +720,7 @@
           "type": "int"
         },
         "morph": {
-          "doc": "SVG shape interpolation progress (percent); generates a runtime setter",
+          "doc": "Interpolation progress for SVG morph_to or raster warp_grid, in percent",
           "maximum": 100,
           "minimum": 0,
           "type": "int"
@@ -720,6 +886,22 @@
           "maximum": 16.0,
           "minimum": 0.0625,
           "type": "number"
+        },
+        "scroll": {
+          "choices": [
+            "none",
+            "vertical",
+            "horizontal",
+            "auto"
+          ],
+          "default": "none",
+          "doc": "shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true)",
+          "type": "enum"
+        },
+        "scrollable": {
+          "default": false,
+          "doc": "enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true)",
+          "type": "bool"
         },
         "shadow_color": {
           "doc": "static hard-shadow color",
@@ -1117,12 +1299,21 @@
           "doc": "reduce RGB565 banding in images and animations; overrides profile image_dither",
           "type": "bool"
         },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
+        },
         "dynamic_color": {
           "doc": "template member exposes a per-instance color slot",
           "type": "bool"
         },
         "dynamic_image": {
           "doc": "template image exposes a per-instance resource slot",
+          "type": "bool"
+        },
+        "dynamic_reflow": {
+          "default": false,
+          "doc": "promote direct named layout children to runtime-positioned and emit gsp_<stem>_<name>_reflow[_ex]() and _scroll_attach/_scroll_reflow()",
           "type": "bool"
         },
         "enabled": {
@@ -1142,10 +1333,11 @@
             "stretch",
             "fill",
             "contain",
-            "cover"
+            "cover",
+            "native"
           ],
           "default": "stretch",
-          "doc": "image fit mode",
+          "doc": "image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds)",
           "type": "enum"
         },
         "font": {
@@ -1344,7 +1536,7 @@
           "type": "int"
         },
         "morph": {
-          "doc": "SVG shape interpolation progress (percent); generates a runtime setter",
+          "doc": "Interpolation progress for SVG morph_to or raster warp_grid, in percent",
           "maximum": 100,
           "minimum": 0,
           "type": "int"
@@ -1532,6 +1724,22 @@
           "maximum": 16.0,
           "minimum": 0.0625,
           "type": "number"
+        },
+        "scroll": {
+          "choices": [
+            "none",
+            "vertical",
+            "horizontal",
+            "auto"
+          ],
+          "default": "none",
+          "doc": "shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true)",
+          "type": "enum"
+        },
+        "scrollable": {
+          "default": false,
+          "doc": "enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true)",
+          "type": "bool"
         },
         "selected_image": {
           "doc": "selected-state image path",
@@ -1775,6 +1983,10 @@
           "minimum": 0,
           "type": "int"
         },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
+        },
         "enabled": {
           "doc": "initial interaction state; when present, exposes a runtime enabled property inherited by descendant controls",
           "type": "bool"
@@ -1998,6 +2210,10 @@
           "maximum": 255,
           "minimum": 0,
           "type": "int"
+        },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
         },
         "enabled": {
           "doc": "initial interaction state; when present, exposes a runtime enabled property inherited by descendant controls",
@@ -2335,12 +2551,21 @@
           "doc": "reduce RGB565 banding in images and animations; overrides profile image_dither",
           "type": "bool"
         },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
+        },
         "dynamic_color": {
           "doc": "template member exposes a per-instance color slot",
           "type": "bool"
         },
         "dynamic_image": {
           "doc": "template image exposes a per-instance resource slot",
+          "type": "bool"
+        },
+        "dynamic_reflow": {
+          "default": false,
+          "doc": "promote direct named layout children to runtime-positioned and emit gsp_<stem>_<name>_reflow[_ex]() and _scroll_attach/_scroll_reflow()",
           "type": "bool"
         },
         "enabled": {
@@ -2360,10 +2585,11 @@
             "stretch",
             "fill",
             "contain",
-            "cover"
+            "cover",
+            "native"
           ],
           "default": "stretch",
-          "doc": "image fit mode",
+          "doc": "image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds)",
           "type": "enum"
         },
         "font": {
@@ -2579,7 +2805,7 @@
           "type": "int"
         },
         "morph": {
-          "doc": "SVG shape interpolation progress (percent); generates a runtime setter",
+          "doc": "Interpolation progress for SVG morph_to or raster warp_grid, in percent",
           "maximum": 100,
           "minimum": 0,
           "type": "int"
@@ -2749,6 +2975,22 @@
           "maximum": 16.0,
           "minimum": 0.0625,
           "type": "number"
+        },
+        "scroll": {
+          "choices": [
+            "none",
+            "vertical",
+            "horizontal",
+            "auto"
+          ],
+          "default": "none",
+          "doc": "shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true)",
+          "type": "enum"
+        },
+        "scrollable": {
+          "default": false,
+          "doc": "enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true)",
+          "type": "bool"
         },
         "series": {
           "doc": "fixed-capacity chart series objects",
@@ -3088,12 +3330,21 @@
           "doc": "reduce RGB565 banding in images and animations; overrides profile image_dither",
           "type": "bool"
         },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
+        },
         "dynamic_color": {
           "doc": "template member exposes a per-instance color slot",
           "type": "bool"
         },
         "dynamic_image": {
           "doc": "template image exposes a per-instance resource slot",
+          "type": "bool"
+        },
+        "dynamic_reflow": {
+          "default": false,
+          "doc": "promote direct named layout children to runtime-positioned and emit gsp_<stem>_<name>_reflow[_ex]() and _scroll_attach/_scroll_reflow()",
           "type": "bool"
         },
         "enabled": {
@@ -3114,10 +3365,11 @@
             "stretch",
             "fill",
             "contain",
-            "cover"
+            "cover",
+            "native"
           ],
           "default": "stretch",
-          "doc": "image fit mode",
+          "doc": "image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds)",
           "type": "enum"
         },
         "font": {
@@ -3316,7 +3568,7 @@
           "type": "int"
         },
         "morph": {
-          "doc": "SVG shape interpolation progress (percent); generates a runtime setter",
+          "doc": "Interpolation progress for SVG morph_to or raster warp_grid, in percent",
           "maximum": 100,
           "minimum": 0,
           "type": "int"
@@ -3482,6 +3734,22 @@
           "maximum": 16.0,
           "minimum": 0.0625,
           "type": "number"
+        },
+        "scroll": {
+          "choices": [
+            "none",
+            "vertical",
+            "horizontal",
+            "auto"
+          ],
+          "default": "none",
+          "doc": "shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true)",
+          "type": "enum"
+        },
+        "scrollable": {
+          "default": false,
+          "doc": "enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true)",
+          "type": "bool"
         },
         "shadow_color": {
           "doc": "static hard-shadow color",
@@ -3804,12 +4072,21 @@
           "doc": "reduce RGB565 banding in images and animations; overrides profile image_dither",
           "type": "bool"
         },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
+        },
         "dynamic_color": {
           "doc": "template member exposes a per-instance color slot",
           "type": "bool"
         },
         "dynamic_image": {
           "doc": "template image exposes a per-instance resource slot",
+          "type": "bool"
+        },
+        "dynamic_reflow": {
+          "default": false,
+          "doc": "promote direct named layout children to runtime-positioned and emit gsp_<stem>_<name>_reflow[_ex]() and _scroll_attach/_scroll_reflow()",
           "type": "bool"
         },
         "enabled": {
@@ -3829,10 +4106,11 @@
             "stretch",
             "fill",
             "contain",
-            "cover"
+            "cover",
+            "native"
           ],
           "default": "stretch",
-          "doc": "image fit mode",
+          "doc": "image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds)",
           "type": "enum"
         },
         "font": {
@@ -4060,7 +4338,7 @@
           "type": "color"
         },
         "morph": {
-          "doc": "SVG shape interpolation progress (percent); generates a runtime setter",
+          "doc": "Interpolation progress for SVG morph_to or raster warp_grid, in percent",
           "maximum": 100,
           "minimum": 0,
           "type": "int"
@@ -4226,6 +4504,22 @@
           "maximum": 16.0,
           "minimum": 0.0625,
           "type": "number"
+        },
+        "scroll": {
+          "choices": [
+            "none",
+            "vertical",
+            "horizontal",
+            "auto"
+          ],
+          "default": "none",
+          "doc": "shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true)",
+          "type": "enum"
+        },
+        "scrollable": {
+          "default": false,
+          "doc": "enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true)",
+          "type": "bool"
         },
         "second_angle": {
           "default": 0,
@@ -4590,12 +4884,21 @@
           "doc": "reduce RGB565 banding in images and animations; overrides profile image_dither",
           "type": "bool"
         },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
+        },
         "dynamic_color": {
           "doc": "template member exposes a per-instance color slot",
           "type": "bool"
         },
         "dynamic_image": {
           "doc": "template image exposes a per-instance resource slot",
+          "type": "bool"
+        },
+        "dynamic_reflow": {
+          "default": false,
+          "doc": "promote direct named layout children to runtime-positioned and emit gsp_<stem>_<name>_reflow[_ex]() and _scroll_attach/_scroll_reflow()",
           "type": "bool"
         },
         "enabled": {
@@ -4615,10 +4918,11 @@
             "stretch",
             "fill",
             "contain",
-            "cover"
+            "cover",
+            "native"
           ],
           "default": "stretch",
-          "doc": "image fit mode",
+          "doc": "image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds)",
           "type": "enum"
         },
         "font": {
@@ -4817,7 +5121,7 @@
           "type": "int"
         },
         "morph": {
-          "doc": "SVG shape interpolation progress (percent); generates a runtime setter",
+          "doc": "Interpolation progress for SVG morph_to or raster warp_grid, in percent",
           "maximum": 100,
           "minimum": 0,
           "type": "int"
@@ -4983,6 +5287,22 @@
           "maximum": 16.0,
           "minimum": 0.0625,
           "type": "number"
+        },
+        "scroll": {
+          "choices": [
+            "none",
+            "vertical",
+            "horizontal",
+            "auto"
+          ],
+          "default": "none",
+          "doc": "shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true)",
+          "type": "enum"
+        },
+        "scrollable": {
+          "default": false,
+          "doc": "enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true)",
+          "type": "bool"
         },
         "shadow_color": {
           "doc": "static hard-shadow color",
@@ -5327,12 +5647,21 @@
           "doc": "reduce RGB565 banding in images and animations; overrides profile image_dither",
           "type": "bool"
         },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
+        },
         "dynamic_color": {
           "doc": "template member exposes a per-instance color slot",
           "type": "bool"
         },
         "dynamic_image": {
           "doc": "template image exposes a per-instance resource slot",
+          "type": "bool"
+        },
+        "dynamic_reflow": {
+          "default": false,
+          "doc": "promote direct named layout children to runtime-positioned and emit gsp_<stem>_<name>_reflow[_ex]() and _scroll_attach/_scroll_reflow()",
           "type": "bool"
         },
         "edge": {
@@ -5363,10 +5692,11 @@
             "stretch",
             "fill",
             "contain",
-            "cover"
+            "cover",
+            "native"
           ],
           "default": "stretch",
-          "doc": "image fit mode",
+          "doc": "image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds)",
           "type": "enum"
         },
         "font": {
@@ -5565,7 +5895,7 @@
           "type": "int"
         },
         "morph": {
-          "doc": "SVG shape interpolation progress (percent); generates a runtime setter",
+          "doc": "Interpolation progress for SVG morph_to or raster warp_grid, in percent",
           "maximum": 100,
           "minimum": 0,
           "type": "int"
@@ -5736,6 +6066,22 @@
           "maximum": 16.0,
           "minimum": 0.0625,
           "type": "number"
+        },
+        "scroll": {
+          "choices": [
+            "none",
+            "vertical",
+            "horizontal",
+            "auto"
+          ],
+          "default": "none",
+          "doc": "shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true)",
+          "type": "enum"
+        },
+        "scrollable": {
+          "default": false,
+          "doc": "enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true)",
+          "type": "bool"
         },
         "shadow_color": {
           "doc": "static hard-shadow color",
@@ -6183,6 +6529,10 @@
           "minimum": 0,
           "type": "int"
         },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
+        },
         "effect": {
           "choices": [
             "pulse",
@@ -6443,6 +6793,10 @@
           "maximum": 255,
           "minimum": 0,
           "type": "int"
+        },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
         },
         "enabled": {
           "doc": "initial interaction state; when present, exposes a runtime enabled property inherited by descendant controls",
@@ -6899,12 +7253,21 @@
           "doc": "reduce RGB565 banding in images and animations; overrides profile image_dither",
           "type": "bool"
         },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
+        },
         "dynamic_color": {
           "doc": "template member exposes a per-instance color slot",
           "type": "bool"
         },
         "dynamic_image": {
           "doc": "template image exposes a per-instance resource slot",
+          "type": "bool"
+        },
+        "dynamic_reflow": {
+          "default": false,
+          "doc": "promote direct named layout children to runtime-positioned and emit gsp_<stem>_<name>_reflow[_ex]() and _scroll_attach/_scroll_reflow()",
           "type": "bool"
         },
         "enabled": {
@@ -6924,10 +7287,11 @@
             "stretch",
             "fill",
             "contain",
-            "cover"
+            "cover",
+            "native"
           ],
           "default": "stretch",
-          "doc": "image fit mode",
+          "doc": "image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds)",
           "type": "enum"
         },
         "font": {
@@ -7133,7 +7497,7 @@
           "type": "int"
         },
         "morph": {
-          "doc": "SVG shape interpolation progress (percent); generates a runtime setter",
+          "doc": "Interpolation progress for SVG morph_to or raster warp_grid, in percent",
           "maximum": 100,
           "minimum": 0,
           "type": "int"
@@ -7307,9 +7671,25 @@
           "minimum": 0.0625,
           "type": "number"
         },
+        "scroll": {
+          "choices": [
+            "none",
+            "vertical",
+            "horizontal",
+            "auto"
+          ],
+          "default": "none",
+          "doc": "shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true)",
+          "type": "enum"
+        },
         "scroll_snapshot": {
           "default": false,
           "doc": "cache two viewport frames while scrolling; falls back to live rendering when memory is unavailable",
+          "type": "bool"
+        },
+        "scrollable": {
+          "default": false,
+          "doc": "enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true)",
           "type": "bool"
         },
         "shadow_color": {
@@ -7528,6 +7908,10 @@
           "doc": "auto-layout main-axis placement",
           "type": "enum"
         },
+        "alpha_mask": {
+          "doc": "Static PNG alpha channel in image-local space, matching source pixel dimensions",
+          "type": "path"
+        },
         "animation_codec": {
           "choices": [
             "lossless",
@@ -7663,12 +8047,21 @@
           "doc": "reduce RGB565 banding in images and animations; overrides profile image_dither",
           "type": "bool"
         },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
+        },
         "dynamic_color": {
           "doc": "template member exposes a per-instance color slot",
           "type": "bool"
         },
         "dynamic_image": {
           "doc": "template image exposes a per-instance resource slot",
+          "type": "bool"
+        },
+        "dynamic_reflow": {
+          "default": false,
+          "doc": "promote direct named layout children to runtime-positioned and emit gsp_<stem>_<name>_reflow[_ex]() and _scroll_attach/_scroll_reflow()",
           "type": "bool"
         },
         "enabled": {
@@ -7688,10 +8081,11 @@
             "stretch",
             "fill",
             "contain",
-            "cover"
+            "cover",
+            "native"
           ],
           "default": "stretch",
-          "doc": "image fit mode",
+          "doc": "image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds)",
           "type": "enum"
         },
         "font": {
@@ -7905,9 +8299,9 @@
           "type": "int"
         },
         "morph": {
-          "doc": "SVG shape interpolation progress (percent); generates a runtime setter",
+          "doc": "Interpolation progress in percent (0..100 for SVG morph_to; -100..100 for bidirectional raster warp_grid)",
           "maximum": 100,
-          "minimum": 0,
+          "minimum": -100,
           "type": "int"
         },
         "morph_to": {
@@ -8060,6 +8454,25 @@
           "minimum": -32768,
           "type": "int"
         },
+        "rotation_filter": {
+          "choices": [
+            "nearest",
+            "edge_aa",
+            "bilinear"
+          ],
+          "default": "nearest",
+          "doc": "texture sampling for raster rotation and warp (nearest, edge_aa for fast anti-aliased outlines with crisp opaque interiors, or bilinear)",
+          "type": "enum"
+        },
+        "rotation_precision": {
+          "choices": [
+            "deg",
+            "deci_deg"
+          ],
+          "default": "deg",
+          "doc": "rotation angle unit: integer degrees (deg) or tenths of a degree (deci_deg)",
+          "type": "enum"
+        },
         "scalable": {
           "default": false,
           "doc": "enable runtime image scaling",
@@ -8071,6 +8484,22 @@
           "maximum": 16.0,
           "minimum": 0.0625,
           "type": "number"
+        },
+        "scroll": {
+          "choices": [
+            "none",
+            "vertical",
+            "horizontal",
+            "auto"
+          ],
+          "default": "none",
+          "doc": "shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true)",
+          "type": "enum"
+        },
+        "scrollable": {
+          "default": false,
+          "doc": "enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true)",
+          "type": "bool"
         },
         "shadow_color": {
           "doc": "static hard-shadow color",
@@ -8106,6 +8535,11 @@
           "maximum": 4096,
           "minimum": 0,
           "type": "int"
+        },
+        "smooth_rotation": {
+          "default": false,
+          "doc": "shorthand for rotation_precision=deci_deg and rotation_filter=bilinear",
+          "type": "bool"
         },
         "store_scale": {
           "doc": "pre-scale factor applied when encoding",
@@ -8173,6 +8607,11 @@
           "doc": "SVG silhouette color; generates a runtime color setter",
           "type": "color"
         },
+        "trim_transparent": {
+          "default": false,
+          "doc": "compile-time auto-trim fully transparent borders on raster sprites (paired with fit=native)",
+          "type": "bool"
+        },
         "type": {
           "doc": "widget type",
           "required": true,
@@ -8231,6 +8670,10 @@
           "minimum": 0,
           "required": true,
           "type": "int"
+        },
+        "warp_grid": {
+          "doc": "Four or nine [dx, dy] pixel offsets (-128..127) in row-major order; use {points: [...]} for signed runtime control, or {preset: turn_x|turn_y|bend_x|breathe, strength: -100..100}. turn_x also accepts tilt (-32..32)",
+          "type": "point_list"
         },
         "x": {
           "default": 0,
@@ -8643,12 +9086,21 @@
           "doc": "reduce RGB565 banding in images and animations; overrides profile image_dither",
           "type": "bool"
         },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
+        },
         "dynamic_color": {
           "doc": "template member exposes a per-instance color slot",
           "type": "bool"
         },
         "dynamic_image": {
           "doc": "template image exposes a per-instance resource slot",
+          "type": "bool"
+        },
+        "dynamic_reflow": {
+          "default": false,
+          "doc": "promote direct named layout children to runtime-positioned and emit gsp_<stem>_<name>_reflow[_ex]() and _scroll_attach/_scroll_reflow()",
           "type": "bool"
         },
         "enabled": {
@@ -8669,10 +9121,11 @@
             "stretch",
             "fill",
             "contain",
-            "cover"
+            "cover",
+            "native"
           ],
           "default": "stretch",
-          "doc": "image fit mode",
+          "doc": "image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds)",
           "type": "enum"
         },
         "font": {
@@ -8871,7 +9324,7 @@
           "type": "int"
         },
         "morph": {
-          "doc": "SVG shape interpolation progress (percent); generates a runtime setter",
+          "doc": "Interpolation progress for SVG morph_to or raster warp_grid, in percent",
           "maximum": 100,
           "minimum": 0,
           "type": "int"
@@ -8930,7 +9383,7 @@
             "ellipsis"
           ],
           "default": "clip",
-          "doc": "single-line overflow",
+          "doc": "text overflow (ellipsis applies to the last visible line when text_wrap is enabled)",
           "type": "enum"
         },
         "padding": {
@@ -9038,6 +9491,22 @@
           "minimum": 0.0625,
           "type": "number"
         },
+        "scroll": {
+          "choices": [
+            "none",
+            "vertical",
+            "horizontal",
+            "auto"
+          ],
+          "default": "none",
+          "doc": "shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true)",
+          "type": "enum"
+        },
+        "scrollable": {
+          "default": false,
+          "doc": "enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true)",
+          "type": "bool"
+        },
         "shadow_color": {
           "doc": "static hard-shadow color",
           "type": "color"
@@ -9126,6 +9595,11 @@
           "default": "auto",
           "doc": "static text block placement; auto preserves single-line center and multiline top",
           "type": "enum"
+        },
+        "text_wrap": {
+          "default": false,
+          "doc": "opt-in multiline layout with per-line alignment and last-line ellipsis",
+          "type": "bool"
         },
         "tint": {
           "doc": "SVG silhouette color; generates a runtime color setter",
@@ -9391,12 +9865,21 @@
           "doc": "reduce RGB565 banding in images and animations; overrides profile image_dither",
           "type": "bool"
         },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
+        },
         "dynamic_color": {
           "doc": "template member exposes a per-instance color slot",
           "type": "bool"
         },
         "dynamic_image": {
           "doc": "template image exposes a per-instance resource slot",
+          "type": "bool"
+        },
+        "dynamic_reflow": {
+          "default": false,
+          "doc": "promote direct named layout children to runtime-positioned and emit gsp_<stem>_<name>_reflow[_ex]() and _scroll_attach/_scroll_reflow()",
           "type": "bool"
         },
         "enabled": {
@@ -9416,10 +9899,11 @@
             "stretch",
             "fill",
             "contain",
-            "cover"
+            "cover",
+            "native"
           ],
           "default": "stretch",
-          "doc": "image fit mode",
+          "doc": "image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds)",
           "type": "enum"
         },
         "font": {
@@ -9618,7 +10102,7 @@
           "type": "int"
         },
         "morph": {
-          "doc": "SVG shape interpolation progress (percent); generates a runtime setter",
+          "doc": "Interpolation progress for SVG morph_to or raster warp_grid, in percent",
           "maximum": 100,
           "minimum": 0,
           "type": "int"
@@ -9784,6 +10268,22 @@
           "maximum": 16.0,
           "minimum": 0.0625,
           "type": "number"
+        },
+        "scroll": {
+          "choices": [
+            "none",
+            "vertical",
+            "horizontal",
+            "auto"
+          ],
+          "default": "none",
+          "doc": "shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true)",
+          "type": "enum"
+        },
+        "scrollable": {
+          "default": false,
+          "doc": "enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true)",
+          "type": "bool"
         },
         "shadow_color": {
           "doc": "static hard-shadow color",
@@ -10106,12 +10606,21 @@
           "doc": "reduce RGB565 banding in images and animations; overrides profile image_dither",
           "type": "bool"
         },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
+        },
         "dynamic_color": {
           "doc": "template member exposes a per-instance color slot",
           "type": "bool"
         },
         "dynamic_image": {
           "doc": "template image exposes a per-instance resource slot",
+          "type": "bool"
+        },
+        "dynamic_reflow": {
+          "default": false,
+          "doc": "promote direct named layout children to runtime-positioned and emit gsp_<stem>_<name>_reflow[_ex]() and _scroll_attach/_scroll_reflow()",
           "type": "bool"
         },
         "enabled": {
@@ -10131,10 +10640,11 @@
             "stretch",
             "fill",
             "contain",
-            "cover"
+            "cover",
+            "native"
           ],
           "default": "stretch",
-          "doc": "image fit mode",
+          "doc": "image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds)",
           "type": "enum"
         },
         "font": {
@@ -10357,7 +10867,7 @@
           "type": "int"
         },
         "morph": {
-          "doc": "SVG shape interpolation progress (percent); generates a runtime setter",
+          "doc": "Interpolation progress for SVG morph_to or raster warp_grid, in percent",
           "maximum": 100,
           "minimum": 0,
           "type": "int"
@@ -10528,9 +11038,25 @@
           "minimum": 0.0625,
           "type": "number"
         },
+        "scroll": {
+          "choices": [
+            "none",
+            "vertical",
+            "horizontal",
+            "auto"
+          ],
+          "default": "none",
+          "doc": "shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true)",
+          "type": "enum"
+        },
         "scroll_snapshot": {
           "default": false,
           "doc": "cache two viewport frames while scrolling; falls back to live rendering when memory is unavailable",
+          "type": "bool"
+        },
+        "scrollable": {
+          "default": false,
+          "doc": "enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true)",
           "type": "bool"
         },
         "selected": {
@@ -11251,12 +11777,21 @@
           "doc": "reduce RGB565 banding in images and animations; overrides profile image_dither",
           "type": "bool"
         },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
+        },
         "dynamic_color": {
           "doc": "template member exposes a per-instance color slot",
           "type": "bool"
         },
         "dynamic_image": {
           "doc": "template image exposes a per-instance resource slot",
+          "type": "bool"
+        },
+        "dynamic_reflow": {
+          "default": false,
+          "doc": "promote direct named layout children to runtime-positioned and emit gsp_<stem>_<name>_reflow[_ex]() and _scroll_attach/_scroll_reflow()",
           "type": "bool"
         },
         "enabled": {
@@ -11276,10 +11811,11 @@
             "stretch",
             "fill",
             "contain",
-            "cover"
+            "cover",
+            "native"
           ],
           "default": "stretch",
-          "doc": "image fit mode",
+          "doc": "image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds)",
           "type": "enum"
         },
         "font": {
@@ -11478,7 +12014,7 @@
           "type": "int"
         },
         "morph": {
-          "doc": "SVG shape interpolation progress (percent); generates a runtime setter",
+          "doc": "Interpolation progress for SVG morph_to or raster warp_grid, in percent",
           "maximum": 100,
           "minimum": 0,
           "type": "int"
@@ -11644,6 +12180,22 @@
           "maximum": 16.0,
           "minimum": 0.0625,
           "type": "number"
+        },
+        "scroll": {
+          "choices": [
+            "none",
+            "vertical",
+            "horizontal",
+            "auto"
+          ],
+          "default": "none",
+          "doc": "shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true)",
+          "type": "enum"
+        },
+        "scrollable": {
+          "default": false,
+          "doc": "enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true)",
+          "type": "bool"
         },
         "shadow_color": {
           "doc": "static hard-shadow color",
@@ -12023,12 +12575,21 @@
           "doc": "reduce RGB565 banding in images and animations; overrides profile image_dither",
           "type": "bool"
         },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
+        },
         "dynamic_color": {
           "doc": "template member exposes a per-instance color slot",
           "type": "bool"
         },
         "dynamic_image": {
           "doc": "template image exposes a per-instance resource slot",
+          "type": "bool"
+        },
+        "dynamic_reflow": {
+          "default": false,
+          "doc": "promote direct named layout children to runtime-positioned and emit gsp_<stem>_<name>_reflow[_ex]() and _scroll_attach/_scroll_reflow()",
           "type": "bool"
         },
         "enabled": {
@@ -12048,10 +12609,11 @@
             "stretch",
             "fill",
             "contain",
-            "cover"
+            "cover",
+            "native"
           ],
           "default": "stretch",
-          "doc": "image fit mode",
+          "doc": "image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds)",
           "type": "enum"
         },
         "font": {
@@ -12268,7 +12830,7 @@
           "type": "int"
         },
         "morph": {
-          "doc": "SVG shape interpolation progress (percent); generates a runtime setter",
+          "doc": "Interpolation progress for SVG morph_to or raster warp_grid, in percent",
           "maximum": 100,
           "minimum": 0,
           "type": "int"
@@ -12451,6 +13013,22 @@
           "maximum": 16.0,
           "minimum": 0.0625,
           "type": "number"
+        },
+        "scroll": {
+          "choices": [
+            "none",
+            "vertical",
+            "horizontal",
+            "auto"
+          ],
+          "default": "none",
+          "doc": "shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true)",
+          "type": "enum"
+        },
+        "scrollable": {
+          "default": false,
+          "doc": "enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true)",
+          "type": "bool"
         },
         "selected": {
           "default": 0,
@@ -12798,12 +13376,21 @@
           "doc": "reduce RGB565 banding in images and animations; overrides profile image_dither",
           "type": "bool"
         },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
+        },
         "dynamic_color": {
           "doc": "template member exposes a per-instance color slot",
           "type": "bool"
         },
         "dynamic_image": {
           "doc": "template image exposes a per-instance resource slot",
+          "type": "bool"
+        },
+        "dynamic_reflow": {
+          "default": false,
+          "doc": "promote direct named layout children to runtime-positioned and emit gsp_<stem>_<name>_reflow[_ex]() and _scroll_attach/_scroll_reflow()",
           "type": "bool"
         },
         "enabled": {
@@ -12823,10 +13410,11 @@
             "stretch",
             "fill",
             "contain",
-            "cover"
+            "cover",
+            "native"
           ],
           "default": "stretch",
-          "doc": "image fit mode",
+          "doc": "image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds)",
           "type": "enum"
         },
         "font": {
@@ -13039,7 +13627,7 @@
           "type": "int"
         },
         "morph": {
-          "doc": "SVG shape interpolation progress (percent); generates a runtime setter",
+          "doc": "Interpolation progress for SVG morph_to or raster warp_grid, in percent",
           "maximum": 100,
           "minimum": 0,
           "type": "int"
@@ -13205,6 +13793,22 @@
           "maximum": 16.0,
           "minimum": 0.0625,
           "type": "number"
+        },
+        "scroll": {
+          "choices": [
+            "none",
+            "vertical",
+            "horizontal",
+            "auto"
+          ],
+          "default": "none",
+          "doc": "shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true)",
+          "type": "enum"
+        },
+        "scrollable": {
+          "default": false,
+          "doc": "enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true)",
+          "type": "bool"
         },
         "shadow_color": {
           "doc": "static hard-shadow color",
@@ -13543,12 +14147,21 @@
           "doc": "reduce RGB565 banding in images and animations; overrides profile image_dither",
           "type": "bool"
         },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
+        },
         "dynamic_color": {
           "doc": "template member exposes a per-instance color slot",
           "type": "bool"
         },
         "dynamic_image": {
           "doc": "template image exposes a per-instance resource slot",
+          "type": "bool"
+        },
+        "dynamic_reflow": {
+          "default": false,
+          "doc": "promote direct named layout children to runtime-positioned and emit gsp_<stem>_<name>_reflow[_ex]() and _scroll_attach/_scroll_reflow()",
           "type": "bool"
         },
         "enabled": {
@@ -13569,10 +14182,11 @@
             "stretch",
             "fill",
             "contain",
-            "cover"
+            "cover",
+            "native"
           ],
           "default": "stretch",
-          "doc": "image fit mode",
+          "doc": "image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds)",
           "type": "enum"
         },
         "font": {
@@ -13771,7 +14385,7 @@
           "type": "int"
         },
         "morph": {
-          "doc": "SVG shape interpolation progress (percent); generates a runtime setter",
+          "doc": "Interpolation progress for SVG morph_to or raster warp_grid, in percent",
           "maximum": 100,
           "minimum": 0,
           "type": "int"
@@ -13937,6 +14551,22 @@
           "maximum": 16.0,
           "minimum": 0.0625,
           "type": "number"
+        },
+        "scroll": {
+          "choices": [
+            "none",
+            "vertical",
+            "horizontal",
+            "auto"
+          ],
+          "default": "none",
+          "doc": "shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true)",
+          "type": "enum"
+        },
+        "scrollable": {
+          "default": false,
+          "doc": "enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true)",
+          "type": "bool"
         },
         "shadow_color": {
           "doc": "static hard-shadow color",
@@ -14281,12 +14911,21 @@
           "doc": "reduce RGB565 banding in images and animations; overrides profile image_dither",
           "type": "bool"
         },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
+        },
         "dynamic_color": {
           "doc": "template member exposes a per-instance color slot",
           "type": "bool"
         },
         "dynamic_image": {
           "doc": "template image exposes a per-instance resource slot",
+          "type": "bool"
+        },
+        "dynamic_reflow": {
+          "default": false,
+          "doc": "promote direct named layout children to runtime-positioned and emit gsp_<stem>_<name>_reflow[_ex]() and _scroll_attach/_scroll_reflow()",
           "type": "bool"
         },
         "enabled": {
@@ -14306,10 +14945,11 @@
             "stretch",
             "fill",
             "contain",
-            "cover"
+            "cover",
+            "native"
           ],
           "default": "stretch",
-          "doc": "image fit mode",
+          "doc": "image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds)",
           "type": "enum"
         },
         "font": {
@@ -14508,7 +15148,7 @@
           "type": "int"
         },
         "morph": {
-          "doc": "SVG shape interpolation progress (percent); generates a runtime setter",
+          "doc": "Interpolation progress for SVG morph_to or raster warp_grid, in percent",
           "maximum": 100,
           "minimum": 0,
           "type": "int"
@@ -14674,6 +15314,22 @@
           "maximum": 16.0,
           "minimum": 0.0625,
           "type": "number"
+        },
+        "scroll": {
+          "choices": [
+            "none",
+            "vertical",
+            "horizontal",
+            "auto"
+          ],
+          "default": "none",
+          "doc": "shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true)",
+          "type": "enum"
+        },
+        "scrollable": {
+          "default": false,
+          "doc": "enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true)",
+          "type": "bool"
         },
         "shadow_color": {
           "doc": "static hard-shadow color",
@@ -14996,12 +15652,21 @@
           "doc": "reduce RGB565 banding in images and animations; overrides profile image_dither",
           "type": "bool"
         },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
+        },
         "dynamic_color": {
           "doc": "template member exposes a per-instance color slot",
           "type": "bool"
         },
         "dynamic_image": {
           "doc": "template image exposes a per-instance resource slot",
+          "type": "bool"
+        },
+        "dynamic_reflow": {
+          "default": false,
+          "doc": "promote direct named layout children to runtime-positioned and emit gsp_<stem>_<name>_reflow[_ex]() and _scroll_attach/_scroll_reflow()",
           "type": "bool"
         },
         "enabled": {
@@ -15021,10 +15686,11 @@
             "stretch",
             "fill",
             "contain",
-            "cover"
+            "cover",
+            "native"
           ],
           "default": "stretch",
-          "doc": "image fit mode",
+          "doc": "image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds)",
           "type": "enum"
         },
         "font": {
@@ -15234,7 +15900,7 @@
           "type": "int"
         },
         "morph": {
-          "doc": "SVG shape interpolation progress (percent); generates a runtime setter",
+          "doc": "Interpolation progress for SVG morph_to or raster warp_grid, in percent",
           "maximum": 100,
           "minimum": 0,
           "type": "int"
@@ -15400,6 +16066,22 @@
           "maximum": 16.0,
           "minimum": 0.0625,
           "type": "number"
+        },
+        "scroll": {
+          "choices": [
+            "none",
+            "vertical",
+            "horizontal",
+            "auto"
+          ],
+          "default": "none",
+          "doc": "shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true)",
+          "type": "enum"
+        },
+        "scrollable": {
+          "default": false,
+          "doc": "enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true)",
+          "type": "bool"
         },
         "shadow_color": {
           "doc": "static hard-shadow color",
@@ -15735,12 +16417,21 @@
           "doc": "reduce RGB565 banding in images and animations; overrides profile image_dither",
           "type": "bool"
         },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
+        },
         "dynamic_color": {
           "doc": "template member exposes a per-instance color slot",
           "type": "bool"
         },
         "dynamic_image": {
           "doc": "template image exposes a per-instance resource slot",
+          "type": "bool"
+        },
+        "dynamic_reflow": {
+          "default": false,
+          "doc": "promote direct named layout children to runtime-positioned and emit gsp_<stem>_<name>_reflow[_ex]() and _scroll_attach/_scroll_reflow()",
           "type": "bool"
         },
         "enabled": {
@@ -15760,10 +16451,11 @@
             "stretch",
             "fill",
             "contain",
-            "cover"
+            "cover",
+            "native"
           ],
           "default": "stretch",
-          "doc": "image fit mode",
+          "doc": "image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds)",
           "type": "enum"
         },
         "font": {
@@ -15986,7 +16678,7 @@
           "type": "int"
         },
         "morph": {
-          "doc": "SVG shape interpolation progress (percent); generates a runtime setter",
+          "doc": "Interpolation progress for SVG morph_to or raster warp_grid, in percent",
           "maximum": 100,
           "minimum": 0,
           "type": "int"
@@ -16152,6 +16844,22 @@
           "maximum": 16.0,
           "minimum": 0.0625,
           "type": "number"
+        },
+        "scroll": {
+          "choices": [
+            "none",
+            "vertical",
+            "horizontal",
+            "auto"
+          ],
+          "default": "none",
+          "doc": "shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true)",
+          "type": "enum"
+        },
+        "scrollable": {
+          "default": false,
+          "doc": "enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true)",
+          "type": "bool"
         },
         "shadow_color": {
           "doc": "static hard-shadow color",
@@ -16503,12 +17211,21 @@
           "doc": "reduce RGB565 banding in images and animations; overrides profile image_dither",
           "type": "bool"
         },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
+        },
         "dynamic_color": {
           "doc": "template member exposes a per-instance color slot",
           "type": "bool"
         },
         "dynamic_image": {
           "doc": "template image exposes a per-instance resource slot",
+          "type": "bool"
+        },
+        "dynamic_reflow": {
+          "default": false,
+          "doc": "promote direct named layout children to runtime-positioned and emit gsp_<stem>_<name>_reflow[_ex]() and _scroll_attach/_scroll_reflow()",
           "type": "bool"
         },
         "enabled": {
@@ -16528,10 +17245,11 @@
             "stretch",
             "fill",
             "contain",
-            "cover"
+            "cover",
+            "native"
           ],
           "default": "stretch",
-          "doc": "image fit mode",
+          "doc": "image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds)",
           "type": "enum"
         },
         "font": {
@@ -16730,7 +17448,7 @@
           "type": "int"
         },
         "morph": {
-          "doc": "SVG shape interpolation progress (percent); generates a runtime setter",
+          "doc": "Interpolation progress for SVG morph_to or raster warp_grid, in percent",
           "maximum": 100,
           "minimum": 0,
           "type": "int"
@@ -16896,6 +17614,22 @@
           "maximum": 16.0,
           "minimum": 0.0625,
           "type": "number"
+        },
+        "scroll": {
+          "choices": [
+            "none",
+            "vertical",
+            "horizontal",
+            "auto"
+          ],
+          "default": "none",
+          "doc": "shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true)",
+          "type": "enum"
+        },
+        "scrollable": {
+          "default": false,
+          "doc": "enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true)",
+          "type": "bool"
         },
         "shadow_color": {
           "doc": "static hard-shadow color",
@@ -17270,12 +18004,21 @@
           "doc": "reduce RGB565 banding in images and animations; overrides profile image_dither",
           "type": "bool"
         },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
+        },
         "dynamic_color": {
           "doc": "template member exposes a per-instance color slot",
           "type": "bool"
         },
         "dynamic_image": {
           "doc": "template image exposes a per-instance resource slot",
+          "type": "bool"
+        },
+        "dynamic_reflow": {
+          "default": false,
+          "doc": "promote direct named layout children to runtime-positioned and emit gsp_<stem>_<name>_reflow[_ex]() and _scroll_attach/_scroll_reflow()",
           "type": "bool"
         },
         "enabled": {
@@ -17295,10 +18038,11 @@
             "stretch",
             "fill",
             "contain",
-            "cover"
+            "cover",
+            "native"
           ],
           "default": "stretch",
-          "doc": "image fit mode",
+          "doc": "image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds)",
           "type": "enum"
         },
         "font": {
@@ -17504,7 +18248,7 @@
           "type": "int"
         },
         "morph": {
-          "doc": "SVG shape interpolation progress (percent); generates a runtime setter",
+          "doc": "Interpolation progress for SVG morph_to or raster warp_grid, in percent",
           "maximum": 100,
           "minimum": 0,
           "type": "int"
@@ -17676,6 +18420,22 @@
           "maximum": 16.0,
           "minimum": 0.0625,
           "type": "number"
+        },
+        "scroll": {
+          "choices": [
+            "none",
+            "vertical",
+            "horizontal",
+            "auto"
+          ],
+          "default": "none",
+          "doc": "shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true)",
+          "type": "enum"
+        },
+        "scrollable": {
+          "default": false,
+          "doc": "enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true)",
+          "type": "bool"
         },
         "shadow_color": {
           "doc": "static hard-shadow color",
@@ -18381,12 +19141,21 @@
           "doc": "reduce RGB565 banding in images and animations; overrides profile image_dither",
           "type": "bool"
         },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
+        },
         "dynamic_color": {
           "doc": "template member exposes a per-instance color slot",
           "type": "bool"
         },
         "dynamic_image": {
           "doc": "template image exposes a per-instance resource slot",
+          "type": "bool"
+        },
+        "dynamic_reflow": {
+          "default": false,
+          "doc": "promote direct named layout children to runtime-positioned and emit gsp_<stem>_<name>_reflow[_ex]() and _scroll_attach/_scroll_reflow()",
           "type": "bool"
         },
         "enabled": {
@@ -18407,10 +19176,11 @@
             "stretch",
             "fill",
             "contain",
-            "cover"
+            "cover",
+            "native"
           ],
           "default": "stretch",
-          "doc": "image fit mode",
+          "doc": "image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds)",
           "type": "enum"
         },
         "font": {
@@ -18626,7 +19396,7 @@
           "type": "int"
         },
         "morph": {
-          "doc": "SVG shape interpolation progress (percent); generates a runtime setter",
+          "doc": "Interpolation progress for SVG morph_to or raster warp_grid, in percent",
           "maximum": 100,
           "minimum": 0,
           "type": "int"
@@ -18792,6 +19562,22 @@
           "maximum": 16.0,
           "minimum": 0.0625,
           "type": "number"
+        },
+        "scroll": {
+          "choices": [
+            "none",
+            "vertical",
+            "horizontal",
+            "auto"
+          ],
+          "default": "none",
+          "doc": "shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true)",
+          "type": "enum"
+        },
+        "scrollable": {
+          "default": false,
+          "doc": "enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true)",
+          "type": "bool"
         },
         "shadow_color": {
           "doc": "static hard-shadow color",
@@ -19126,6 +19912,10 @@
           "doc": "reduce RGB565 banding in images and animations; overrides profile image_dither",
           "type": "bool"
         },
+        "dynamic": {
+          "doc": "runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity)",
+          "type": "string_list"
+        },
         "dynamic_color": {
           "doc": "template member exposes a per-instance color slot",
           "type": "bool"
@@ -19137,6 +19927,11 @@
         "dynamic_items": {
           "default": false,
           "doc": "keep item-update APIs available regardless of initial item count",
+          "type": "bool"
+        },
+        "dynamic_reflow": {
+          "default": false,
+          "doc": "promote direct named layout children to runtime-positioned and emit gsp_<stem>_<name>_reflow[_ex]() and _scroll_attach/_scroll_reflow()",
           "type": "bool"
         },
         "enabled": {
@@ -19156,10 +19951,11 @@
             "stretch",
             "fill",
             "contain",
-            "cover"
+            "cover",
+            "native"
           ],
           "default": "stretch",
-          "doc": "image fit mode",
+          "doc": "image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds)",
           "type": "enum"
         },
         "font": {
@@ -19382,7 +20178,7 @@
           "type": "int"
         },
         "morph": {
-          "doc": "SVG shape interpolation progress (percent); generates a runtime setter",
+          "doc": "Interpolation progress for SVG morph_to or raster warp_grid, in percent",
           "maximum": 100,
           "minimum": 0,
           "type": "int"
@@ -19552,6 +20348,22 @@
           "maximum": 16.0,
           "minimum": 0.0625,
           "type": "number"
+        },
+        "scroll": {
+          "choices": [
+            "none",
+            "vertical",
+            "horizontal",
+            "auto"
+          ],
+          "default": "none",
+          "doc": "shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true)",
+          "type": "enum"
+        },
+        "scrollable": {
+          "default": false,
+          "doc": "enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true)",
+          "type": "bool"
         },
         "selected": {
           "default": 0,

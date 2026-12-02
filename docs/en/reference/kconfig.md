@@ -110,6 +110,21 @@ Each listed file also gets its own automatic `.<IDF_TARGET>` lookup. When
 overriding `SDKCONFIG_DEFAULTS`, include `sdkconfig.defaults` explicitly if the
 standard project defaults must still apply.
 
+### Retained text storage
+
+With PSRAM enabled, `CONFIG_ESP_GSP_TEXT_STORAGE_PSRAM=y` prefers PSRAM for
+the dynamic-text slot pool, its grown glyph runs, and static Dropdown captions
+prepared for those slots. It is disabled by default and works through the
+consumer bridge with source and updated prebuilt components. An older archive
+is rejected when this option is enabled; update the component or leave it off.
+
+The existing inline capacity and initialization-time reservation are unchanged.
+PSRAM shortage falls back to the default allocator, so this is not a hard SRAM
+limit. List rows, dynamic Dropdown option packages, cursor/keyboard strings and
+command copies keep their own placement. Measure text-update latency before
+enabling it on SRAM-constrained products; the intended benefit is reduced
+internal SRAM use.
+
 ### Existing `sdkconfig` files
 
 Defaults initialize a new setting or fill one that is absent; they do not
@@ -242,6 +257,7 @@ tuning.
 | Less Flash once every scene is verified on the kernel renderer | `CONFIG_ESP_GSP_ENABLE_REFERENCE_RENDERER=n` | Link capability: removes the pixel-identical fallback used for kernel capability gaps such as image blits on an ARGB8888 scene. A frame, transition or snapshot that needs it fails with `GSP_ERR_UNSUPPORTED` and the gap is logged once; RGB565 and RGB888 scenes emitted by GSPC do not need it |
 | Less Flash in a product whose scenes use no SVG vector images | `CONFIG_ESP_GSP_ENABLE_VECTOR=n` | Link capability: the vector renderer, and the FreeType outline rasterizer when dynamic fonts do not need it, leave the image. A bundle carrying a vector resource is refused at load with `GSP_ERR_UNSUPPORTED`, and the render task no longer reserves vector stack headroom |
 | Less Flash in a product whose scenes use no procedural widgets | `CONFIG_ESP_GSP_ENABLE_PROCEDURAL=n` | Link capability: spinners, particles, carousels, flip cards, shimmer and the other `DRAW_PROCEDURAL` effects leave the image. A scene that uses one is refused at load with `GSP_ERR_UNSUPPORTED` (`ESP_GSP_ERR_NOT_SUPPORTED` from `esp_gsp_deployable_bundle_open()`) |
+| Less Flash in an RGB565-only product | `CONFIG_ESP_GSP_ENABLE_RGB888=n` | Link capability: removes the 24-bit RGB888 C and PIE SIMD renderer kernels (~20 KiB Flash saved on ESP32-P4). Attempting to render an RGB888 surface returns `GSP_ERR_UNSUPPORTED`; RGB565 rendering is unaffected |
 | Lower internal-SRAM use | First reduce measured pool demand; then consider PSRAM task stacks | Do not shrink stacks without high-water-mark evidence |
 | Lower decode-task memory | `CONFIG_ESP_GSP_ENABLE_ASYNC_DECODE` | Disabling moves decode work to the render task and may increase frame latency |
 | Lower transition peak memory | `CONFIG_ESP_GSP_ENABLE_TRANSITION_SNAPSHOTS` | Disabling changes supported transitions to the no-snapshot path |

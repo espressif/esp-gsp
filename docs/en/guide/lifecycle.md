@@ -18,12 +18,37 @@ The bind, stable-key/property and raw widget/template APIs remain available
 for compatibility, editors and data-driven bridges. They are not separate
 application startup paths.
 
-For a UI package obtained independently from the application firmware, build
-the bundle with `gsp_add_bundle(... DEPLOYABLE)` (or `gspc pack --deployable`),
-then open it with `esp_gsp_deployable_bundle_open()` and derive the normal
-`esp_gsp_config_t` using `esp_gsp_deployable_bundle_make_config()`. This is an
-optional package-loading path; the generated-header path above remains the
-default.
+## Load a UI bundle independently of firmware
+
+For a first USB upload on an ESP32-P4, ESP32-S3 or ESP32-S31 display board, follow the [device live reload example](../../../examples/usage/device_live_reload/README.md).
+
+Once the firmware includes a bundle loader, you can change layouts, styles and
+declarative animations by repacking the scenes. New native C callbacks still
+require a firmware build. From the repository root, this command packs the
+1024×600 Hello World scene for an ESP32-P4 RGB565 display.
+
+```sh
+gspc pack examples/usage/hello_world/scenes/hello_1024.json \
+  --profile config/profiles/esp32p4_rgb565.yaml --deployable -o hello.gspb
+```
+
+1. Deliver `hello.gspb` using the application's USB receiver or storage reader.
+   The application also manages any flash partitions, authentication and rollback.
+2. Include `esp_gsp_deployable.h` and open the complete, 64-byte-aligned buffer with
+   `esp_gsp_deployable_bundle_open(data, size, true, &bundle)` to verify its CRC.
+   Use `esp_gsp_deployable_bundle_make_config(bundle, &config)` to obtain the
+   configuration for `esp_gsp_esp_lcd_start()`.
+3. Keep the buffer immutable and the bundle handle open for the life of the UI.
+   After the UI is destroyed, call `esp_gsp_deployable_bundle_close(bundle)`,
+   then release the buffer.
+
+To reuse a C callback across UI versions, keep its authored name and use
+`esp_gsp_deployable_bundle_action_key()` to map each scene's action ID to that stable key.
+
+To replace a temporary UI on an existing LCD session, match its logical width,
+height and pixel format and use `esp_gsp_esp_lcd_replace_on_session_prepared_ex()`.
+Check the session outcome before releasing the previous bundle.
+See [suspend, replace and resume](#suspend-and-temporary-applications).
 
 ## Configuration lifetime
 
@@ -52,19 +77,14 @@ The runtime also accepts a zero `struct_size` from aggregate-zero initialized
 configurations. A nonzero size must match the public structure used by the
 current component.
 
-The bundle bytes, generated component directories, optional outline-font bytes
-and any borrowed font catalog must remain valid until `esp_gsp_stop()` succeeds.
-Keep the catalog's backing font data alive for the same period.
+Keep bundle bytes, generated component directories, optional outline-font bytes,
+borrowed font catalogs and their backing data valid for the life of the UI.
+For a standalone UI, this includes the call to `esp_gsp_stop()` until it succeeds.
 
 Treat compiled bundle bytes as immutable. Startup may reuse successful CRC
 checks for scenes and shared embedded images and fonts within that load; structure and
 bounds checks still run. Verification results are not retained across UI
 instances, and external font catalogs are checked separately.
-
-For a deployable bundle, both the borrowed GSPB bytes and the
-`esp_gsp_deployable_bundle_t` handle must remain valid until the UI stops.
-Close the handle only after `esp_gsp_stop()`; closing it never frees the
-caller-owned GSPB bytes.
 
 ## Submission and committed state
 
@@ -207,6 +227,7 @@ fences without destroying the application. Keep its pause token and resume
 that exact app with `esp_gsp_esp_lcd_resume_paused()`; this also applies to a
 temporary app on a retained hub session.
 
+On `ESP_ERR_TIMEOUT`, continue using the original UI. `out_pause` is NULL.
 If pause returns `ESP_ERR_NOT_FINISHED`, rollback failed and `out_pause`
 contains a valid token for retrying `resume_paused()`. This is not a successful
 display handoff: transfer/present fences may still be outstanding, so do not
@@ -317,3 +338,154 @@ alive until destruction succeeds.
 Use [Target-frame Update Receipts](update-receipts.md) to distinguish accepted,
 applied, rendered, transferred and hardware-confirmed updates. For static
 stack analysis of application-owned tasks, see [Compiler Stack Evidence](stack-usage.md).
+
+## Component timelines
+
+Add `timelines` at the scene root to coordinate writable properties of named
+components. A timeline can be a multi-keyframe animation (`duration_ms > 0`) or
+an instant pose (`duration_ms` omitted or `0`, using `value` on each track).
+
+```json
+{
+  "timelines": {
+    "idle": {
+      "duration_ms": 1200,
+      "auto_play": true,
+      "loop": true,
+      "alternate": true,
+      "tracks": [
+        {"target": "claw", "property": "rotation", "interpolation": "ease_in_out",
+         "keyframes": [{"time_ms": 0, "value": -10}, {"time_ms": 1200, "value": 15}]}
+      ]
+    },
+    "react": {
+      "duration_ms": 400,
+      "tracks": [
+        {"target": "claw", "property": "rotation", "interpolation": "ease_out",
+         "keyframes": [
+           {"time_ms": 0, "value": 0},
+           {"time_ms": 200, "value": 45, "interpolation": "step"},
+           {"time_ms": 400, "value": 10}
+         ]},
+        {"target": "marker", "property": "visible",
+         "keyframes": [{"time_ms": 0, "value": false}, {"time_ms": 200, "value": true}]}
+      ]
+    },
+    "pose_rest": {
+      "tracks": [
+        {"target": "claw", "property": "rotation", "value": 0},
+        {"target": "marker", "property": "visible", "value": false}
+      ]
+    }
+  }
+}
+```
+
+GSPC resolves the targets and validates their authored property types and bounds.
+The generated `*.api.json` lists each object's properties, including their
+`timeline_writable` flag and limits. Image `scale` tracks accept float factors
+such as `1.0` or `1.5`. Each track
+starts at zero milliseconds with strictly increasing key times, and the final
+value holds until the clip ends. Numbers and colors support `step`, `linear`,
+`ease_in`, `ease_out`, `ease_in_out`, `cubic_bezier` (with `bezier: [x1, y1, x2, y2]`),
+`ease_out_back`, and `ease_in_out_back` at both track and per-keyframe levels;
+boolean, visibility and pose tracks use `step`. Multiple `auto_play` clips in
+one scene must drive disjoint properties.
+
+Trigger clips declaratively from widget `events` or scene `actions` with
+`"action": "timeline_play"` (optional `"loop"`, `"mask_conflicts"`),
+`"timeline_pause"`, `"timeline_resume"`, `"timeline_stop"`, or
+`"timeline_seek"` (`"position_ms"`), passing `"timeline": "<name>"`. From C,
+prefer the generated `<scene>_actions.h` wrappers
+(`gsp_<scene>_timeline_<name>_play()`, `_play_ex()`, `_apply()`, `_seek()`,
+`_pause()`, `_resume()`, `_stop()`, `_get_state()`), or call
+`esp_gsp_timeline_*()` directly. Subscribe to lifecycle transitions (`STARTED`,
+`LOOPED`, `COMPLETED`, `PAUSED`, `STOPPED`, `DISPLACED`) with
+`esp_gsp_on_timeline_event()` to chain follow-up actions cleanly on completion.
+
+Concurrent clips drive disjoint properties in parallel. By default, starting,
+resuming or seeking a clip pauses overlapping playing clips; set
+`mask_conflicts = true` in `esp_gsp_timeline_play_options_t` (or in a
+`timeline_play` action) to mute only the overlapping tracks so unrelated parts
+keep animating. Direct application writes or single-property animations to a
+driven property automatically yield only that track, and timelines cancel
+conflicting single-property animations when they take ownership. A scene change
+resets outgoing timelines, discards pending events, and starts `auto_play`
+clips in the incoming scene. Stopping leaves the current property values
+visible.
+
+Timelines require matched compiler and runtime builds (GSB 2.24). Each scene
+supports up to 64 clips and 128 tracks per clip, with at most 65,535 tracks and
+65,535 keys in its compiled tables. Playback uses the UI clock and existing
+property transactions, allocating player state and a reusable transaction
+buffer once at startup when the bundle contains timelines. Moving bitmap parts
+use the same tracks as SVG parts; profile animation-heavy artwork on the target
+display path.
+
+### Soft transitions, spring follow-through, additive layers, and 2D rigs
+
+For organic character motion without hard snaps:
+
+- **Cross-fade transitions (`blend_ms`)**: set `"blend_ms": 180` on a clip (or
+  pass `blend_ms` in `esp_gsp_timeline_play_options_t`) to blend smoothly from
+  current property values into the incoming clip (even on zero-duration poses).
+  `esp_gsp_timeline_seek()` always lands immediately without blending.
+- **Second-order spring-damper (`spring`)**: add
+  `"spring": {"freq_hz": 3.0, "damping_ratio": 0.55}` (or explicit
+  `{"stiffness": ..., "damping": ...}`) on any numeric track for soft inertia,
+  overshoot, and natural settle on hair, tails, or limb tips.
+- **Additive layers (`"additive": true`)**: store signed relative offsets (such
+  as subtle breathing or head sway) that compose on top of active base clips
+  without displacing them; stopping an additive clip cleanly restores the base
+  pose.
+- **Orthogonal rotation precision, filtering & native auto-trim**: set
+  `"rotation_precision": "deci_deg"` on an `image` for 0.1-degree precision at
+  full nearest-neighbor speed (zero per-pixel penalty), and opt into
+  `"rotation_filter": "bilinear"` on key parts where soft anti-aliased edges
+  are desired (`"smooth_rotation": true` enables both). Combine `"fit": "native"`
+  with `"trim_transparent": true` on rotating sprites or rig parts so `gspc`
+  automatically trims empty transparent borders at compile time, computes the
+  rotation envelope from the rig joint sweep, compensates
+  `pivot`, and enables tight oriented dirty-rect tracking at runtime.
+- **2D articulated rigs (`rigs`)**: declare hierarchical joints with custom
+  `pivot`, parent `offset`, `rotation` limits, optional joint-level
+  `"spring": {"freq_hz": 3.0, "damping_ratio": 0.4, "follow_parent": 0.5}`,
+  and declarative `constraints` (`"kind": "couple"` for weighted joint
+  coupling, `"kind": "aim"` for shared Look-At orientation, and
+  `"kind": "look_at_x"` / `"look_at_y"` targeting `"property": "rotation" | "x" | "y"`
+  for 2.5D multi-layer parallax and eye tracking) at the scene root.
+  Joint springs use unconditionally stable implicit integration and add
+  frame-rate-consistent parent-motion inertia to secondary parts such as hair
+  or tails. GSPC auto-promotes bound target parts, compiles topologically
+  sorted `rig_joints`, groups constraints by target, and exposes each joint's
+  `rotation` (in 0.1-degree units; authored in degrees in timelines) as a
+  normal component property. The runtime solves 2D forward kinematics once per
+  frame and provides `esp_gsp_rig_get_joint_world()`,
+  `esp_gsp_rig_solve_ik_2bone()`, target-space smoothed stateful IK
+  (`esp_gsp_rig_set_ik_2bone()` / `esp_gsp_rig_release_ik_2bone()`), and shared
+  Look-At control (`esp_gsp_rig_set_look_at()` / `esp_gsp_rig_clear_look_at()`).
+
+Seeking a clip samples its keyed joint rotations immediately. Other joint springs, IK and look-at controllers continue at their current rates, including when application input drives an appearance-only clip.
+
+A joint owns its target object's `x`, `y`, and optional `rotation`. Read these
+to inspect the solved pose and animate the joint to change it. In the generated
+`*.api.json`, each driven property names its joint in `derived_from_joint`.
+Independent properties such as opacity and vector morph remain available on the image.
+
+A `couple` constraint reads the source joint's committed local rotation (after
+property and timeline updates, before constraints, IK, and joint springs).
+Two joints can drive each other this way in the same frame. The result is
+independent of the order of the joint declarations. For a child that should
+inherit a solved parent transform, use `parent`.
+
+Inspect a compiled bundle with `gspc bundle-info ui.gspb --format json`.
+Each scene’s `motion` counts its encoded tracks, keys, spring tracks, joints,
+IK parent/child pairs and constraints. The bundle’s `motion_capacity` counts
+the elements reserved by one UI instance, taking each buffer’s maximum across
+its scenes. Static bundles reserve zero motion slots. Each clip, including a pose, has a player slot. If any scene uses
+track springs, the lookup map spans the largest track table. FK update capacity
+counts the actual output properties. Stateful IK reserves one controller per
+eligible parent/child pair up to eight, including pairs selected later through
+the C API. Each joint embeds one spring state and each IK or look-at controller
+embeds two. Keys and constraints are read directly from the bundle. Use the
+target build to convert element counts to bytes.

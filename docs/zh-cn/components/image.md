@@ -64,7 +64,7 @@ size_t gsp_image_docs_dynamic_image_slots(void)
 | `border_color` | `color` | — | — | — | 边框描边颜色 |
 | `border_width` | `int` | — | 0…65535 | — | 边框描边宽度（需要 border_color） |
 | `image` | `path` | — | — | 是 | 图片、动图、视频（可选 FFmpeg）或编译 SVG 的文件路径 |
-| `fit` | `enum` | — | 默认 stretch; `stretch`, `fill`, `contain`, `cover` | — | 图片适配模式 |
+| `fit` | `enum` | — | 默认 stretch; `stretch`, `fill`, `contain`, `cover`, `native` | — | 图像适配方式，native 以原始像素大小居中绘制，并按旋转范围计算脏区 |
 | `position_x` | `number` | — | 默认 0.5; 0.0…1.0 | — | 图片适配的水平对齐位置 |
 | `position_y` | `number` | — | 默认 0.5; 0.0…1.0 | — | 图片适配的垂直对齐位置 |
 
@@ -95,6 +95,9 @@ size_t gsp_image_docs_dynamic_image_slots(void)
 | `margin_bottom` | `int` | — | 0…4096 | — | 自动布局 y 轴末尾外边距 |
 | `align_main` | `enum` | — | `start`, `center`, `end`, `space_between` | — | 自动布局主轴对齐方式 |
 | `align_cross` | `enum` | — | `start`, `center`, `end`, `stretch` | — | 自动布局交叉轴对齐方式 |
+| `dynamic_reflow` | `bool` | — | 默认 `false` | — | 将直接命名布局子对象自动提升为动态定位并生成 gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() 与 _scroll_attach/_scroll_reflow() 辅助函数 |
+| `scrollable` | `bool` | — | 默认 `false` | — | 在 dynamic_reflow 容器上启用内置拖拽滚动辅助函数（自动开启 clip_children: true） |
+| `scroll` | `enum` | — | 默认 none; `none`, `vertical`, `horizontal`, `auto` | — | 在 dynamic_reflow 容器上启用内置拖拽滚动的简写（自动开启 clip_children: true） |
 | `hidden` | `bool` | — | 默认 `false` | 是 | 初始隐藏（通过动作或 set_visible 显示） |
 | `fg_color` | `color` | — | — | — | 前景颜色（根据控件类型用于文字、旋钮、线条或标记） |
 | `opacity` | `int` | — | 默认 255; 0…255 | 场景: 不支持; 模板: 不支持 | 0–255 混合透明度 |
@@ -114,10 +117,12 @@ size_t gsp_image_docs_dynamic_image_slots(void)
 | `outline_opacity` | `int` | — | 默认 255; 0…255 | — | 外部轮廓透明度 |
 | `outline_pad` | `int` | — | 默认 0; 0…4096 | — | 元素与外部轮廓之间的间隔 |
 | `border_side` | `enum` | — | 默认 all; `all`, `none`, `top`, `bottom`, `left`, `right`, `horizontal`, `vertical` | — | 内侧边框选择；局部边要求静态直角矩形几何 |
+| `morph` | `int` | — | -100…100 | — | 形变百分比。SVG morph_to 为 0..100，栅格 warp_grid 为 -100..100。 |
+| `warp_grid` | `point_list` | — | — | — | 按从左到右、从上到下顺序填写 4 或 9 组 [dx, dy] 像素偏移（-128..127）。使用 {points: [...]} 可双向驱动；也可用 turn_x、turn_y、bend_x 或 breathe 预设，strength 范围 -100..100，turn_x 另支持 tilt（-32..32）。 |
+| `alpha_mask` | `path` | — | — | — | 与源图像像素尺寸一致的静态 PNG，以 Alpha 通道在图层局部坐标内遮罩 |
 | `animation_codec` | `enum` | — | `lossless`, `jpeg`, `hardware_jpeg` | — | 动画帧策略：无损增量帧、完整 JPEG 帧，或仅在目标具备硬件解码能力时使用 JPEG |
 | `svg_layout` | `enum` | — | `content`, `canvas` | — | SVG 部件定位：裁紧内容或保留原画布布局 |
 | `morph_to` | `path` | — | — | — | 路径结构和填充一致的 SVG 结束形状 |
-| `morph` | `int` | — | 0…100 | — | SVG 形变进度（百分比）；生成运行时设置接口 |
 | `svg_element` | `string` | — | — | — | SVG 元素 ID；按绘制边界导入为独立图片 |
 | `tint` | `color` | — | — | — | SVG 轮廓颜色；生成运行时颜色设置接口 |
 | `video_start_ms` | `int` | — | 0…4294967295 | — | 视频片段起点，单位毫秒 |
@@ -155,12 +160,17 @@ size_t gsp_image_docs_dynamic_image_slots(void)
 | `disabled_opacity` | `int` | — | 默认 112; 0…255 | — | 禁用态覆盖透明度 |
 | `bind` | `identifier` | — | — | — | 公开状态名称；生成 GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | `enum` | — | `visible`, `value`, `color`, `text`, `resource`, `data` | — | 显式绑定状态类型 |
+| `dynamic` | `string_list` | — | — | — | 运行时可变属性列表（如 text、color、visible、resource、x、y、w、h、opacity） |
 | `callback` | `identifier` | — | — | — | 应用回调名称；生成按场景区分的事件辅助函数 |
 | `events` | `action_list` | — | — | — | 输入绑定：[{event, action, ...}] |
 | `template` | `identifier` | — | — | — | 将此子树声明为渲染模板 |
 | `max_instances` | `int` | — | 1…65535 | — | 同时存活模板实例的最大数量；计入自动推导的资源池需求 |
 | `dynamic_color` | `bool` | — | — | — | 模板成员公开每实例独立颜色槽 |
 | `dynamic_image` | `bool` | — | — | — | 模板图片公开每实例独立资源槽 |
+| `trim_transparent` | `bool` | — | 默认 `false` | — | 编译时裁去位图四周的全透明区域，与 fit=native 配合 |
+| `rotation_precision` | `enum` | — | 默认 deg; `deg`, `deci_deg` | — | 旋转角度单位，deg 为整度，deci_deg 为 0.1 度 |
+| `rotation_filter` | `enum` | — | 默认 nearest; `nearest`, `edge_aa`, `bilinear` | — | 位图旋转或网格变形的采样方式。nearest 使用最近邻，edge_aa 平滑轮廓并保留内部纹理，bilinear 全程使用双线性插值。 |
+| `smooth_rotation` | `bool` | — | 默认 `false` | — | 同时启用 rotation_precision=deci_deg 和 rotation_filter=bilinear |
 | `canvas` | `enum` | — | `draw`, `push` | — | Canvas 生产方式：绘制回调或借用帧；生成独立资源视图 |
 | `svg_mode` | `enum` | — | `vector`, `raster` | — | SVG 导入：默认保留曲线，或按固定宽高显式烘焙静态像素 |
 | `image_opacity` | `int` | — | 默认 255; 0…255 | 场景: SVG; 模板: 不支持 | 仅图片透明度 0..255；场景 SVG 支持直接有界运行时控制，固定栅格图片可在编译期烘焙 alpha |

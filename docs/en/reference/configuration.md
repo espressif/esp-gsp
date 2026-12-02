@@ -61,17 +61,17 @@ Changing the config later does not undo checks already performed by `open()`.
 ### One per-instance configuration API
 
 Use Kconfig for firmware-wide defaults and JSON for authored scene demand.
-Only values that differ for one UI instance need code:
+Only values that differ for one UI instance need code. In a startup function
+that returns `esp_err_t`, check each override before creating the UI.
 
 ```c
 esp_gsp_config_t config = gsp_product_config();
 
-assert(esp_gsp_config_set(
-           &config, ESP_GSP_FIELD_CONTEXT_DEFAULT_INSTANCES, 24) ==
-       ESP_GSP_CONFIG_SET_OK);
-assert(esp_gsp_config_set(
-           &config, ESP_GSP_FIELD_DEFAULT_DYNAMIC_IMAGE_SLOTS, 8) ==
-       ESP_GSP_CONFIG_SET_OK);
+esp_gsp_config_set_result_t result = esp_gsp_config_set(
+    &config, ESP_GSP_FIELD_CONTEXT_DEFAULT_INSTANCES, 24);
+if (result != ESP_GSP_CONFIG_SET_OK) {
+    return ESP_ERR_INVALID_ARG;
+}
 ```
 
 This is the only normal per-instance policy/capacity path. It validates field
@@ -133,7 +133,9 @@ esp_gsp_config_t config = gsp_product_config();
 esp_gsp_config_set_result_t result = esp_gsp_config_override_bind_external(
     &config.overrides, extra_gsp_config,
     sizeof(extra_gsp_config) / sizeof(extra_gsp_config[0]));
-assert(result == ESP_GSP_CONFIG_SET_OK);
+if (result != ESP_GSP_CONFIG_SET_OK) {
+    return ESP_ERR_INVALID_ARG;
+}
 ```
 
 The table must remain alive and unchanged until `gsp_app_create()` returns;
@@ -301,6 +303,9 @@ gsp_add_bundle(<component-target>
     [SCENES <scene0.json> [scene1.json ...]]
     [PIXEL_FORMAT rgb565|rgb888]
     [IMAGE_CACHE_BYTES <bytes>]
+    [BUNDLE_MAX_BYTES <bytes>]
+    [STATIC_BAKE_MAX_BYTES <bytes>]
+    [FONT_CODEC a8|a8_rle]
     [DYNAMIC_FONT <font.ttf>]
     [COMPONENTS_DIR <directory>]
     [SYMBOL <c_identifier>]
@@ -314,6 +319,12 @@ directory has no JSON files. Explicit paths are the advanced path for scattered
 JSON, a subset of scenes, or multiple bundles. `PIXEL_FORMAT` defaults to
 `rgb565` when `PROFILE` is not supplied. `PROFILE` is an expert compiler
 override.
+
+`BUNDLE_MAX_BYTES` limits the final GSPB size. `STATIC_BAKE_MAX_BYTES` limits
+the native tile payload per scene. For either limit, `0` means unlimited.
+`FONT_CODEC a8_rle` enables lossless font compression when it saves enough
+space. The default is `a8`. The new arguments require a compiler with
+`cli_resource_overrides` support. Use a matching runtime for GFB 1.3 fonts.
 
 `COMPONENTS_DIR` loads shared project component definitions from a directory
 relative to the calling `CMakeLists.txt`. It is optional; inline definitions

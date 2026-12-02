@@ -1205,3 +1205,11 @@ image targets in application-created templates.
 Build precompiled asset packages with `gsp_add_assets()` and display them with the bound
 image's generated `set_asset()` helper. Use the generated asset references to select images;
 they carry the package information required by the API.
+
+## Drive image deformation from a parameter
+
+For a static RGB565 or RGB888 image, set `warp_grid: {"preset":"turn_x","strength":10,"tilt":2}` and drive `morph` from −100 to 100. Zero is the original image. Other presets include `turn_y`, `bend_x` and `breathe`. For a custom bidirectional grid, use `{"points":[[0,0],[4,0],[0,0],[6,1]]}`. Points are row-major offsets in source pixels. Existing four- and nine-point arrays keep the 0..100 range unless a negative default, a negative absolute keyframe, or a rig morph constraint selects signed motion.
+
+Choose `nearest`, `edge_aa`, or `bilinear` for `rotation_filter`. Bilinear sampling is suited to fine lines and facial details. Edge filtering preserves crisp opaque interiors. An image-local `alpha_mask` always samples continuous coverage.
+
+Use a generated `set_progress(ui, percent)` helper to map a gesture or an audio envelope to the entire clip. A looping blink can set `loop_delay_ms: [2200, 4500]` or use a fixed duration in milliseconds. Declaring `ik_chains` generates named `reach` and `release` helpers. A rig with aim or look-at constraints also gets `rig_look_at`. For a two-link arm, give the forearm a nonzero offset from its parent and set `end` to the wrist relative to the forearm pivot. [Motion example](../../../examples/usage/motion/README.md)

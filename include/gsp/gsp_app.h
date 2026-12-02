@@ -49,7 +49,7 @@ typedef enum {
     GSP_APP_CMD_SET_VISIBLE,
     GSP_APP_CMD_SET_TEXT,
     GSP_APP_CMD_GOTO_SCENE,
-    GSP_APP_CMD_SET_SWIPE_ENABLED,
+    GSP_APP_CMD_SET_SWIPE_ENABLED, /*!< value 0 disables swipes, nonzero enables */
 } gsp_app_command_type_t;
 
 typedef struct {
@@ -111,6 +111,7 @@ const esp_gsp_effective_config_t *gsp_app_effective_config(
     const gsp_app_t *app);
 void gsp_app_destroy(gsp_app_t *app);
 
+/** A goto command returns GSP_ERR_NOT_FOUND for an unloaded scene ID. */
 gsp_err_t gsp_app_apply(gsp_app_t *app,
                         const gsp_app_command_t *command);
 void gsp_app_step(gsp_app_t *app, int64_t now_us);

@@ -5,23 +5,17 @@
 
 ## 组件与工具环境
 
-### `gsp_add_bundle: standalone GSPC is required`
+### CMake 找不到或无法运行 GSPC
 
-推荐先安装工具链管理器，让 CMake 根据 `.gspc_version` 自动解析 GSPC：
+| 构建日志中的提示 | 处理方法 |
+|---|---|
+| `Cargo is required for the source compiler` | 从源码构建时安装 Cargo，或将 `GSPC_EXECUTABLE` 设为兼容编译器的完整路径。 |
+| `no usable .gspc_version found` | 检查组件包是否包含版本标记，或通过 `GSPC_EXECUTABLE` 指定配套的编译器。 |
+| `compiler manager is unavailable` | 执行错误信息给出的 Python 安装命令，将 `esp-gsp-tools` 安装到本次构建使用的 Python 环境中。 |
+| `esp-gsp-tools could not execute GSPC` | 核对请求的版本并查看管理器报错。如果该版本没有可用的发布包，可指定配套的编译器。 |
 
-```sh
-python -m pip install -U esp-gsp-tools
-idf.py build
-```
-
-IDF 工程根目录下的 `.gspc_version` 优先于组件包中的编译器版本标记。如需选择其他
-编译器版本，可手动创建工程根目录标记。如果没有可用标记，
-请显式设置 `GSPC_EXECUTABLE`。如果无法使用 `esp-gsp-tools`，请从
-[ESP-GSP Releases](https://github.com/espressif/esp-gsp/releases) 下载匹配主机的资产，
-校验发布校验值，再指定该可执行文件。
-
-CMake 会执行 `gspc compatibility` 兼容性检查并验证生成格式、需求、配置契约和 GMD 运行时 ABI。不要复制
-其他构建的生成文件绕过错误，应使用匹配的工具版本。当前值见[兼容性契约](../reference/compatibility.md)。
+如果格式或 ABI 不匹配，请将所选编译器的 `gspc compatibility` 输出与[兼容性契约](../reference/compatibility.md)对照。
+版本固定和手动指定编译器的方法见[编译器选择](../guide/workflow.md#编译器选择)。
 
 ### 原生模拟器无法启动
 
@@ -42,8 +36,8 @@ CMake 会执行 `gspc compatibility` 兼容性检查并验证生成格式、需�
 
 `gspc diagnose scene.json --format json` 会为常见字段和控件类型错误指出 JSON 路径与
 源码范围。若控件注册信息中有唯一的相近名称，`suggestions` 可能提供 `replacement`。
-将该文本替换到报告的范围后重新诊断，不要再次添加引号，也不要把建议标题当作代码。
-名称或位置不明确时不提供自动替换；编译器不会修改输入文件。
+`replacement` 对应报告中的源码范围。命令默认只输出诊断；加上 `--fix` 后，
+会把能唯一确定的修复写回场景文件。
 
 不支持的有界动态属性会提供说明性建议，列出适用字段或使用条件。
 `replacement: null` 表示说明，不是文本修改。有界表达式与运行时样式 Setter 是

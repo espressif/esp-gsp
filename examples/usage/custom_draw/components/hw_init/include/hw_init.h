@@ -83,7 +83,7 @@ extern "C" {
 #define HW_USE_TOUCH       1
 /* SPI/QSPI panels take big-endian RGB565 over the wire. */
 #define HW_LCD_SWAP_BYTES  1
-#define HW_LCD_TE_GPIO           38
+#define HW_LCD_TE_GPIO           43
 #define HW_LCD_BUS_FREQ_HZ       (40 * 1000 * 1000)
 #define HW_LCD_BUS_DATA_LINES    4
 #define HW_LCD_BITS_PER_PIXEL    16

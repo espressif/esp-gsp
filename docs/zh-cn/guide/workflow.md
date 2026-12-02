@@ -2,7 +2,8 @@
 
 ## 先锁定产品约束
 
-编辑 JSON 前记录 IDF target、逻辑分辨率、RGB565/RGB888 Bundle 格式、面板接口、旋转、触控方向、PSRAM 条件和负责 Bundle 的应用组件。SoC 型号本身不能决定这些显示属性。
+在已有工程里调整布局或样式时，沿用工程的显示和 Bundle 配置即可。
+新建工程或更换显示屏时，核对 IDF target、逻辑分辨率、RGB565/RGB888 Bundle 格式、面板接口、旋转、字节序、触控方向、可用 PSRAM 和负责 Bundle 的应用组件。
 
 ## 把修改放到正确层级
 
@@ -24,10 +25,12 @@ gsp_add_bundle(${COMPONENT_LIB})
 
 它会按名称顺序编译 `scenes/*.json`，默认使用 RGB565。只有产品偏离约定时才显式提供
 `SCENES`、`SYMBOL` 或 `PIXEL_FORMAT`。`DYNAMIC_FONT`、`IMAGE_CACHE_BYTES`、
-`PROFILE` 和 `DEPLOYABLE` 也只在对应需求存在时添加。
+`PROFILE` 也按需添加。
 
-`DEPLOYABLE` 只提供独立 Bundle 加载机制，不定义存储、传输、认证、回滚或分区策略；
-这些仍归产品更新层。显示提交默认使用 `ESP_DISPLAY_PRESENT_MODE_AUTO`；需要调优时，
+整套布局需要随资源包更新时，用 `DEPLOYABLE` [独立于固件加载整套 UI](lifecycle.md#独立于固件加载整套-ui)。
+只替换现有布局中的图片或动画时，用 [`gsp_add_assets()` 导出媒体包](external-assets.md)。
+
+显示提交默认使用 `ESP_DISPLAY_PRESENT_MODE_AUTO`；需要调优时，
 结合目标板的性能测量调整。
 
 ## 为生成 API 编写场景
@@ -74,31 +77,21 @@ Canvas 回调不得阻塞；存储、网络、应用解码和停止操作都交�
 
 ## 编译器辅助开发
 
+在工程根目录使用与固件构建相同的 GSPC：
+
 ```sh
-gspc doctor .
+gspc doctor . --build build
 gspc cards slider
-gspc schema --authoring -o scene.schema.json
-gspc diagnose scenes/*.json --format json -o diagnostics.json
-gspc docs -o authoring-reference.md
+gspc diagnose scenes/main.json --format json
 ```
 
-需要可选的布局和图片存储提示时，在 `gspc diagnose` 后添加
-`--layout-check --round-safe-area`。检查只覆盖静态根对象矩形（圆形安全区使用屏幕
-内接圆）；动态或子对象几何会标为跳过，不代表通过。这些只是提示：不会修改场景或
-资源，也不会把提示升级为编译失败。图片提示分别报告编码存储字节数和未压缩像素
-字节数；运行时峰值还取决于解码器与缓存配置。明显过大的 runtime-fit 位图会获得
-`store_scale` 建议，应用前应检查画质和后续放大需求；无法确定资源版本时留待人工检查。
+`cards` 返回控件字段和示例。如需按实际场景集合和构建参数校验，从 `doctor` 的结果中选择目标 Bundle 的上下文，再运行 `gspc diagnose --context <路径>`。
 
-这些机器可读产物让编辑器、脚本和 AI 助手都跟随同一编译器注册表。
-优先用 `gspc cards` 查看单个控件；需要字段范围、版本或完整注册表时再导出 Schema、docs 或 inventory。
-编译或打包传入 `--api-header` 后，还会在头文件旁写出 `*.api.json`，用于按对象名对照
-生成 API 与模拟器映射。
+需要额外检查静态根对象及屏幕内接圆时，加上 `--layout-check --round-safe-area`。子对象和动态几何会标为跳过。图片提示比较编码大小和展开后的像素大小；采用 `store_scale` 建议前，应按最大显示尺寸检查画质。运行时峰值内存还取决于解码器和缓存配置。
 
 ## Agent 辅助编写
 
-向 Agent 提供场景路径、目标分辨率、像素格式、交互需求和资源，并附上相关控件示例。
-通过 GSPC 生成资源与应用接口，使用构建诊断继续调整源 JSON。
-安装和提示示例见[Agent 辅助 UI 开发](agent-assisted-ui.md)。
+[Agent 辅助 UI 开发](agent-assisted-ui.md)列出了如何查询单个字段、找到完整示例，以及按控件名定位生成的 C 接口。
 
 ## 检查应用
 
@@ -138,7 +131,9 @@ Slider/Arc 可在 `events` 中声明 `value -> call` 和 `release -> call`，分
 不会产生这些用户输入回调。回调里将业务工作投递到应用任务。
 
 这两个事件也支持 `set_value`、`add_value`、显隐和导航等声明式动作，按 JSON 顺序执行，
-状态写入在事件事务结束时提交。只有 `call` 的 `arg` 会替换成拖动后的实际值；其他动作
+在执行时间线控制、开关动画或发光动画前，以及事件结束时，提交暂存的属性写入。
+后续对同一属性的写入在提交时接管动画。若后续动作失败，保留已提交的写入，丢弃
+仍在暂存的写入。只有 `call` 的 `arg` 会替换成拖动后的实际值；其他动作
 保留声明参数（例如 `set_value` 使用目标的 0..100 数值轨道，0 表示其最小值）。
 因此，`release` 中先 `set_value: 0` 再 `call` 可以重置控件，并通知应用本次拖动结束值；
 回调内 getter 仍可能读到声明式动作提交前的状态。隐藏或禁用捕获中的控件会取消拖动，
@@ -167,8 +162,9 @@ Wheel 设置 `cyclic: true` 可在首尾项之间循环滚动；`snap_to_item: f
 先激活 ESP-IDF 环境，再安装 `esp-gsp-tools`。CMake 使用该环境的 Python，
 安装到另一个 Python 中不会让当前构建找到管理器。
 
-显式 `GSPC_EXECUTABLE` CMake 参数优先于同名环境变量。没有版本标记的源码仓库
-使用基于 Cargo 的当前编译器入口。组件包优先读取工程的 `.gspc_version`，否则
+显式 `GSPC_EXECUTABLE` CMake 参数优先于同名环境变量。在 Linux 和 macOS 上，没有版本标记的源码仓库默认通过 Cargo 启动编译器。在原生 Windows 环境中，请在配置工程前将 `GSPC_EXECUTABLE` 设为配套 `gspc.exe` 的绝对路径。
+
+组件包优先读取工程的 `.gspc_version`，否则
 读取包内标记：先使用 PATH 中版本完全匹配的 `gspc`，再使用管理器的版本缓存或下载。
 不匹配的 PATH 编译器会被提示并跳过；最终选中的编译器仍须通过格式和 ABI 校验。
 

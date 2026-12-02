@@ -339,13 +339,18 @@ static const co5300_lcd_init_cmd_t co5300_qspi_init[] = {
     {0x29, NULL, 0, 600},
 };
 
+#if CONFIG_EXAMPLE_CO5300_REVISED_LCD_PINS
+#define PIN_CO5300_PCLK      GPIO_NUM_42
+#define PIN_CO5300_RST       GPIO_NUM_44
+#else
 #define PIN_CO5300_PCLK      GPIO_NUM_44
+#define PIN_CO5300_RST       GPIO_NUM_42
+#endif
 #define PIN_CO5300_DATA0     GPIO_NUM_36
 #define PIN_CO5300_DATA1     GPIO_NUM_51
 #define PIN_CO5300_DATA2     GPIO_NUM_35
 #define PIN_CO5300_DATA3     GPIO_NUM_9
 #define PIN_CO5300_CS        GPIO_NUM_50
-#define PIN_CO5300_RST       GPIO_NUM_42
 #define PIN_CO5300_VCC_3V3   GPIO_NUM_60
 
 esp_err_t hw_lcd_init(

@@ -3,22 +3,23 @@
 [English](README.md) | 简体中文
 
 ESP-GSP（Espressif Graphics Scene Processor）是乐鑫为 ESP-IDF 打造的预编译 UI
-框架。你用 JSON 描述界面，框架在编译期把 JSON 和资源打包成 Bundle，同时生成类型
-安全的 C API。运行时，应用通过 ESP-LCD 将 Bundle 渲染到屏幕上。
+框架。GSPC 把 JSON 场景和资源编译成 Bundle，同时生成 C 头文件。应用通过头文件中的
+接口更新控件，运行时把 Bundle 中的界面绘制到应用提供的 ESP-LCD 显示目标。
 
 ```text
-JSON + 资源 -> ESP-IDF 构建 -> 生成 C API -> ESP-GSP -> 显示屏
+JSON + 资源 -> GSPC ─┬─ Bundle (.gspb) -> 运行时 -> 显示屏
+                    └─ C 头文件        -> 应用
 ```
 
-ESP-GSP 适合这样的产品：界面结构在编译时就已确定，但文字、数值、图片和可见性等
-内容需要在运行时变化。由于资源在编译期确定，内存用量可预测，界面代码也方便评审。
+可以把 Bundle 嵌入固件，也可以在运行时加载兼容的可部署 `.gspb`。
+[USB 热推示例](examples/usage/device_live_reload/README_zh.md)展示了如何移动按钮并继续使用原来的 C 回调，提供 ESP32-P4、ESP32-S3 和 ESP32-S31 的屏幕配置。
 
 ## 主要特性
 
 | 能力 | 说明 |
 |---|---|
 | 构建期 UI | 用 JSON Schema 校验场景，编译资源，生成确定性的 Bundle |
-| 生成 API | 为带 `name` 的元素自动生成类型化的读写函数和事件判断函数 |
+| 生成 API | 通过类型化接口访问命名控件，通过事件判断函数识别已声明的回调 |
 | 嵌入式运行时 | 内存用量可配置，支持 RGB565 和 RGB888 渲染 |
 | UI 能力 | 控件、布局、List、Grid、模板、导航、媒体和 Canvas |
 | 输入 | 点击、拖动、滚动、滑动，以及可选的应用层双点手势 |
@@ -33,11 +34,11 @@ ESP-GSP 适合这样的产品：界面结构在编译时就已确定，但文字
 
 ## 快速体验
 
-直接从 ESP Component Registry 创建一个最小完整示例：
+已有本仓库源码时，可直接按 [Hello World 示例](examples/usage/hello_world/README.md)在电脑上预览或在开发板上运行。使用已发布版本时，从 ESP Component Registry 创建示例：
 
 <!-- gsp-version:registry-example -->
 ```sh
-idf.py create-project-from-example "espressif/esp-gsp=1.10.4:usage/hello_world"
+idf.py create-project-from-example "espressif/esp-gsp=1.11.0:usage/hello_world"
 cd hello_world
 python -m pip install -U esp-gsp-tools
 ```
@@ -47,12 +48,10 @@ python -m pip install -U esp-gsp-tools
 其中 H4 与 S31 需要 ESP-IDF 的 `--preview` target 参数。
 
 示例自带 ESP32-C3、ESP32-S3、ESP32-P4 和 ESP32-S31 的配置文件。请选择与你的
-开发板一致的配置，烧录前务必核对面板引脚和时序。预览和构建命令见
-[`hello_world` 说明](examples/usage/hello_world/README.md)。
+开发板一致的配置，烧录前核对面板引脚和时序。
 
 编译器使用当前 ESP-IDF Python 环境。如果 PATH 里已经有配套的 `gspc`，可以离线
-使用；否则 CMake 会通过工具管理器自动下载。从源码仓库构建时默认通过 Cargo 编译
-当前编译器。版本固定、离线使用和安装异常处理见
+使用；否则 CMake 会通过工具管理器自动下载。源码构建、Windows 可执行文件、版本固定和离线使用见
 [编译器选择](docs/zh-cn/guide/workflow.md#编译器选择)。
 
 ## 集成到现有工程
@@ -61,7 +60,7 @@ python -m pip install -U esp-gsp-tools
 
 <!-- gsp-version:dependency-command -->
 ```sh
-idf.py add-dependency "espressif/esp-gsp^1.10.4"
+idf.py add-dependency "espressif/esp-gsp^1.11.0"
 python -m pip install -U esp-gsp-tools
 ```
 <!-- /gsp-version:dependency-command -->

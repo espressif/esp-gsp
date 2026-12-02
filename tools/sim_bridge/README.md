@@ -66,8 +66,9 @@ application override is necessary; keep the component's recommended version.
 The simulator command is `python -m gsp.execute --version <component-version> sim`;
 GSPC uses its separate compiler version, not the component version. No implicit
 PATH or development-build fallback selects a different product version.
-For offline/custom installations, point the executable overrides to downloaded
-files (for example `C:/tools/gsp_sim.exe` on Windows), not command strings.
+For offline/custom installations, extract the matching
+[prebuilt tools](../../docs/en/reference/compatibility.md#prebuilt-downloads)
+and point the executable overrides to the files (for example `C:/tools/sim.exe` on Windows).
 Relative executable paths are resolved from the invocation working directory,
 not from `--project`. For example, with downloaded tools at absolute paths:
 
@@ -80,8 +81,6 @@ The manager also supports `GSP_TOOLS_NO_AUTO_DOWNLOAD=1` for cached-only use.
 The simulator reports `dynamic_backend_loader_supported` separately from the
 Backend ABI version. A build without shared-library loading automatically uses
 the Socket Backend in the runner; an ABI version alone does not promise loading.
-If tools are missing, install the manager into the runner's Python environment,
-or obtain compatible binaries from [release downloads](https://github.com/espressif/esp-gsp/releases).
 The simulator must report `dynamic_backend_abi_version: 1` and support
 `--ready-file`; update the component and matching simulator together if that
 capability is absent. The shared library embeds `GSP_VERSION_STRING`. sim_host
@@ -97,9 +96,10 @@ python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py --project p
   --api-port 8266 --backend-port 8684 --input-mode api-exclusive
 ```
 
-For a separate interactive preview, omit `--headless`, set `--visual-port`, and
-use `--input-mode browser-exclusive`. Give each session distinct nonzero ports
-and each concurrent build its own `--build-dir`. Port `0` allocates a free port.
+For joint browser and API input, omit `--headless` and use the default
+`--input-mode shared`. Select `browser-exclusive` for manual input with API
+observation. Independent sessions need distinct ports (port `0` allocates a
+free one), and concurrent builds need their own `--build-dir`.
 `--visual-port` and `--headless` are mutually exclusive. Omitted options retain
 the simulator defaults; `--api-port` enables the API channel and `--backend-port`
 selects Socket mode.
@@ -133,22 +133,25 @@ python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py \
   --project pc --scenario pc/check.json
 ```
 
-For an application whose `increment` callback raises `level.value` from 0 to 10,
-`pc/check.json` can contain:
+For a Toggle named `power` that starts off and emits `power_changed` on tap,
+`pc/check.json` can check the interaction and capture the settled screen:
 
 ```json
 {
   "schema_version": 1,
-  "timeout_seconds": 30,
   "steps": [
-    {"action": "wait_property", "name": "level", "property": "value", "value": 0, "max_frames": 120},
-    {"action": "screenshot", "file": "before.png"},
-    {"action": "tap", "name": "increment", "callbacks": ["increment"]},
-    {"action": "wait_property", "name": "level", "property": "value", "value": 10, "max_frames": 120},
-    {"action": "screenshot", "file": "after.png"}
+    {"action": "tap", "name": "power", "callbacks": ["power_changed"]},
+    {"action": "wait_property", "name": "power", "property": "checked", "value": true},
+    {"action": "wait_property", "name": "power", "property": "value", "value": 100},
+    {"action": "screenshot", "file": "power-on.png"}
   ]
 }
 ```
+
+Use `checked` for the logical switch state and `value` (0 or 100) for the
+thumb's final position. For a Slider, check an exact value at a known track
+coordinate or endpoint. For a drag where only the direction matters, check the
+callback and compare the application's updated value with its starting value.
 
 Choose names, property keys and expected values from your application's matching
 `api_json`. Supported actions are `tap` by name or coordinates, coordinate `drag` with
@@ -325,11 +328,14 @@ in the build tree. The report records the tool contract, generated context and
 Bundle identity when present, actual step results and screenshot hashes. A
 failed assertion stops the sequence, preserves observed values/RPC errors, writes
 a failing report and exits nonzero. Ctrl-C records an interrupted execution.
-Build/startup errors use the runner's usual diagnostics; execution reports begin
-once the API session connects. Use `--report-dir <new-directory>` to select a
-location explicitly; existing reports and screenshots are preserved. Screenshot
-filenames must be unique PNG basenames. A pass establishes the recorded host
-behavior; visual quality and device acceptance remain separate checks.
+Pass `--report-dir <new-directory>` to also record build or startup failures
+after the scenario loads. To reuse a previous report location, add
+`--overwrite-report`. The directory must contain only its finished report and
+recorded PNGs. Keep reference PNGs elsewhere. A named drag uses the target's
+currently visible hit region. Its 0% and 100% positions select the first and
+last pixels. Percentages describe input positions, independent of a control's
+value range. The runner checks that the starting point reaches the named
+control before sending input.
 
 After an execution failure, `failure_evidence` records a best-effort screenshot,
 current scene and named-object metadata before the session closes. These
@@ -502,6 +508,19 @@ python managed_components/espressif__esp-gsp/tools/sim_bridge/build.py --project
 cmake -S pc -B build/hello-pc -DCMAKE_BUILD_TYPE=Release
 cmake --build build/hello-pc --config Release
 ```
+
+After renaming a widget or callback, you can regenerate the Bundle and look up
+the new C signatures before updating your application C. For example, from the
+Hello World project, query its `load` progress bar:
+
+```sh
+python managed_components/espressif__esp-gsp/tools/sim_bridge/build.py --project pc --api load
+```
+
+Pass one or more exact object or callback names. Standard output is JSON with
+the helpers listed in the Bundle's API sidecar for each name. If several scenes
+use the same name, the result includes each scene's signatures. Build messages
+go to standard error. Omit `--api` to compile and link your updated C backend.
 
 Direct CMake accepts `GSPC_EXECUTABLE` as a CMake variable or environment
 variable, otherwise uses the same tool-manager resolver. It selects
@@ -704,6 +723,9 @@ not on the host render task. They may synchronously call row/image APIs;
 incoming notifications are queued until the callback returns. Bind each
 component once, then use `*_set_total` / `*_refresh` as data changes. Handles
 persist across scene navigation, but row tokens may expire when recycled.
+With simulator 1.11.0 or later on both ends, the native bridge discards
+queued clicks on rows that have been rebound. After replacing or reordering
+records, call `*_refresh` before polling again, even if the count stays the same.
 A valid token can publish multiple fields or multiple updates; it is not
 consumed by the first update. Do not retry an expired token. Binder failures
 are logged; they cannot be returned to the render task retroactively.

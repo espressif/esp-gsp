@@ -850,3 +850,11 @@ ESP-IDF 在 ESP32-S3 等目标上已有 `esp_new_jpeg` 软件解码路径。
 
 使用 `gsp_add_assets()` 构建预编译素材包，再通过目标图片的生成 `set_asset()`
 helper 显示素材。选择图片时使用生成的素材引用，其中包含接口所需的素材包信息。
+
+## 从参数驱动图像形变
+
+在静态 RGB565 或 RGB888 图像上设置 `warp_grid: {"preset":"turn_x","strength":10,"tilt":2}`，再向 `morph` 写入 −100 到 100。零是原画。预设还支持 `turn_y`、`bend_x` 和 `breathe`。自定义双向网格可写为 `{"points":[[0,0],[4,0],[0,0],[6,1]]}`，各点按行排列，偏移以源图像像素为单位。原有四点或九点数组默认使用 0 到 100；负初值、负的绝对关键帧或绑定到形变的骨架约束会自动启用双向范围。
+
+`rotation_filter` 可选 `nearest`、`edge_aa` 或 `bilinear`。细线和面部纹理适合双线性采样；希望保留图案内部的锐利像素时可选 `edge_aa`。局部 `alpha_mask` 始终按连续覆盖率取样。
+
+用生成的 `set_progress(ui, percent)` 把手势或音量映射到整条时间线。循环眨眼可设置 `loop_delay_ms: [2200, 4500]`，也可填写固定毫秒数。声明 `ik_chains` 会生成命名的 `reach` 和 `release`；带有 `aim` 或注视约束的骨架还会生成 `rig_look_at`。例如两段手臂应给前臂设置到上臂关节的非零偏移，并将 `end` 设为腕部相对前臂关节的位置。[动作示例](../../../examples/usage/motion/README.md)

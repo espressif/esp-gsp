@@ -6,7 +6,8 @@ manual development and AI-assisted UI iteration.
 
 ## Start with the product constraints
 
-Lock these values before editing a scene:
+For layout or style changes, use the existing project's display and bundle settings.
+When starting a project or changing displays, check the following:
 
 - ESP-IDF project and selected target;
 - logical display width and height;
@@ -52,15 +53,12 @@ Add an option only when the product needs the corresponding behavior:
 - `IMAGE_CACHE_BYTES` after measuring a product-specific decoded-image budget;
 - `SYMBOL` when one application component owns multiple independent bundles;
 - `PROFILE` for a reviewed expert compiler override;
-- `DEPLOYABLE` when a UI package must be delivered independently from the
-  application firmware.
+- `DEPLOYABLE` to [load a complete UI independently of firmware](lifecycle.md#load-a-ui-bundle-independently-of-firmware).
 
-`DEPLOYABLE` does not define storage, transport, authentication, rollback, or
-partition policy. Keep those decisions in the product update layer. For normal
-embedded bundles, the generated-header path remains simpler and is the
-recommended default.
+To replace only pictures or animations in an existing layout, use
+[`gsp_add_assets()` and a media package](external-assets.md).
 
-Likewise, keep display presentation on `ESP_DISPLAY_PRESENT_MODE_AUTO` unless
+Keep display presentation on `ESP_DISPLAY_PRESENT_MODE_AUTO` unless
 measurement on the real target justifies a reviewed override.
 
 ## Author the scene for generated APIs
@@ -135,41 +133,25 @@ or cache settings.
 
 ## Compiler-assisted development
 
-Use the compiler as the machine-readable source for editors, scripts and AI
-assistants. This avoids copying repository-specific prompt files into an
-application:
-
-For installation and example requests, see
-[Agent-assisted UI development](agent-assisted-ui.md).
+Use the same GSPC as the application build. From the project root:
 
 ```sh
-gspc doctor .
+gspc doctor . --build build
 gspc cards slider
-gspc schema --authoring -o scene.schema.json
-gspc diagnose scenes/*.json --format json -o diagnostics.json
-gspc docs -o authoring-reference.md
+gspc diagnose scenes/main.json --format json
 ```
 
-For optional geometry and image-storage advice, add
-`--layout-check --round-safe-area` to `gspc diagnose`. The check covers only
-static root boxes (the round-area check uses the screen's inscribed circle);
-dynamic or child geometry is reported as skipped, not accepted. These are
-advisory records only: they do not modify the scene or resources and do not
-turn warnings into compilation failures. Image advice reports encoded storage
-bytes and uncompressed pixel bytes. Runtime peak memory also depends on the
-decoder and cache configuration. Oversized runtime-fit bitmaps may receive a
-`store_scale` suggestion; review image quality and any later enlargement before
-applying it. Ambiguous resource variants are left for manual inspection.
+`cards` returns the widget's fields and example. For a configured Bundle,
+pass its context from `doctor` to `gspc diagnose --context <path>` to check
+the actual scene set and build options. The
+[Agent-assisted UI guide](agent-assisted-ui.md) shows how to find a specific
+field, a complete example or a generated C setter.
 
-Start with `gspc cards` for one widget. Add schema, docs, or inventory when the
-task needs field ranges, version details, or the full registry. With
-`--api-header`, `compile` / `pack` also write `*.api.json` next to generated headers so tools can map
-object names to helpers, binds and simulator RPC.
-
-The schema describes fields and ranges; diagnostics identify the JSON paths to edit.
-Give the agent the scene path, resolution, pixel format, interactions, assets and a
-relevant Widget example. Use GSPC to generate resources and application APIs.
-See [Agent-assisted UI development](agent-assisted-ui.md) for setup and sample prompts.
+Add `--layout-check --round-safe-area` for optional checks on static root
+boxes and the screen's inscribed circle. Child or dynamic geometry is reported
+as skipped. Image advice compares encoded and uncompressed sizes. Review any
+`store_scale` suggestion at the largest intended display size. Runtime peak
+memory also depends on the decoder and cache settings.
 
 ## Completion checklist
 
@@ -209,7 +191,10 @@ defaults to release. Application setters do not emit these user-input callbacks.
 business work to an application task from the callback.
 
 Both events also support declarative value, visibility and navigation actions in JSON
-order; state writes commit at the end of the event transaction. Only `call` replaces
+order. Pending writes commit before each timeline, animated toggle or glow action,
+and again at the end of the event. A later write to the same property takes over
+its tween when the write commits. If a later action fails, earlier commits stand
+and pending writes are discarded. Only `call` replaces
 `arg` with the completed drag value. Other actions retain their authored arguments
 (`set_value` uses the target's 0..100 rail, where 0 selects its minimum).
 For example, a release `set_value` with `arg: 0` followed by `call` resets the control
@@ -247,8 +232,11 @@ that environment's Python, so installing into a different Python does not make
 the manager available to the build.
 
 An explicit `GSPC_EXECUTABLE` CMake value takes priority over the environment
-variable. Source checkouts without a version marker use their Cargo-based
-compiler entry point. Component packages use the project `.gspc_version`, or
+variable. On Linux and macOS, source checkouts without a version marker use
+the Cargo launcher. In native Windows builds, set `GSPC_EXECUTABLE` to the
+absolute path of a matching `gspc.exe` before configuring.
+
+Component packages use the project `.gspc_version`, or
 otherwise the package marker: first reuse an exact-version `gspc` on PATH,
 then use the manager's versioned cache/download. A mismatched PATH executable is
 reported and skipped; all selected compilers must pass format/ABI checks.

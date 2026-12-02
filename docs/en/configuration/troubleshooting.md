@@ -6,30 +6,18 @@ output. A later symptom often cannot identify an earlier configuration error.
 
 ## Component or tool environment
 
-### `gsp_add_bundle: standalone GSPC is required`
+### CMake cannot find or run GSPC
 
-The preferred path is to install the toolchain manager and let CMake resolve
-the version in `.gspc_version`:
+| Message in the build log | What to do |
+|---|---|
+| `Cargo is required for the source compiler` | Install Cargo for the source build, or set `GSPC_EXECUTABLE` to the full path of a compatible compiler. |
+| `no usable .gspc_version found` | Check that the component package includes its version marker, or supply a matching compiler with `GSPC_EXECUTABLE`. |
+| `compiler manager is unavailable` | Run the Python installation command printed in the error. It installs `esp-gsp-tools` in the interpreter the build uses. |
+| `esp-gsp-tools could not execute GSPC` | Check the requested version and the manager error. If the release artifact is unavailable, supply a matching executable. |
 
-```sh
-python -m pip install -U esp-gsp-tools
-idf.py build
-```
-
-The `.gspc_version` in the IDF project root overrides the compiler-version marker
-shipped by the component. To select another compiler version, create the project
-marker manually. If no usable marker exists, set `GSPC_EXECUTABLE` explicitly.
-If `esp-gsp-tools` is unavailable, download
-supported host tools from the [ESP-GSP Releases page](https://github.com/espressif/esp-gsp/releases),
-verify the published checksum, and set `GSPC_EXECUTABLE` to the executable.
-
-`GSPC_EXECUTABLE` is independent of the ESP-GSP component version. CMake runs
-the GSPC compatibility command (`gspc compatibility`, equivalent to
-`"$GSPC_EXECUTABLE" compatibility`) and validates the generated formats,
-requirements, configuration contract and GMD runtime ABI before adding build
-rules. A compiler without that command, or with any incompatible value, is
-rejected during project configuration. The current generated values are listed
-in the [Compatibility contract](../reference/compatibility.md).
+For a format or ABI mismatch, compare the selected compiler's `gspc compatibility`
+output with the [compatibility contract](../reference/compatibility.md).
+See [compiler selection](../guide/workflow.md#compiler-selection) for version pins and overrides.
 
 ### The native simulator does not start
 
@@ -54,10 +42,9 @@ nearby component directory overrides a managed component automatically.
 
 `gspc diagnose scene.json --format json` reports the JSON path and source range
 for common field and widget-type errors. A unique nearby name from the widget
-registry may include a `suggestions` entry with a `replacement`. Apply that
-text only to the reported range, then diagnose again; do not add quotes or
-interpret the suggestion title as an edit. Ambiguous names or source locations
-have no automatic replacement. The compiler never changes the input file.
+registry may include a `suggestions` entry with a `replacement` for the
+reported range. By default, the command only reports diagnostics. Add
+`--fix` to write unambiguous fixes to the scene file.
 
 Unsupported bounded dynamic properties include explanatory suggestions listing
 applicable fields or their requirements. A `replacement: null` is guidance, not
@@ -66,8 +53,8 @@ capabilities; use the generated API and the widget's documented dynamic fields.
 
 ### JSON reports an unknown field or component
 
-Use [Scene authoring](../reference/authoring.md) for the installed component
-version to select supported fields. Check the full
+Look up the widget in the [widget library](../components/index.md) or check the
+[authoring reference](../reference/authoring.md) for the installed component version. Check the full
 JSON path in the compiler diagnostic; repeated templates and component
 configuration can make the leaf field appear far from the root cause.
 

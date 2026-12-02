@@ -12,9 +12,13 @@ import queue
 import tempfile
 import time
 
+RUNTIME_EVIDENCE_SCOPE = "native application and simulator; visual quality and device acceptance are not measured"
+STARTUP_EVIDENCE_SCOPE = "scenario did not start; no runtime observations were collected"
+
 ACTIONS = {
+    "wait": ({"frames"}, set()),
     "tap": (set(), {"name", "x", "y", "callbacks", "max_frames"}),
-    "drag": ({"x1", "y1", "x2", "y2"}, set()),
+    "drag": (set(), {"x1", "y1", "x2", "y2", "name", "from_pct", "to_pct", "axis"}),
     "expect_property": ({"name", "property", "value"}, set()),
     "wait_property": ({"name", "property", "value"}, {"max_frames"}),
     "expect_visible": ({"name", "visible"}, set()),
@@ -25,6 +29,37 @@ ACTIONS = {
     "wait_callback": ({"name"}, set()),
     "screenshot": ({"file"}, {"reference", "allow_changes"}),
 }
+
+
+def schema_summary() -> dict:
+    """Compact self-contained schema and runnable example for scenario files."""
+    return {
+        "schema_version": 1,
+        "top_level": {"required": ["schema_version", "steps"], "optional": ["timeout_seconds", "checks"]},
+        "actions": {
+            name: {"required": sorted(req), "optional": sorted(opt)}
+            for name, (req, opt) in ACTIONS.items()
+        },
+        "notes": [
+            "Use 'name' for named tap, drag, property, visibility and callback steps.",
+            "drag accepts integer x1,y1,x2,y2 or percentages of a named target’s visible hit region: {name, from_pct, to_pct, optional axis:'horizontal'|'vertical'}.",
+            "expect_property / wait_property accept boolean or 32-bit integer values only (check dynamic text via app state file or screenshot).",
+            "tap accepts either 'name' OR integer 'x' and 'y'; optional 'callbacks' asserts exact callback list (use [] to assert no callback).",
+            "screenshot 'file' must be a unique bare .png filename (no slashes); saved inside --report-dir.",
+        ],
+        "example": {
+            "schema_version": 1,
+            "timeout_seconds": 30,
+            "steps": [
+                {"action": "wait", "frames": 4},
+                {"action": "screenshot", "file": "init.png"},
+                {"action": "tap", "name": "my_btn", "callbacks": ["my_action"]},
+                {"action": "drag", "name": "my_slider", "from_pct": 50, "to_pct": 85},
+                {"action": "wait_property", "name": "my_toggle", "property": "value", "value": 1},
+                {"action": "screenshot", "file": "after.png"},
+            ],
+        },
+    }
 
 
 def load(path: Path) -> dict:
@@ -51,11 +86,15 @@ def load(path: Path) -> dict:
             raise ValueError(f"scenario step {index}: unsupported action")
         required, optional = ACTIONS[step["action"]]
         if required - set(step) or set(step) - required - optional - {"action", "check"}:
-            raise ValueError(f"scenario step {index}: expected fields {sorted(required)}; optional {sorted(optional)}")
+            hint = ' (did you mean "name" instead of "target"?)' if "target" in step and "name" in (required | optional) else ""
+            raise ValueError(f"scenario step {index}: expected fields {sorted(required)}; optional {sorted(optional)}{hint}")
+        if step["action"] == "wait":
+            if type(step["frames"]) is not int or not 1 <= step["frames"] <= 36000:
+                raise ValueError(f"scenario step {index}: frames must be an integer in 1..36000")
         if "check" in step:
             if not isinstance(step["check"], str) or step["check"] not in checks:
                 raise ValueError(f"scenario step {index}: check must name a declared scenario check")
-            if (step["action"] == "drag" or step["action"] == "tap" and "callbacks" not in step or
+            if (step["action"] in ("drag", "wait") or step["action"] == "tap" and "callbacks" not in step or
                     step["action"] == "screenshot" and "reference" not in step):
                 raise ValueError(f"scenario step {index}: check requires an assertion, not input or capture alone")
         for key in ("name", "property"):
@@ -63,7 +102,8 @@ def load(path: Path) -> dict:
                 raise ValueError(f"scenario step {index}: {key} must be a nonempty string")
         if "value" in step and (type(step["value"]) not in (int, bool) or
                                 not -(2**31) <= step["value"] <= 2**32 - 1):
-            raise ValueError(f"scenario step {index}: value must be a boolean or 32-bit integer")
+            extra = " (for text labels, verify via app state file or screenshot)" if isinstance(step["value"], str) else ""
+            raise ValueError(f"scenario step {index}: value must be a boolean or 32-bit integer{extra}")
         if "visible" in step and type(step["visible"]) is not bool:
             raise ValueError(f"scenario step {index}: visible must be a boolean")
         if "require_new_event" in step and type(step["require_new_event"]) is not bool:
@@ -109,8 +149,25 @@ def load(path: Path) -> dict:
                                 for key, value in callback.items() if key != "callback")):
                         raise ValueError(f"scenario step {index}: callback expectations require names or typed callback event fields")
         if step["action"] == "drag":
-            if any(type(step[k]) is not int or not -(2**31) <= step[k] < 2**31 for k in required):
-                raise ValueError(f"scenario step {index}: drag coordinates must be 32-bit integers")
+            coord_keys = ("x1", "y1", "x2", "y2")
+            named_drag = "name" in step or "from_pct" in step or "to_pct" in step
+            coord_drag = any(k in step for k in coord_keys)
+            if named_drag == coord_drag:
+                raise ValueError(f"scenario step {index}: drag requires either x1/y1/x2/y2 or name/from_pct/to_pct")
+            if coord_drag:
+                if "axis" in step:
+                    raise ValueError(f"scenario step {index}: axis applies only to named drag")
+                if not all(k in step for k in coord_keys) or any(
+                        type(step[k]) is not int or not -(2**31) <= step[k] < 2**31 for k in coord_keys):
+                    raise ValueError(f"scenario step {index}: drag coordinates must be 32-bit integers")
+            else:
+                if not {"name", "from_pct", "to_pct"} <= set(step):
+                    raise ValueError(f"scenario step {index}: named drag requires name, from_pct, and to_pct")
+                for pk in ("from_pct", "to_pct"):
+                    if type(step[pk]) is not int or not 0 <= step[pk] <= 100:
+                        raise ValueError(f"scenario step {index}: {pk} must be an integer in 0..100")
+                if "axis" in step and step["axis"] not in ("horizontal", "vertical"):
+                    raise ValueError(f"scenario step {index}: axis must be 'horizontal' or 'vertical'")
         if step["action"] == "screenshot":
             filename = step["file"]
             if (not isinstance(filename, str) or not filename.endswith(".png") or
@@ -164,10 +221,43 @@ def check_coverage(plan: dict, entries: list[dict]) -> dict:
             "complete": not unverified, "checks": checks, "unverified": unverified}
 
 
-def output_directory(manifest: dict, requested: Path | None) -> Path:
+def output_directory(manifest: dict, requested: Path | None, *, overwrite: bool = False) -> Path:
     if requested is not None:
+        if requested.is_symlink():
+            raise ValueError("--report-dir must not be a symbolic link")
         output = requested.resolve()
-        output.mkdir(parents=True, exist_ok=False)
+        try:
+            output.mkdir(parents=True)
+        except FileExistsError:
+            if not overwrite:
+                raise
+            report = output / "report.json"
+            if report.is_symlink() or not report.is_file():
+                raise ValueError("--overwrite-report requires a previous scenario report")
+            previous = json.loads(report.read_text(encoding="utf-8"))
+            if (not isinstance(previous, dict) or previous.get("schema_version") != 1
+                    or previous.get("status") not in ("pass", "fail", "interrupted")
+                    or previous.get("evidence_scope") not in (RUNTIME_EVIDENCE_SCOPE, STARTUP_EVIDENCE_SCOPE)
+                    or not isinstance(previous.get("scenario"), dict)
+                    or not isinstance(previous.get("steps"), list)):
+                raise ValueError("--overwrite-report requires a previous scenario report")
+            try:
+                artifacts = set()
+                for step in previous["steps"]:
+                    if step.get("action") == "screenshot":
+                        artifacts.add(step.get("artifact", {}).get("path"))
+                        artifacts.add(step.get("comparison", {}).get("diff_path"))
+                artifacts.add(previous.get("failure_evidence", {}).get("screenshot", {}).get("path"))
+            except (AttributeError, TypeError) as exc:
+                raise ValueError("--overwrite-report requires a valid scenario report") from exc
+            files = [path for path in output.iterdir() if path != report]
+            if any(path.is_symlink() or not path.is_file() or path.suffix != ".png"
+                   or str(path) not in artifacts for path in files):
+                raise ValueError("--report-dir contains files outside the previous scenario report")
+            # Claim the finished report before touching its generated screenshots.
+            report.unlink()
+            for path in files:
+                path.unlink()
         return output
     parent = Path(manifest["bundle"]).parent.parent / "scenario-runs"
     parent.mkdir(parents=True, exist_ok=True)
@@ -236,7 +326,7 @@ def execute(peer, plan: dict, output: Path, manifest: dict, contract: dict) -> N
     deadline = started + plan.get("timeout_seconds", 30)
     report = {"schema_version": 1, "status": "running", "tool_contract": contract,
               "manifest": manifest, "scenario": plan, "steps": [],
-              "evidence_scope": "native application and simulator; visual quality and device acceptance are not measured"}
+              "evidence_scope": RUNTIME_EVIDENCE_SCOPE}
 
     def remaining():
         seconds = deadline - time.monotonic()
@@ -264,8 +354,9 @@ def execute(peer, plan: dict, output: Path, manifest: dict, contract: dict) -> N
         report["capabilities"] = caps
         actions = {step["action"] for step in plan["steps"]}
         named_actions = {"expect_property", "wait_property", "expect_visible", "wait_visible", "wait_component", "wait_callback"}
-        named_taps = any(step["action"] == "tap" and ("name" in step or step.get("callbacks")) for step in plan["steps"])
-        if (actions & named_actions or named_taps) and not caps.get("named_api"):
+        named_input = any(step["action"] in ("tap", "drag") and ("name" in step or step.get("callbacks"))
+                          for step in plan["steps"])
+        if (actions & named_actions or named_input) and not caps.get("named_api"):
             raise RuntimeError("named scenario steps require the matching Bundle api_json; rebuild with --api-header")
         for action, capability in (("expect_property", "named_property_read_version"),
                                    ("wait_property", "wait_property_version"),
@@ -324,7 +415,9 @@ def execute(peer, plan: dict, output: Path, manifest: dict, contract: dict) -> N
                            if note.get("method") == "callback"]
                 entry["callback_boundary"] = {"before": earlier[:64],
                                               "discarded_callbacks": len(earlier)}
-            if action == "tap":
+            if action == "wait":
+                entry["result"] = call("wait", {"frames": params["frames"]})
+            elif action == "tap":
                 checked = "callbacks" in params
                 expected = params.pop("callbacks", [])
                 frames = params.pop("max_frames", 6)
@@ -370,8 +463,29 @@ def execute(peer, plan: dict, output: Path, manifest: dict, contract: dict) -> N
                     if not matches:
                         raise RuntimeError(f"tap callbacks: expected {expected!r}, observed {evidence['events']!r}")
             elif action == "drag":
+                if "name" in params:
+                    name = params["name"]
+                    geometry = call("query_geometry", {"name": name})
+                    if not geometry.get("actionable"):
+                        raise RuntimeError(f"{name}: cannot drag target ({geometry.get('reason', 'no runtime geometry')})")
+                    hit = geometry["tap"]["hit_index"]
+                    region = next(r for r in geometry["regions"] if r["hit_index"] == hit)
+                    box = region["visible_bounds"]
+                    motion, fixed = ("y", "x") if params.get("axis") == "vertical" else ("x", "y")
+                    first, last = box[motion + "1"], box[motion + "2"] - 1
+                    center = geometry["tap"][fixed]
+                    drag_params = {fixed + "1": center, fixed + "2": center}
+                    for end, pct in (("1", "from_pct"), ("2", "to_pct")):
+                        drag_params[motion + end] = first + (last - first) * params[pct] // 100
+                    start = call("hit_test", {"x": drag_params["x1"], "y": drag_params["y1"]})
+                    if (not start.get("actionable") or start.get("hit_index") != hit
+                            or name not in start.get("names", [])):
+                        raise RuntimeError(f"{name}: drag starting point does not hit the target")
+                else:
+                    drag_params = params
+                entry["input"] = {"method": "drag", "params": drag_params}
                 before_input(index)
-                entry["result"] = call("drag", params)
+                entry["result"] = call("drag", drag_params)
             elif action in ("expect_property", "wait_property"):
                 if action == "wait_property":
                     result = call("wait_property", params)

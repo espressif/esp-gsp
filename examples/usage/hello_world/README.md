@@ -13,50 +13,46 @@ performance measurements.
 
 ## Run the existing C UI logic on a PC
 
-The device build and `pc/` target share `main/hello_ui.c`. Only `app_main.c`
-initializes ESP hardware; `pc/platform_pc.c` supplies the native lifecycle
-adapter. After the example's ESP-GSP dependency has been installed, run from
-the application root:
+The browser preview runs the same C timer and generated progress setter as
+the device. It requires Python 3.10+, CMake 3.20+ and a native C11 compiler.
+For a freshly extracted Registry example, run these commands from the example
+directory in an ESP-IDF terminal. Selecting the target installs the project
+dependencies without connecting a board.
 
 ```sh
 python -m pip install -U esp-gsp-tools
+idf.py set-target esp32c3
 python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py --project pc
 ```
 
-Unlike a scene-only preview, this runs the same C timer and generated
-control setter used on the device. Python 3.10+, CMake 3.20+ and a native
-C11 compiler are required; the native build does not require an active IDF
-environment. GSPC and simulator versions are selected automatically from the
-installed component. Use `GSPC_EXECUTABLE` / `GSP_SIM_EXECUTABLE` for binary
-overrides. See
+
+The progress bar updates every 250 ms. Its logic is in `main/hello_ui.c`.
+After the dependency is installed, only the last command is needed to run it again.
+The runner selects the tools for the installed component. See
 [sim_bridge](../../../tools/sim_bridge/README.md) for Windows paths, build-only
 usage, protocol version requirements and C API limitations.
 
 ## Preview without hardware
 
-Install the toolchain manager and run the example with its implicit cache and
-download path:
+`esp-gsp-tools` downloads, verifies and caches the matching tools. From the
+example directory, use the GSPC version in the installed component's
+`.gspc_version` and the ESP-GSP version in its `idf_component.yml`.
+For an extracted Registry example, the PC preview above also prepares the scene font.
 
 ```sh
 python -m pip install -U esp-gsp-tools
-python -m gsp.execute --version '<GSPC version>' gspc pack scenes/hello_320.json \
-  --deployable -o hello.gspb
-python -m gsp.execute --version '<ESP-GSP version>' sim hello.gspb
+python -m gsp.execute --version "<GSPC version>" gspc pack scenes/hello_320.json --deployable -o hello.gspb
+python -m gsp.execute --version "<ESP-GSP version>" sim --bundle hello.gspb
 ```
 
-Use the selected component's `.gspc_version` for `<GSPC version>` and the
-`version` field in `idf_component.yml` for `<ESP-GSP version>`. These standalone
-commands select versions explicitly; the native bridge runner selects them
-automatically.
-For a release-only setup, download matching `gspc` and `gsp_sim` archives from
-the [ESP-GSP Releases](https://github.com/espressif/esp-gsp/releases) page,
-then set their absolute paths and invoke them directly:
+To download the tools manually on **Windows x64**, use the matching GSPC
+and simulator ZIP files in the [compatibility reference](../../../docs/en/reference/compatibility.md).
+From the example directory, extract the archives into `tools/gspc` and
+`tools/sim` respectively. In PowerShell, run:
 
-```sh
-export GSPC_EXECUTABLE=/absolute/path/to/gspc
-export GSP_SIM_EXECUTABLE=/absolute/path/to/gsp_sim
-"$GSPC_EXECUTABLE" pack scenes/hello_320.json --deployable -o hello.gspb
-"$GSP_SIM_EXECUTABLE" hello.gspb
+```powershell
+.\tools\gspc\gspc.exe pack scenes/hello_320.json --deployable -o hello.gspb
+.\tools\sim\sim.exe --bundle hello.gspb
 ```
 
 For CI or a remote terminal, add

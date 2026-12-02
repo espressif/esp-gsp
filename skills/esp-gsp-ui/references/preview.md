@@ -2,23 +2,13 @@
 
 ## Preview and verify
 
-### Keep agent and user simulator sessions separate
+### Choose who sends input
 
-For routine agent-driven testing, prefer a headless simulator. If the user
-wants to open the simulator and interact with it, start a separate simulator
-for that purpose and give the browser control with `--input-mode
-browser-exclusive`. Do not expose the WebUI of the agent's automation/debug
-instance unless the user explicitly asks to watch that workflow; otherwise the
-automation-owned preview can look interactive while rejecting the user's
-input.
-
-When running more than one simulator on the same machine, assign explicit,
-distinct visual and API ports, plus Backend ports when using the optional
-Socket mode, instead of relying on automatic port allocation. Record which
-bundle/project owns each endpoint. If a captured
-simulator image differs greatly from the expected scene, check for another
-running simulator, including one from a different project, before treating the
-image as evidence of a UI regression.
+The default `--input-mode shared` accepts input from the browser and API in the
+same session. For repeatable scripted input, use `api-exclusive`; the browser
+can still observe the session if a WebUI is open. Use `browser-exclusive` for
+manual input with API observation. Use separate sessions when independent UI
+state is needed, and keep each project's Bundle and endpoints together.
 
 ### Choose the preview path
 
@@ -40,9 +30,9 @@ The runner builds the deployable Bundle and generated headers, builds both a
 shared library and a Socket executable, and loads the library by default.
 Use `--socket-backend` for process isolation; `--backend-port` also selects
 Socket mode. Library ESP-GSP and Backend ABI versions must match sim_host.
-For automation, use `--headless --api-port <port> --input-mode api-exclusive`;
-a user preview can use `--visual-port <port> --input-mode browser-exclusive`.
-Use distinct ports and build directories. The runner loads the API sidecar and
+For a headless scripted run, use `--headless --api-port <port> --input-mode api-exclusive`.
+Concurrent sessions need distinct ports (port `0` allocates a free one) and
+concurrent builds need distinct build directories. The runner loads the API sidecar and
 reports tool identity and endpoints. After `backend_loaded` or `backend_spawned`,
 observe the application and capture its rendered state. Prefer an existing
 project adapter or the component's

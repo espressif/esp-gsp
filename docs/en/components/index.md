@@ -1,6 +1,14 @@
 # Widget library
 
-This is the complete list of Widgets registered by GSPC. Each page includes when to use it, a runnable JSON example, the generated C API, field notes, and a browser preview.
+Choose a widget below for a JSON example, field descriptions and C functions.
+For example, use [Label](./label.md) to display text. Run `gspc cards label`
+to look up its fields in your installed compiler. To retrieve a single field or
+the full example path, see [widget card queries](../guide/agent-assisted-ui.md#find-what-you-need).
+
+The [scene Schema](../reference/scene.schema.json) lists accepted fields and values.
+To check a scene in your project, run `gspc diagnose scenes/main.json --format json`
+with your scene's path. The [diagnostics guide](../configuration/troubleshooting.md#structured-repair-suggestions)
+explains how to locate a reported field.
 
 ## Value controls
 

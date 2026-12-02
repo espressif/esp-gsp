@@ -1,23 +1,16 @@
 # Introduction
 
-ESP-GSP builds ESP-IDF interfaces from JSON scenes and image/font assets.
-GSPC compiles them into a bundle before the firmware runs; the device runtime
-renders that bundle and handles input. Application code updates named controls
-through generated C functions, while the BSP configures the display and touch hardware.
+Use JSON to describe an ESP-IDF interface and C to update it while the device runs.
 
-## What it provides
+## How a progress bar reaches the screen
 
-| Capability | Responsibility |
-|---|---|
-| Declarative scenes | JSON owns hierarchy, layout, styles, static resources, and local actions. |
-| Compiled bundles | GSPC validates input and packs scenes and assets into versioned GSPB data. |
-| Typed integration | Stable names generate setters, getters, event predicates, and component adapters. |
-| Portable rendering | The same core runs through WebAssembly for local preview and ESP-LCD on the device. |
-
-For fixed designs combining preset assets with changing foreground data,
-ahead-of-time preparation can improve frame rates or reduce CPU load at the same
-rate. See [Performance statistics](performance.md) for framework comparisons and
-[Hardware performance statistics](hardware-benchmark.md) for benchmarks across chips and displays.
+1. The [Hello World scene](../../../examples/usage/hello_world/scenes/hello_320.json)
+   defines a progress bar named `load`. Its position, size and initial value belong in the scene.
+2. During the ESP-IDF build, GSPC produces a Bundle containing the scene and its
+   assets, and C headers with typed access to `load`.
+3. Every 250 ms, the [application timer](../../../examples/usage/hello_world/main/hello_ui.c)
+   calls `gsp_hello_load_set_value(ui, state->load)`. The runtime redraws the
+   changed area and submits it to the display target configured by the BSP.
 
 ## Ownership boundaries
 
@@ -29,11 +22,13 @@ rate. See [Performance statistics](performance.md) for framework comparisons and
 | Panel timing, rotation, buffers, touch mapping | BSP and ESP-LCD display target |
 | Rendering, input dispatch, component state | ESP-GSP runtime |
 
-UI callbacks request work from application tasks. Update the interface through generated setters after the application state changes.
+For a touch control, declare a `callback` in the scene when the application needs
+to handle an event. Use the generated setter to show the resulting value.
 
 ## Choose a data interface
 
 Use Canvas for camera/video or another producer that owns continuously changing pixels. Use runtime image APIs for occasional encoded image replacement. Use List, Grid, Wheel or Message List for large application-owned collections rather than creating one authored object per data item.
 
-Continue with [Getting started](../getting-started.md) or browse the complete
-[Widget library](../components/index.md).
+Continue with [Getting started](../getting-started.md) or the [Widget library](../components/index.md).
+For measured frame rates and CPU use, see [performance comparisons](performance.md)
+and [benchmarks by chip and display](hardware-benchmark.md).

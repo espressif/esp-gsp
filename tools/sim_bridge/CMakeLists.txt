@@ -105,6 +105,9 @@ function(gsp_add_backend target)
             "${component_root}/tools/gspc/Cargo.toml" "${component_root}/tools/gspc/Cargo.lock"
             "${component_root}/formats/gsp_format.yaml" "${component_root}/config/esp_gsp_config_schema.yml")
     endif()
+    # Compatibility and context outputs are selected at configure time.
+    # Recheck them when the compiler changes, even at the same path.
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${gspc_dependencies})
     esp_gsp_scene_outputs(scene_headers scene_byproducts "${generated}" TRUE NINJA_NAMES_ONLY ${scenes})
     set(depfile "${generated}/app.d")
     # GSPC's depfile includes referenced fonts, images and component inputs.

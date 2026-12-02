@@ -5,13 +5,20 @@ WASM 预览、属性检查、结构化编辑和 Agent 协作功能。
 
 ## 下载
 
-以下链接随 Studio 0.13.0 发布开放，配套 GSP/模拟器 1.10.4 和 GSPC 0.11.3。
+按工程的编译器和模拟器版本选择配套的 Studio。
 
-- Windows x64 - <https://dl.espressif.com/AE/gsp/gsp-editor/ESP-GSP%20Studio-0.13.0-win-x64.exe>
-- Linux x64 AppImage - <https://dl.espressif.com/AE/gsp/gsp-editor/ESP-GSP%20Studio-0.13.0-linux-x86_64.AppImage>
-- Linux x64 DEB - <https://dl.espressif.com/AE/gsp/gsp-editor/ESP-GSP%20Studio-0.13.0-linux-amd64.deb>
-- 协作脚本包 - <https://dl.espressif.com/AE/gsp/gsp-editor/ESP-GSP%20Studio-0.13.0-scripts.zip>
-- SHA-256 校验清单 - <https://dl.espressif.com/AE/gsp/gsp-editor/SHA256SUMS-0.13.0.txt>
+| ESP-GSP / 模拟器 | GSPC | Studio |
+| --- | --- | --- |
+| 1.11.0 | 0.12.0 | 0.14.0 |
+| 1.10.4 | 0.11.3 | 0.13.0 |
+
+下方链接将在 **Studio 0.14.0** 发布后可用。旧版下载请查看对应版本的 GSP 文档。
+
+- Windows x64 - <https://dl.espressif.com/AE/gsp/gsp-editor/ESP-GSP%20Studio-0.14.0-win-x64.exe>
+- Linux x64 AppImage - <https://dl.espressif.com/AE/gsp/gsp-editor/ESP-GSP%20Studio-0.14.0-linux-x86_64.AppImage>
+- Linux x64 DEB - <https://dl.espressif.com/AE/gsp/gsp-editor/ESP-GSP%20Studio-0.14.0-linux-amd64.deb>
+- 协作脚本包 - <https://dl.espressif.com/AE/gsp/gsp-editor/ESP-GSP%20Studio-0.14.0-scripts.zip>
+- SHA-256 校验清单 - <https://dl.espressif.com/AE/gsp/gsp-editor/SHA256SUMS-0.14.0.txt>
 
 ## 打开工程
 
@@ -21,6 +28,9 @@ WASM 预览、属性检查、结构化编辑和 Agent 协作功能。
 
 场景 JSON 始终可直接由 GSPC 编译。资源路径相对于原始场景文件。编辑器元数据
 完全位于 `.gsp-editor/` 中，删除后不影响原生源文件。
+
+在 Studio 0.14.0 中打开 GSP 1.11.0 的 `examples/usage/motion/` 目录即可试用动效编辑。
+已有 `.gspb` 场景包时，可以直接用[独立模拟器](../configuration/simulator-preview.md)运行。
 
 ## 功能概览
 
@@ -45,9 +55,7 @@ WASM 预览、属性检查、结构化编辑和 Agent 协作功能。
 
 ## 随包工具链
 
-ESP-GSP Studio 0.13.0 使用 GSP/模拟器 1.10.4 和 GSPC 0.11.3。应用版本号与随包
-工具链版本号独立。内置编译器、Schema、WASM 运行时和导出功能均使用这套固定
-工具链，当前版本不支持导入或切换工具链。
+每个 Studio 版本都随附配套的编译器、Schema 和 WASM 运行时，预览和导出均使用这套工具链。
 
 工程设置 → **随包工具链** 显示实际版本、平台和验证状态。原生工程兼容性使用
 编译器版本和格式/ABI 契约。不受支持的原生需求会禁用内容编辑，但源码和恢复
@@ -61,8 +69,7 @@ ESP-GSP Studio 0.13.0 使用 GSP/模拟器 1.10.4 和 GSPC 0.11.3。应用版本
 和 Bundle。编辑器通过 `gspc doctor <project> --build <build-dir>` 发现上下文，
 提供场景顺序、Profile、组件目录、编译器传递和容量限制。
 
-没有构建上下文时，**手动预览配置** 允许显式设置预览和导出选项。该模式在工具栏中
-标识，不声称能复现设备构建。
+没有构建上下文时，选择 **手动预览配置**，自行设置预览和导出选项。工具栏会显示当前模式。
 
 ## 下一步
 

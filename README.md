@@ -3,25 +3,25 @@
 English | [简体中文](README_zh.md)
 
 ESP-GSP (Espressif Graphics Scene Processor) is an ahead-of-time compiled UI
-framework for ESP-IDF. It turns JSON scenes and assets into an embedded Bundle
-and a typed C API, then renders them through an application-provided ESP-LCD
-display target.
+framework for ESP-IDF. It turns JSON scenes and assets into a Bundle
+and C headers. The application uses the headers to update controls. The
+runtime draws the Bundle through the ESP-LCD target provided by the application.
 
 ```text
-JSON + assets -> ESP-IDF build -> generated C API -> ESP-GSP -> display
+JSON + assets -> GSPC ─┬─ Bundle (.gspb) -> runtime -> display
+                       └─ C headers      -> application
 ```
 
-Use ESP-GSP when the screen structure is known at build time while text,
-values, images, collections and visibility change at runtime. The
-runtime, deterministic assets and generated API are designed for embedded
-products that need predictable memory use and reviewable UI sources.
+Embed the Bundle in firmware or load a compatible deployable `.gspb` at
+runtime. The [USB live reload example](examples/usage/device_live_reload/README.md)
+moves a button while keeping its existing C callback. It includes ESP32-P4, ESP32-S3 and ESP32-S31 display profiles.
 
 ## Highlights
 
 | Capability | What it provides |
 |---|---|
 | Build-time UI | Schema validation, asset compilation and deterministic Bundles |
-| Generated API | Typed setters and event predicates for named elements |
+| Generated API | Typed access to named controls and event helpers for declared callbacks |
 | Embedded runtime | Configurable memory use, RGB565 and RGB888 rendering |
 | UI features | Controls, layouts, lists, grids, templates, navigation, media and Canvas |
 | Input | Tap, drag, scroll, flick and optional application-owned two-contact pinch |
@@ -36,11 +36,13 @@ products that need predictable memory use and reviewable UI sources.
 
 ## Try the maintained example
 
-Create the smallest complete example directly from the ESP Component Registry:
+If you have this checkout, open the included [Hello World example](examples/usage/hello_world/README.md)
+for PC preview and board instructions. To try a published release, create the example
+from the ESP Component Registry:
 
 <!-- gsp-version:registry-example -->
 ```sh
-idf.py create-project-from-example "espressif/esp-gsp=1.10.4:usage/hello_world"
+idf.py create-project-from-example "espressif/esp-gsp=1.11.0:usage/hello_world"
 cd hello_world
 python -m pip install -U esp-gsp-tools
 ```
@@ -51,15 +53,12 @@ ESP32-S31. H4 and S31 use ESP-IDF's `--preview` target flag.
 
 The example includes checked profiles for ESP32-C3, ESP32-S3, ESP32-P4 and
 ESP32-S31. Select the profile that matches the real board and verify its panel
-pins and timings before flashing. See the
-[`hello_world` instructions](examples/usage/hello_world/README.md) for preview and
-build commands.
+pins and timings before flashing.
 
 Compiler setup uses the active ESP-IDF Python environment. A matching `gspc`
 already on PATH can be used offline; otherwise CMake uses the tool manager.
-Source checkouts automatically build their compiler with Cargo. See
-[compiler selection](docs/en/guide/workflow.md#compiler-selection) for version
-pinning, offline use and recovery from installation errors.
+See [compiler selection](docs/en/guide/workflow.md#compiler-selection)
+for source builds, Windows executables, version pins and offline use.
 
 ## Add ESP-GSP to an existing project
 
@@ -67,7 +66,7 @@ From the ESP-IDF project root:
 
 <!-- gsp-version:dependency-command -->
 ```sh
-idf.py add-dependency "espressif/esp-gsp^1.10.4"
+idf.py add-dependency "espressif/esp-gsp^1.11.0"
 python -m pip install -U esp-gsp-tools
 ```
 <!-- /gsp-version:dependency-command -->

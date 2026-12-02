@@ -47,6 +47,42 @@ GSPC 会自动推导场景中声明的列表、文字、图片和模板实例需
 构建期会检查已知的资源需求；运行时则在分配失败时报告真实的堆信息。结合这些诊断
 和 BSP 的缓冲区大小来调整应用预算。
 
+## 低资源产品配置
+
+推荐优先保留自动目标平台推导，直接在 `gsp_add_bundle()` 中声明预算和可选字体压缩，
+无需复制芯片专用 Profile。这些参数可用于 ESP32-P4、S3、C3、C5 和 C6。
+以下数值仅供参考，图片缓存预算请按目标的可用堆设置。显式传入的参数会覆盖
+`PROFILE` YAML 文件中的对应值。可通过 `GSPC_EXECUTABLE` 选择本地构建的编译器。
+编译器与运行时的配套版本见[兼容性说明](../reference/compatibility.md)。
+
+```cmake
+gsp_add_bundle(${COMPONENT_LIB}
+    SCENES "../scenes/home.json"
+    IMAGE_CACHE_BYTES 262144
+    BUNDLE_MAX_BYTES 1048576
+    STATIC_BAKE_MAX_BYTES 65536
+    FONT_CODEC a8_rle)
+```
+
+- `IMAGE_CACHE_BYTES` 同时将图片缓存上限同步给编译器与运行时，避免两处配置漂移。
+- `BUNDLE_MAX_BYTES`（Profile 中对应 `bundle_max_bytes`）限制最终生成的 GSPB，包括去重后的资源、目录和对齐。默认值为 `0`，表示不限。超限会以 `GSPC-RS-BUNDLE-BUDGET` 结束构建，并列出超出量、GFB／GRB／GSB 占用和最多三项最大的字体或图形资源。使用 `font-link` 外置字体时，该检查发生在外置前。App/OTA 分区余量仍需按最终 `.bin` 单独核对。
+- `STATIC_BAKE_MAX_BYTES`（Profile 中对应 `static_bake_max_bytes`）限制单场景静态烘焙 tile 载荷。
+- `FONT_CODEC a8_rle`（Profile 中对应 `font_codec: a8_rle`）为大字库启用无损压缩。GSPC 仅在单个字库节省至少 1 KiB 且约八分之一的图集载荷时采用 GFB 1.3；未达门槛的小字库自动回退为 GFB 1.2 A8 并保持原有 `asset_id`（不影响 `font-link` 外置去重）。压缩保留 A8 精度，运行时为每个已打开的场景按该场景的最大压缩字形分配一块工作区，上限 4 KiB。默认字体仍为 GFB 1.2 A8。
+- 若需离线构建或完全自定义专家 Profile，也可参考 `config/profiles/esp32p4_rgb565_low_resource.yaml`（复制时需一并保留其相对路径 `boards/esp32p4.capability.json`）。需进一步减小媒体载荷时，可用 `codec: "size"` 逐个素材评估体积、画质和解码成本。
+- 机器自发现与检查：用 `gspc compatibility` 查看 `font_a8_rle`、`bundle_byte_budget` 与 `cli_resource_overrides`；用 `gspc bundle-info app.gspb --format json` 查看 `storage` 分类占比、`largest_items` 及每个字体成员的 `font_encoding`、`font_size_px` 与 `glyph_count`。
+
+应用首次构建后，可以复用生成的编译上下文，在命令行检查场景修改和资源包预算。
+
+```sh
+gspc verify --context build/path/to/bundle_gsp.context.json --budget-flash 1048576
+```
+
+用 `gspc doctor <project> --build <build-dir>` 查找编译上下文。
+`verify` 在内存中重新编译已登记的场景。校验失败时命令返回非零退出码，
+仍可从标准输出的 JSON 读取 `status` 和 `diagnostics`。成功时报告分类存储占用、
+最大的资源项和运行时所需槽位。上下文缺失或与编译器不兼容时，重新构建对应目标来生成。
+可选的字节上限针对本次 GSPB，最终固件和独立交付的资源包应分别核对分区余量。
+
 ## 限制静态烘焙的存储成本
 
 启用静态烘焙时，可在已有 GSPC Profile 中设置每个场景的原生 tile 载荷预算：
@@ -56,9 +92,12 @@ static_bake_min_commands: 8
 static_bake_max_bytes: 524288
 ```
 
-预算按像素行对齐后的载荷计算，不代表整个 Bundle 的大小。省略或设为 `0` 时保持原有行为。GSPC 烘焙预算内最长的合格静态前缀，其余命令继续绘制；连最小前缀也超限时，该场景保留原绘制命令。
+预算只计算按行对齐后的 tile 像素数据。省略或设为 `0` 表示不限制 tile 字节数。
+GSPC 可以保留纯色背景的绘制命令，只烘焙上方的固定装饰。运行时 setter 和输入依赖的命令
+会保留。预算内可烘焙的命令数低于门槛时，沿用原绘制命令。
 
-较小预算可以减少 Flash 和 PSRAM XIP 载荷，但可能增加运行时绘制工作。请结合应用的 CPU 和帧率评估。
+可分别开关烘焙，比较打包后的 Bundle 大小。局部 tile 比整屏 tile 小，但仍可能比原绘制
+命令占用更多 Flash。选预算时应结合目标板上的渲染耗时。
 
 ## 按应用自动裁剪运行时
 
@@ -89,6 +128,7 @@ gsp_specialize_runtime(DYNAMIC_FEATURES jpeg png eaf)
 | `procedural` | 编译清单之外带 procedural 命令的场景 |
 | `anim_deflate` | 编译清单之外包含分组 DEFLATE 动画的资源包，包括 GRB 1.7 和 1.8 |
 | `anim_spans` | 编译清单之外包含编译期 span 动画的 GRB 1.8 资源包；帧使用分组 DEFLATE 时还须声明 `anim_deflate` |
+| `image_warp` | 编译清单之外带位图变形网格或图片局部遮罩的场景 |
 
 每个工程调用一次，放在 `idf_component_register()` 之后。不填写 `DYNAMIC_FEATURES`
 等同于 `AUTO`，保守保留所有手动启用的模块；`ALL` 保留全部已启用能力。
@@ -110,9 +150,7 @@ gsp_specialize_runtime(DYNAMIC_FEATURES jpeg png eaf)
 
 ## 显示提交缓冲预算
 
-ESP-GSP 依赖 `esp_display_present ^1.1.2`，其缓冲策略与 GSP 场景容量是独立的。
-Present 1.1.0 引入了自动 FB repair 和 TE 策略；当前帧同步和渲染器缓冲修复至少
-需要 1.1.2。
+`esp_display_present` 单独管理显示缓冲。ESP-GSP 的 `idf_component.yml` 声明支持的版本范围；使用组件管理器时，可在应用的 `dependencies.lock` 中查看实际选中的版本。
 
 在多核 FreeRTOS 和内存策略允许的情况下，这些模式可能会选择两块分区绘制缓冲。
 符合条件的双缓冲路径还可能创建一个复制 worker（占 4 KiB 任务栈加上任务/队列开销）。
@@ -178,9 +216,8 @@ ESP_ERROR_CHECK(esp_gsp_config_set(
 
 - 用 `idf.py menuconfig` 探索配置，把确定的默认值提交到 `sdkconfig.defaults`
   和目标专用的 `sdkconfig.defaults.<target>` 中。
-- 修改默认值后执行干净构建，避免旧 `sdkconfig` 被误认为新策略。
-- 组件需要额外的默认值片段时，通过 CMake 的 `GSP_KCONFIG_DEFAULTS` 变量加载。
-- 用 `idf.py reconfigure` 查看当前活动的 `sdkconfig`，确认设置已生效。
+- 要加载产品默认值文件，在工程顶层 `CMakeLists.txt` 的 `project()` 前写入 `set(SDKCONFIG_DEFAULTS "sdkconfig.defaults;product.defaults")`。ESP-IDF 按顺序读取文件，同一配置项以后一个文件的默认值为准。
+- `sdkconfig` 中用户已设置的值优先于默认值。要修改当前工程的这些值，使用 `idf.py menuconfig`。运行 `idf.py reconfigure` 后可在 `sdkconfig` 中核对生效值。
 - Bundle 的实例数可以用 AUTO，由 JSON 的 `max_instances` 自动推导；应用在启动前
   需要确定的容量和产品策略，通过 `esp_gsp_config_set()` 设置。
 

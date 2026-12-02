@@ -141,6 +141,7 @@ typedef void (*esp_gsp_esp_lcd_prepare_cb_t)(esp_gsp_handle_t gsp,
  * Decoded image caches are released while the scene and source ownership are
  * retained. Resume prepares the current scene again before rendering; a paused
  * UI is not a prepared image-cache snapshot for direct renderer calls.
+ * On ESP_ERR_TIMEOUT the original UI remains active and *out_pause is NULL.
  * ESP_ERR_NOT_FINISHED means pause rollback could not restore the original
  * app: *out_pause contains a valid token for retry with resume_paused(). This
  * does not certify quiescence; do not hand the display to another producer.

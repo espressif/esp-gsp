@@ -17,7 +17,8 @@ python -m gsp.execute --version '<ESP-GSP version>' sim --capabilities
 组件版本），与 `.gspc_version` 中的 GSPC 版本相互独立。管理器会自动下载并缓存
 指定版本。
 
-也可以手动设置 `GSP_SIM_EXECUTABLE` 环境变量指向已有的模拟器可执行文件。
+如需手动安装，在[预编译文件下载](compatibility.md#预编译文件下载)中选择对应平台，
+解压模拟器，并将 `GSP_SIM_EXECUTABLE` 设为可执行文件的路径。
 
 下文命令使用 `gsp_sim_host` 代表模拟器可执行文件。通过管理器调用时，替换为
 `python -m gsp.execute --version '<ESP-GSP version>' sim`。

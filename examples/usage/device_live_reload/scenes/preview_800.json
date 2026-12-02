@@ -1,0 +1,23 @@
+{
+  "screen": "preview",
+  "w": 800,
+  "h": 480,
+  "screen_bg": "#172238",
+  "font": "../fonts/DejaVuSans.ttf",
+  "objects": [
+    {
+      "type": "button",
+      "name": "counter",
+      "callback": "count_tap",
+      "x": 100,
+      "y": 180,
+      "w": 220,
+      "h": 100,
+      "text": "Count taps",
+      "font_size": 28,
+      "fg_color": "#FFFFFF",
+      "bg_color": "#225AC4",
+      "radius": 16
+    }
+  ]
+}

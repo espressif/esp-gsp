@@ -58,8 +58,10 @@ for the task:
 - `configuration/simulator-preview.md` for preview workflows and testing strategies;
 - `tools/sim_bridge/README.md` for running portable application C code with the
   simulator and the bridge's supported API subset;
-- `components/<widget>.md` and `examples/usage/widgets/<widget>/<widget>.json` for a
-  concrete control.
+- For a concrete control, the card's `doc_paths` point to the packaged Markdown
+  pages. In the source checkout, open `components/<widget>.mdx` under the
+  selected locale's authored pages. The card's `example_path` under
+  `examples/usage/widgets/` works in both layouts.
 
 Query GSPC instead of copying field or version tables into the project or this
 skill. Load a known control's card directly; use `gspc cards --list` when

@@ -102,6 +102,9 @@ These signatures come from the actual compiler output for this JSON.
 | `margin_bottom` | `int` | — | 0…4096 | — | auto-layout trailing margin on the y axis |
 | `align_main` | `enum` | — | `start`, `center`, `end`, `space_between` | — | auto-layout main-axis placement |
 | `align_cross` | `enum` | — | `start`, `center`, `end`, `stretch` | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | `bool` | — | default `false` | — | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | `bool` | — | default `false` | — | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | `enum` | — | default none; `none`, `vertical`, `horizontal`, `auto` | — | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | `bool` | — | default `false` | yes | start hidden (show via actions or set_visible) |
 | `fg_color` | `color` | — | — | — | foreground color (text/knob/line/mark per type) |
 | `opacity` | `int` | — | default 255; 0…255 | scene: —; template: — | 0-255 blend opacity |
@@ -136,7 +139,7 @@ These signatures come from the actual compiler output for this JSON.
 | `animation_codec` | `enum` | — | `lossless`, `jpeg`, `hardware_jpeg` | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | — | `content`, `canvas` | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | — | — | — | SVG end shape with matching paths and paints |
-| `morph` | `int` | — | 0…100 | — | SVG shape interpolation progress (percent); generates a runtime setter |
+| `morph` | `int` | — | 0…100 | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent |
 | `svg_element` | `string` | — | — | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | `color` | — | — | — | SVG silhouette color; generates a runtime color setter |
 | `image` | `path` | — | — | yes | image, animated image, video (optional FFmpeg), or compiled SVG file path |
@@ -154,7 +157,7 @@ These signatures come from the actual compiler output for this JSON.
 | `cache_policy` | `enum` | — | `mmap_direct`, `mmap`, `decode_lru`, `lru`, `preload` | — | image cache policy: mmap_direct, decode_lru or preload |
 | `store_scale` | `number` | — | 0.05…1.0 | — | pre-scale factor applied when encoding |
 | `max_fps` | `int` | — | 0…120 | — | animation import frame-rate cap; video defaults to 30, explicit 0 preserves source timestamps |
-| `fit` | `enum` | — | default stretch; `stretch`, `fill`, `contain`, `cover` | — | image fit mode |
+| `fit` | `enum` | — | default stretch; `stretch`, `fill`, `contain`, `cover`, `native` | — | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | `number` | — | default 0.5; 0.0…1.0 | — | image fit horizontal alignment |
 | `position_y` | `number` | — | default 0.5; 0.0…1.0 | — | image fit vertical alignment |
 | `rotation` | `int` | — | default 0; -32768…32767 | scene: image; template: — | clockwise image rotation around the bounding-box center; source alpha is supported; clipped to the box |
@@ -167,6 +170,7 @@ These signatures come from the actual compiler output for this JSON.
 | `disabled_opacity` | `int` | — | default 112; 0…255 | — | disabled-state overlay opacity |
 | `bind` | `identifier` | — | — | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | `enum` | — | `visible`, `value`, `color`, `text`, `resource`, `data` | — | explicit bind state family |
+| `dynamic` | `string_list` | — | — | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | `identifier` | — | — | — | app callback name; generates scene-qualified event helpers |
 | `events` | `action_list` | — | — | — | input bindings: [{event, action, ...}] |
 | `template` | `identifier` | — | — | — | declare this subtree as a render template |

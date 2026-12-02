@@ -25,7 +25,19 @@ These commands compile the example and open it in the ESP-GSP simulator browser 
 
 The content is compiled into the scene. It can receive pointer actions and use bindings or generated runtime setters.
 
-Static text preserves LF, CRLF and blank lines. Font metrics determine the line height. For dynamic multiline text, use `text_align: left`, `overflow: clip`, and a box at least two font line heights tall. Run `gspc diagnose scene.json` before packing: alignment and overflow errors identify the field to change, and height errors report the required pixels.
+Static text preserves LF, CRLF and blank lines. Font metrics determine the line height. By default, dynamic multiline text uses `text_align: left`, `overflow: clip`, and a box at least two font line heights tall. Run `gspc diagnose scene.json` before packing: alignment and overflow errors identify the field to change, and height errors report the required pixels.
+
+Set `text_wrap: true` to opt into top-aligned multiline layout with per-line
+`text_align: left`, `center` or `right`. Alignment excludes the spaces consumed
+at an automatic line break. With `overflow: ellipsis`, the last visible line
+ends in U+2026 if another line remains or a glyph on the final line is wider
+than the box. Only complete font lines fit in the box.
+Include `…` in an explicit `font_charset` when using ellipsis. If the glyph is
+unavailable or wider than the box, text is clipped without an ellipsis.
+Compiled defaults and runtime updates use the same layout for bound labels,
+widgets and List rows. Leaving `text_wrap` disabled preserves the existing
+layout rules. The option requires compiler and runtime support for GSB 2.23
+and cannot be combined with `input: true`.
 
 Text changes within the baked character set need no FreeType engine. Include known runtime vocabulary with `font_charset` or `font_charset_file`. Missing characters need an explicitly supplied dynamic font. A font with CFF outlines baked into GFB does not require runtime CFF support; using that raw font for fallback does. See [font paths and lifetime](../guide/external-assets.md#fonts-on-sd).
 
@@ -70,7 +82,7 @@ These signatures come from the actual compiler output for this JSON.
 | `radius` | `int` | — | default 0; 0…65535 | scene: —; template: — | corner radius in px |
 | `text` | `string` | — | — | yes | static text content (UTF-8) |
 | `text_align` | `enum` | — | `left`, `center`, `right` | — | text alignment |
-| `overflow` | `enum` | — | default clip; `clip`, `ellipsis` | — | single-line overflow |
+| `overflow` | `enum` | — | default clip; `clip`, `ellipsis` | — | text overflow (ellipsis applies to the last visible line when text_wrap is enabled) |
 | `font_size` | `int` | — | 1…255 | — | per-object font pixel size |
 | `font_charset` | `string` | — | — | — | glyphs available to runtime-bound text; static text is added automatically |
 | `bind` | `identifier` | — | — | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
@@ -102,6 +114,9 @@ These signatures come from the actual compiler output for this JSON.
 | `margin_bottom` | `int` | — | 0…4096 | — | auto-layout trailing margin on the y axis |
 | `align_main` | `enum` | — | `start`, `center`, `end`, `space_between` | — | auto-layout main-axis placement |
 | `align_cross` | `enum` | — | `start`, `center`, `end`, `stretch` | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | `bool` | — | default `false` | — | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | `bool` | — | default `false` | — | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | `enum` | — | default none; `none`, `vertical`, `horizontal`, `auto` | — | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | `bool` | — | default `false` | yes | start hidden (show via actions or set_visible) |
 | `opacity` | `int` | — | default 255; 0…255 | scene: —; template: — | 0-255 blend opacity |
 | `bg_gradient` | `color` | — | — | — | second gradient stop (with bg_color) |
@@ -130,7 +145,7 @@ These signatures come from the actual compiler output for this JSON.
 | `animation_codec` | `enum` | — | `lossless`, `jpeg`, `hardware_jpeg` | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | — | `content`, `canvas` | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | — | — | — | SVG end shape with matching paths and paints |
-| `morph` | `int` | — | 0…100 | — | SVG shape interpolation progress (percent); generates a runtime setter |
+| `morph` | `int` | — | 0…100 | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent |
 | `svg_element` | `string` | — | — | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | `color` | — | — | — | SVG silhouette color; generates a runtime color setter |
 | `image` | `path` | — | — | yes | image, animated image, video (optional FFmpeg), or compiled SVG file path |
@@ -148,7 +163,7 @@ These signatures come from the actual compiler output for this JSON.
 | `cache_policy` | `enum` | — | `mmap_direct`, `mmap`, `decode_lru`, `lru`, `preload` | — | image cache policy: mmap_direct, decode_lru or preload |
 | `store_scale` | `number` | — | 0.05…1.0 | — | pre-scale factor applied when encoding |
 | `max_fps` | `int` | — | 0…120 | — | animation import frame-rate cap; video defaults to 30, explicit 0 preserves source timestamps |
-| `fit` | `enum` | — | default stretch; `stretch`, `fill`, `contain`, `cover` | — | image fit mode |
+| `fit` | `enum` | — | default stretch; `stretch`, `fill`, `contain`, `cover`, `native` | — | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | `number` | — | default 0.5; 0.0…1.0 | — | image fit horizontal alignment |
 | `position_y` | `number` | — | default 0.5; 0.0…1.0 | — | image fit vertical alignment |
 | `rotation` | `int` | — | default 0; -32768…32767 | scene: image; template: — | clockwise image rotation around the bounding-box center; source alpha is supported; clipped to the box |
@@ -160,12 +175,14 @@ These signatures come from the actual compiler output for this JSON.
 | `disabled_color` | `color` | — | default #808080 | — | disabled-state overlay color |
 | `disabled_opacity` | `int` | — | default 112; 0…255 | — | disabled-state overlay opacity |
 | `bind_target` | `enum` | — | `visible`, `value`, `color`, `text`, `resource`, `data` | — | explicit bind state family |
+| `dynamic` | `string_list` | — | — | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | `identifier` | — | — | — | app callback name; generates scene-qualified event helpers |
 | `events` | `action_list` | — | — | — | input bindings: [{event, action, ...}] |
 | `template` | `identifier` | — | — | — | declare this subtree as a render template |
 | `max_instances` | `int` | — | 1…65535 | — | maximum simultaneously live template instances; included in the automatic pool requirement |
 | `dynamic_color` | `bool` | — | — | — | template member exposes a per-instance color slot |
 | `dynamic_image` | `bool` | — | — | — | template image exposes a per-instance resource slot |
+| `text_wrap` | `bool` | — | default `false` | — | opt-in multiline layout with per-line alignment and last-line ellipsis |
 
 </details>
 

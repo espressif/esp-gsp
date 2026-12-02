@@ -1,6 +1,6 @@
 # ESP-GSP Authoring Reference
 
-GSPC version: 0.11.3.
+GSPC version: 0.12.0.
 
 Declare runtime-update fields using the dynamic forms listed in the tables. See [dynamic property scope](../guide/scenes.md#dynamic-property-scope) for declaration forms and object-versus-subtree behavior.
 
@@ -21,7 +21,8 @@ Declare runtime-update fields using the dynamic forms listed in the tables. See 
 | `styles` | named property-default sets; objects opt in via `style` |
 | `themes` | named color tokens; static by default, dynamic with `dynamic: true` |
 | `components` | user-defined parametric composites; instantiate with `{"use": <name>}` |
-| `swipe` | allow horizontal-drag scene navigation (default true) |
+| `swipe` | allow horizontal dragging from this scene (default true) |
+| `swipe_target` | allow horizontal dragging onto this scene (default true); goto still works |
 
 ## Events
 
@@ -54,6 +55,11 @@ Declare runtime-update fields using the dynamic forms listed in the tables. See 
 | `stack_pop` | pop the current page from the target StackView |
 | `drawer_open` | open the target drawer |
 | `drawer_close` | close the target drawer |
+| `timeline_play` | play a named scene timeline or apply a zero-duration pose |
+| `timeline_pause` | pause a playing scene timeline |
+| `timeline_resume` | resume a paused or stopped scene timeline |
+| `timeline_stop` | stop a scene timeline and clear its playhead |
+| `timeline_seek` | seek a scene timeline to `position_ms` (or `arg`) and hold the sampled pose |
 
 ## Widgets
 
@@ -93,6 +99,9 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `margin_bottom` | int | — | auto-layout trailing margin on the y axis [0..4096] |
 | `align_main` | enum(`start`/`center`/`end`/`space_between`) | — | auto-layout main-axis placement |
 | `align_cross` | enum(`start`/`center`/`end`/`stretch`) | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | bool | `false` | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | bool | `false` | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | enum(`none`/`vertical`/`horizontal`/`auto`) | `"none"` | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | bool | `false` | start hidden (show via actions or set_visible) *(dynamic)* |
 | `fg_color` | color | — | foreground color (text/knob/line/mark per type) |
 | `opacity` | int | `255` | 0-255 blend opacity [0..255] *(bounded: scene=own_fill, template=own_fill)* |
@@ -129,7 +138,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
-| `morph` | int | — | SVG shape interpolation progress (percent); generates a runtime setter [0..100] |
+| `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
 | `svg_element` | string | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | color | — | SVG silhouette color; generates a runtime color setter |
 | `image` | path | — | image, animated image, video (optional FFmpeg), or compiled SVG file path *(dynamic)* |
@@ -147,7 +156,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `cache_policy` | enum(`mmap_direct`/`mmap`/`decode_lru`/`lru`/`preload`) | — | image cache policy: mmap_direct, decode_lru or preload |
 | `store_scale` | number | — | pre-scale factor applied when encoding |
 | `max_fps` | int | — | animation import frame-rate cap; video defaults to 30, explicit 0 preserves source timestamps [0..120] |
-| `fit` | enum(`stretch`/`fill`/`contain`/`cover`) | `"stretch"` | image fit mode |
+| `fit` | enum(`stretch`/`fill`/`contain`/`cover`/`native`) | `"stretch"` | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | number | `0.5` | image fit horizontal alignment |
 | `position_y` | number | `0.5` | image fit vertical alignment |
 | `rotation` | int | `0` | clockwise image rotation around the bounding-box center; source alpha is supported; clipped to the box [-32768..32767] *(bounded: scene=image, template=unsupported)* |
@@ -160,6 +169,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `template` | identifier | — | declare this subtree as a render template |
@@ -204,6 +214,9 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `margin_bottom` | int | — | auto-layout trailing margin on the y axis [0..4096] |
 | `align_main` | enum(`start`/`center`/`end`/`space_between`) | — | auto-layout main-axis placement |
 | `align_cross` | enum(`start`/`center`/`end`/`stretch`) | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | bool | `false` | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | bool | `false` | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | enum(`none`/`vertical`/`horizontal`/`auto`) | `"none"` | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | bool | `false` | start hidden (show via actions or set_visible) *(dynamic)* |
 | `fg_color` | color | `"#FFFFFF"` | foreground color (text/knob/line/mark per type) |
 | `opacity` | int | `255` | 0-255 blend opacity [0..255] |
@@ -230,7 +243,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `text_vertical_align` | enum(`auto`/`top`/`center`/`bottom`) | `"auto"` | static text block placement; auto preserves single-line center and multiline top |
 | `text` | string | — | static text content (UTF-8) *(dynamic)* |
 | `text_align` | enum(`left`/`center`/`right`) | — | text alignment |
-| `overflow` | enum(`clip`/`ellipsis`) | `"clip"` | single-line overflow |
+| `overflow` | enum(`clip`/`ellipsis`) | `"clip"` | text overflow (ellipsis applies to the last visible line when text_wrap is enabled) |
 | `font` | path | — | per-object TTF/OTF override |
 | `font_size` | int | — | per-object font pixel size [1..255] |
 | `font_charset` | string | — | glyphs available to runtime-bound text; static text is added automatically |
@@ -240,7 +253,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
-| `morph` | int | — | SVG shape interpolation progress (percent); generates a runtime setter [0..100] |
+| `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
 | `svg_element` | string | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | color | — | SVG silhouette color; generates a runtime color setter |
 | `image` | path | — | image, animated image, video (optional FFmpeg), or compiled SVG file path *(dynamic)* |
@@ -258,7 +271,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `cache_policy` | enum(`mmap_direct`/`mmap`/`decode_lru`/`lru`/`preload`) | — | image cache policy: mmap_direct, decode_lru or preload |
 | `store_scale` | number | — | pre-scale factor applied when encoding |
 | `max_fps` | int | — | animation import frame-rate cap; video defaults to 30, explicit 0 preserves source timestamps [0..120] |
-| `fit` | enum(`stretch`/`fill`/`contain`/`cover`) | `"stretch"` | image fit mode |
+| `fit` | enum(`stretch`/`fill`/`contain`/`cover`/`native`) | `"stretch"` | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | number | `0.5` | image fit horizontal alignment |
 | `position_y` | number | `0.5` | image fit vertical alignment |
 | `rotation` | int | `0` | clockwise image rotation around the bounding-box center; source alpha is supported; clipped to the box [-32768..32767] *(bounded: scene=image, template=unsupported)* |
@@ -271,12 +284,14 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `template` | identifier | — | declare this subtree as a render template |
 | `max_instances` | int | — | maximum simultaneously live template instances; included in the automatic pool requirement [1..65535] |
 | `dynamic_color` | bool | — | template member exposes a per-instance color slot |
 | `dynamic_image` | bool | — | template image exposes a per-instance resource slot |
+| `text_wrap` | bool | `false` | opt-in multiline layout with per-line alignment and last-line ellipsis |
 
 ### `button`
 
@@ -314,6 +329,9 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `margin_bottom` | int | — | auto-layout trailing margin on the y axis [0..4096] |
 | `align_main` | enum(`start`/`center`/`end`/`space_between`) | — | auto-layout main-axis placement |
 | `align_cross` | enum(`start`/`center`/`end`/`stretch`) | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | bool | `false` | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | bool | `false` | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | enum(`none`/`vertical`/`horizontal`/`auto`) | `"none"` | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | bool | `false` | start hidden (show via actions or set_visible) *(dynamic)* |
 | `fg_color` | color | — | foreground color (text/knob/line/mark per type) |
 | `opacity` | int | `255` | 0-255 blend opacity [0..255] |
@@ -350,7 +368,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
-| `morph` | int | — | SVG shape interpolation progress (percent); generates a runtime setter [0..100] |
+| `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
 | `svg_element` | string | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | color | — | SVG silhouette color; generates a runtime color setter |
 | `image` | path | — | image, animated image, video (optional FFmpeg), or compiled SVG file path *(dynamic)* |
@@ -368,7 +386,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `cache_policy` | enum(`mmap_direct`/`mmap`/`decode_lru`/`lru`/`preload`) | — | image cache policy: mmap_direct, decode_lru or preload |
 | `store_scale` | number | — | pre-scale factor applied when encoding |
 | `max_fps` | int | — | animation import frame-rate cap; video defaults to 30, explicit 0 preserves source timestamps [0..120] |
-| `fit` | enum(`stretch`/`fill`/`contain`/`cover`) | `"stretch"` | image fit mode |
+| `fit` | enum(`stretch`/`fill`/`contain`/`cover`/`native`) | `"stretch"` | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | number | `0.5` | image fit horizontal alignment |
 | `position_y` | number | `0.5` | image fit vertical alignment |
 | `rotation` | int | `0` | clockwise image rotation around the bounding-box center; source alpha is supported; clipped to the box [-32768..32767] *(bounded: scene=image, template=unsupported)* |
@@ -382,6 +400,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `template` | identifier | — | declare this subtree as a render template |
@@ -433,6 +452,9 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `margin_bottom` | int | — | auto-layout trailing margin on the y axis [0..4096] |
 | `align_main` | enum(`start`/`center`/`end`/`space_between`) | — | auto-layout main-axis placement |
 | `align_cross` | enum(`start`/`center`/`end`/`stretch`) | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | bool | `false` | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | bool | `false` | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | enum(`none`/`vertical`/`horizontal`/`auto`) | `"none"` | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | bool | `false` | start hidden (show via actions or set_visible) *(dynamic)* |
 | `fg_color` | color | — | foreground color (text/knob/line/mark per type) |
 | `opacity` | int | `255` | 0-255 blend opacity [0..255] |
@@ -455,10 +477,12 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `outline_opacity` | int | `255` | outside outline opacity [0..255] |
 | `outline_pad` | int | `0` | gap between the element and its outline [0..4096] |
 | `border_side` | enum(`all`/`none`/`top`/`bottom`/`left`/`right`/`horizontal`/`vertical`) | `"all"` | inside border selection; partial sides require static rectangular geometry |
+| `morph` | int | — | Interpolation progress in percent (0..100 for SVG morph_to; -100..100 for bidirectional raster warp_grid) [-100..100] |
+| `warp_grid` | point_list | — | Four or nine [dx, dy] pixel offsets (-128..127) in row-major order; use {points: [...]} for signed runtime control, or {preset: turn_x\|turn_y\|bend_x\|breathe, strength: -100..100}. turn_x also accepts tilt (-32..32) |
+| `alpha_mask` | path | — | Static PNG alpha channel in image-local space, matching source pixel dimensions |
 | `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
-| `morph` | int | — | SVG shape interpolation progress (percent); generates a runtime setter [0..100] |
 | `svg_element` | string | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | color | — | SVG silhouette color; generates a runtime color setter |
 | `image` | path | — | image, animated image, video (optional FFmpeg), or compiled SVG file path *(dynamic)* |
@@ -476,7 +500,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `cache_policy` | enum(`mmap_direct`/`mmap`/`decode_lru`/`lru`/`preload`) | — | image cache policy: mmap_direct, decode_lru or preload |
 | `store_scale` | number | — | pre-scale factor applied when encoding |
 | `max_fps` | int | — | animation import frame-rate cap; video defaults to 30, explicit 0 preserves source timestamps [0..120] |
-| `fit` | enum(`stretch`/`fill`/`contain`/`cover`) | `"stretch"` | image fit mode |
+| `fit` | enum(`stretch`/`fill`/`contain`/`cover`/`native`) | `"stretch"` | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | number | `0.5` | image fit horizontal alignment |
 | `position_y` | number | `0.5` | image fit vertical alignment |
 | `rotation` | int | `0` | clockwise image rotation around the bounding-box center; source alpha is supported; clipped to the box [-32768..32767] *(bounded: scene=image, template=image)* |
@@ -500,12 +524,17 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `template` | identifier | — | declare this subtree as a render template |
 | `max_instances` | int | — | maximum simultaneously live template instances; included in the automatic pool requirement [1..65535] |
 | `dynamic_color` | bool | — | template member exposes a per-instance color slot |
 | `dynamic_image` | bool | — | template image exposes a per-instance resource slot |
+| `trim_transparent` | bool | `false` | compile-time auto-trim fully transparent borders on raster sprites (paired with fit=native) |
+| `rotation_precision` | enum(`deg`/`deci_deg`) | `"deg"` | rotation angle unit: integer degrees (deg) or tenths of a degree (deci_deg) |
+| `rotation_filter` | enum(`nearest`/`edge_aa`/`bilinear`) | `"nearest"` | texture sampling for raster rotation and warp (nearest, edge_aa for fast anti-aliased outlines with crisp opaque interiors, or bilinear) |
+| `smooth_rotation` | bool | `false` | shorthand for rotation_precision=deci_deg and rotation_filter=bilinear |
 | `canvas` | enum(`draw`/`push`) | — | Canvas producer: draw callback or borrowed frames; creates an independent resource view |
 | `svg_mode` | enum(`vector`/`raster`) | — | SVG import: vector curves (default) or explicitly baked static pixels at fixed w/h |
 | `image_opacity` | int | `255` | image-only opacity 0..255; scene SVG supports direct bounded runtime control, fixed rasters may bake alpha at compile time [0..255] *(bounded: scene=svg, template=unsupported)* |
@@ -546,6 +575,9 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `margin_bottom` | int | — | auto-layout trailing margin on the y axis [0..4096] |
 | `align_main` | enum(`start`/`center`/`end`/`space_between`) | — | auto-layout main-axis placement |
 | `align_cross` | enum(`start`/`center`/`end`/`stretch`) | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | bool | `false` | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | bool | `false` | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | enum(`none`/`vertical`/`horizontal`/`auto`) | `"none"` | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | bool | `false` | start hidden (show via actions or set_visible) *(dynamic)* |
 | `fg_color` | color | — | foreground color (text/knob/line/mark per type) |
 | `opacity` | int | `255` | 0-255 blend opacity [0..255] *(bounded: scene=own_fill, template=own_fill)* |
@@ -582,7 +614,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
-| `morph` | int | — | SVG shape interpolation progress (percent); generates a runtime setter [0..100] |
+| `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
 | `svg_element` | string | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | color | — | SVG silhouette color; generates a runtime color setter |
 | `image` | path | — | image, animated image, video (optional FFmpeg), or compiled SVG file path *(dynamic)* |
@@ -600,7 +632,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `cache_policy` | enum(`mmap_direct`/`mmap`/`decode_lru`/`lru`/`preload`) | — | image cache policy: mmap_direct, decode_lru or preload |
 | `store_scale` | number | — | pre-scale factor applied when encoding |
 | `max_fps` | int | — | animation import frame-rate cap; video defaults to 30, explicit 0 preserves source timestamps [0..120] |
-| `fit` | enum(`stretch`/`fill`/`contain`/`cover`) | `"stretch"` | image fit mode |
+| `fit` | enum(`stretch`/`fill`/`contain`/`cover`/`native`) | `"stretch"` | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | number | `0.5` | image fit horizontal alignment |
 | `position_y` | number | `0.5` | image fit vertical alignment |
 | `rotation` | int | `0` | clockwise image rotation around the bounding-box center; source alpha is supported; clipped to the box [-32768..32767] *(bounded: scene=image, template=unsupported)* |
@@ -613,6 +645,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `template` | identifier | — | declare this subtree as a render template |
@@ -656,6 +689,9 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `margin_bottom` | int | — | auto-layout trailing margin on the y axis [0..4096] |
 | `align_main` | enum(`start`/`center`/`end`/`space_between`) | — | auto-layout main-axis placement |
 | `align_cross` | enum(`start`/`center`/`end`/`stretch`) | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | bool | `false` | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | bool | `false` | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | enum(`none`/`vertical`/`horizontal`/`auto`) | `"none"` | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | bool | `false` | start hidden (show via actions or set_visible) *(dynamic)* |
 | `fg_color` | color | — | foreground color (text/knob/line/mark per type) |
 | `opacity` | int | `255` | 0-255 blend opacity [0..255] |
@@ -690,7 +726,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
-| `morph` | int | — | SVG shape interpolation progress (percent); generates a runtime setter [0..100] |
+| `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
 | `svg_element` | string | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | color | — | SVG silhouette color; generates a runtime color setter |
 | `image` | path | — | image, animated image, video (optional FFmpeg), or compiled SVG file path *(dynamic)* |
@@ -708,7 +744,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `cache_policy` | enum(`mmap_direct`/`mmap`/`decode_lru`/`lru`/`preload`) | — | image cache policy: mmap_direct, decode_lru or preload |
 | `store_scale` | number | — | pre-scale factor applied when encoding |
 | `max_fps` | int | — | animation import frame-rate cap; video defaults to 30, explicit 0 preserves source timestamps [0..120] |
-| `fit` | enum(`stretch`/`fill`/`contain`/`cover`) | `"stretch"` | image fit mode |
+| `fit` | enum(`stretch`/`fill`/`contain`/`cover`/`native`) | `"stretch"` | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | number | `0.5` | image fit horizontal alignment |
 | `position_y` | number | `0.5` | image fit vertical alignment |
 | `rotation` | int | `0` | clockwise image rotation around the bounding-box center; source alpha is supported; clipped to the box [-32768..32767] |
@@ -723,6 +759,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `template` | identifier | — | declare this subtree as a render template |
@@ -766,6 +803,9 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `margin_bottom` | int | — | auto-layout trailing margin on the y axis [0..4096] |
 | `align_main` | enum(`start`/`center`/`end`/`space_between`) | — | auto-layout main-axis placement |
 | `align_cross` | enum(`start`/`center`/`end`/`stretch`) | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | bool | `false` | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | bool | `false` | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | enum(`none`/`vertical`/`horizontal`/`auto`) | `"none"` | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | bool | `false` | start hidden (show via actions or set_visible) *(dynamic)* |
 | `fg_color` | color | — | foreground color (text/knob/line/mark per type) |
 | `opacity` | int | `255` | 0-255 blend opacity [0..255] |
@@ -800,7 +840,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
-| `morph` | int | — | SVG shape interpolation progress (percent); generates a runtime setter [0..100] |
+| `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
 | `svg_element` | string | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | color | — | SVG silhouette color; generates a runtime color setter |
 | `image` | path | — | image, animated image, video (optional FFmpeg), or compiled SVG file path *(dynamic)* |
@@ -818,7 +858,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `cache_policy` | enum(`mmap_direct`/`mmap`/`decode_lru`/`lru`/`preload`) | — | image cache policy: mmap_direct, decode_lru or preload |
 | `store_scale` | number | — | pre-scale factor applied when encoding |
 | `max_fps` | int | — | animation import frame-rate cap; video defaults to 30, explicit 0 preserves source timestamps [0..120] |
-| `fit` | enum(`stretch`/`fill`/`contain`/`cover`) | `"stretch"` | image fit mode |
+| `fit` | enum(`stretch`/`fill`/`contain`/`cover`/`native`) | `"stretch"` | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | number | `0.5` | image fit horizontal alignment |
 | `position_y` | number | `0.5` | image fit vertical alignment |
 | `rotation` | int | `0` | clockwise image rotation around the bounding-box center; source alpha is supported; clipped to the box [-32768..32767] *(bounded: scene=image, template=unsupported)* |
@@ -835,6 +875,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `template` | identifier | — | declare this subtree as a render template |
@@ -878,6 +919,9 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `margin_bottom` | int | — | auto-layout trailing margin on the y axis [0..4096] |
 | `align_main` | enum(`start`/`center`/`end`/`space_between`) | — | auto-layout main-axis placement |
 | `align_cross` | enum(`start`/`center`/`end`/`stretch`) | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | bool | `false` | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | bool | `false` | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | enum(`none`/`vertical`/`horizontal`/`auto`) | `"none"` | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | bool | `false` | start hidden (show via actions or set_visible) *(dynamic)* |
 | `fg_color` | color | — | foreground color (text/knob/line/mark per type) |
 | `opacity` | int | `255` | 0-255 blend opacity [0..255] |
@@ -912,7 +956,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
-| `morph` | int | — | SVG shape interpolation progress (percent); generates a runtime setter [0..100] |
+| `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
 | `svg_element` | string | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | color | — | SVG silhouette color; generates a runtime color setter |
 | `image` | path | — | image, animated image, video (optional FFmpeg), or compiled SVG file path *(dynamic)* |
@@ -930,7 +974,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `cache_policy` | enum(`mmap_direct`/`mmap`/`decode_lru`/`lru`/`preload`) | — | image cache policy: mmap_direct, decode_lru or preload |
 | `store_scale` | number | — | pre-scale factor applied when encoding |
 | `max_fps` | int | — | animation import frame-rate cap; video defaults to 30, explicit 0 preserves source timestamps [0..120] |
-| `fit` | enum(`stretch`/`fill`/`contain`/`cover`) | `"stretch"` | image fit mode |
+| `fit` | enum(`stretch`/`fill`/`contain`/`cover`/`native`) | `"stretch"` | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | number | `0.5` | image fit horizontal alignment |
 | `position_y` | number | `0.5` | image fit vertical alignment |
 | `rotation` | int | `0` | clockwise image rotation around the bounding-box center; source alpha is supported; clipped to the box [-32768..32767] *(bounded: scene=image, template=unsupported)* |
@@ -944,6 +988,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `template` | identifier | — | declare this subtree as a render template |
@@ -992,6 +1037,9 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `margin_bottom` | int | — | auto-layout trailing margin on the y axis [0..4096] |
 | `align_main` | enum(`start`/`center`/`end`/`space_between`) | — | auto-layout main-axis placement |
 | `align_cross` | enum(`start`/`center`/`end`/`stretch`) | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | bool | `false` | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | bool | `false` | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | enum(`none`/`vertical`/`horizontal`/`auto`) | `"none"` | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | bool | `false` | start hidden (show via actions or set_visible) *(dynamic)* |
 | `fg_color` | color | — | foreground color (text/knob/line/mark per type) |
 | `opacity` | int | `255` | 0-255 blend opacity [0..255] |
@@ -1026,7 +1074,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
-| `morph` | int | — | SVG shape interpolation progress (percent); generates a runtime setter [0..100] |
+| `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
 | `svg_element` | string | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | color | — | SVG silhouette color; generates a runtime color setter |
 | `image` | path | — | image, animated image, video (optional FFmpeg), or compiled SVG file path *(dynamic)* |
@@ -1044,7 +1092,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `cache_policy` | enum(`mmap_direct`/`mmap`/`decode_lru`/`lru`/`preload`) | — | image cache policy: mmap_direct, decode_lru or preload |
 | `store_scale` | number | — | pre-scale factor applied when encoding |
 | `max_fps` | int | — | animation import frame-rate cap; video defaults to 30, explicit 0 preserves source timestamps [0..120] |
-| `fit` | enum(`stretch`/`fill`/`contain`/`cover`) | `"stretch"` | image fit mode |
+| `fit` | enum(`stretch`/`fill`/`contain`/`cover`/`native`) | `"stretch"` | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | number | `0.5` | image fit horizontal alignment |
 | `position_y` | number | `0.5` | image fit vertical alignment |
 | `rotation` | int | `0` | clockwise image rotation around the bounding-box center; source alpha is supported; clipped to the box [-32768..32767] *(bounded: scene=image, template=unsupported)* |
@@ -1064,6 +1112,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `template` | identifier | — | declare this subtree as a render template |
@@ -1109,6 +1158,9 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `margin_bottom` | int | — | auto-layout trailing margin on the y axis [0..4096] |
 | `align_main` | enum(`start`/`center`/`end`/`space_between`) | — | auto-layout main-axis placement |
 | `align_cross` | enum(`start`/`center`/`end`/`stretch`) | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | bool | `false` | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | bool | `false` | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | enum(`none`/`vertical`/`horizontal`/`auto`) | `"none"` | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | bool | `false` | start hidden (show via actions or set_visible) *(dynamic)* |
 | `fg_color` | color | — | foreground color (text/knob/line/mark per type) |
 | `opacity` | int | `255` | 0-255 blend opacity [0..255] |
@@ -1143,7 +1195,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
-| `morph` | int | — | SVG shape interpolation progress (percent); generates a runtime setter [0..100] |
+| `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
 | `svg_element` | string | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | color | — | SVG silhouette color; generates a runtime color setter |
 | `image` | path | — | image, animated image, video (optional FFmpeg), or compiled SVG file path *(dynamic)* |
@@ -1161,7 +1213,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `cache_policy` | enum(`mmap_direct`/`mmap`/`decode_lru`/`lru`/`preload`) | — | image cache policy: mmap_direct, decode_lru or preload |
 | `store_scale` | number | — | pre-scale factor applied when encoding |
 | `max_fps` | int | — | animation import frame-rate cap; video defaults to 30, explicit 0 preserves source timestamps [0..120] |
-| `fit` | enum(`stretch`/`fill`/`contain`/`cover`) | `"stretch"` | image fit mode |
+| `fit` | enum(`stretch`/`fill`/`contain`/`cover`/`native`) | `"stretch"` | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | number | `0.5` | image fit horizontal alignment |
 | `position_y` | number | `0.5` | image fit vertical alignment |
 | `rotation` | int | `0` | clockwise image rotation around the bounding-box center; source alpha is supported; clipped to the box [-32768..32767] *(bounded: scene=image, template=unsupported)* |
@@ -1180,6 +1232,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `template` | identifier | — | declare this subtree as a render template |
@@ -1225,6 +1278,9 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `margin_bottom` | int | — | auto-layout trailing margin on the y axis [0..4096] |
 | `align_main` | enum(`start`/`center`/`end`/`space_between`) | — | auto-layout main-axis placement |
 | `align_cross` | enum(`start`/`center`/`end`/`stretch`) | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | bool | `false` | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | bool | `false` | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | enum(`none`/`vertical`/`horizontal`/`auto`) | `"none"` | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | bool | `false` | start hidden (show via actions or set_visible) *(dynamic)* |
 | `fg_color` | color | — | foreground color (text/knob/line/mark per type) |
 | `opacity` | int | `255` | 0-255 blend opacity [0..255] |
@@ -1259,7 +1315,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
-| `morph` | int | — | SVG shape interpolation progress (percent); generates a runtime setter [0..100] |
+| `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
 | `svg_element` | string | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | color | — | SVG silhouette color; generates a runtime color setter |
 | `image` | path | — | image, animated image, video (optional FFmpeg), or compiled SVG file path *(dynamic)* |
@@ -1277,7 +1333,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `cache_policy` | enum(`mmap_direct`/`mmap`/`decode_lru`/`lru`/`preload`) | — | image cache policy: mmap_direct, decode_lru or preload |
 | `store_scale` | number | — | pre-scale factor applied when encoding |
 | `max_fps` | int | — | animation import frame-rate cap; video defaults to 30, explicit 0 preserves source timestamps [0..120] |
-| `fit` | enum(`stretch`/`fill`/`contain`/`cover`) | `"stretch"` | image fit mode |
+| `fit` | enum(`stretch`/`fill`/`contain`/`cover`/`native`) | `"stretch"` | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | number | `0.5` | image fit horizontal alignment |
 | `position_y` | number | `0.5` | image fit vertical alignment |
 | `rotation` | int | `0` | clockwise image rotation around the bounding-box center; source alpha is supported; clipped to the box [-32768..32767] *(bounded: scene=image, template=unsupported)* |
@@ -1293,6 +1349,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `template` | identifier | — | declare this subtree as a render template |
@@ -1336,6 +1393,9 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `margin_bottom` | int | — | auto-layout trailing margin on the y axis [0..4096] |
 | `align_main` | enum(`start`/`center`/`end`/`space_between`) | — | auto-layout main-axis placement |
 | `align_cross` | enum(`start`/`center`/`end`/`stretch`) | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | bool | `false` | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | bool | `false` | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | enum(`none`/`vertical`/`horizontal`/`auto`) | `"none"` | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | bool | `false` | start hidden (show via actions or set_visible) *(dynamic)* |
 | `fg_color` | color | — | foreground color (text/knob/line/mark per type) |
 | `opacity` | int | `255` | 0-255 blend opacity [0..255] |
@@ -1370,7 +1430,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
-| `morph` | int | — | SVG shape interpolation progress (percent); generates a runtime setter [0..100] |
+| `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
 | `svg_element` | string | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | color | — | SVG silhouette color; generates a runtime color setter |
 | `image` | path | — | image, animated image, video (optional FFmpeg), or compiled SVG file path *(dynamic)* |
@@ -1388,7 +1448,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `cache_policy` | enum(`mmap_direct`/`mmap`/`decode_lru`/`lru`/`preload`) | — | image cache policy: mmap_direct, decode_lru or preload |
 | `store_scale` | number | — | pre-scale factor applied when encoding |
 | `max_fps` | int | — | animation import frame-rate cap; video defaults to 30, explicit 0 preserves source timestamps [0..120] |
-| `fit` | enum(`stretch`/`fill`/`contain`/`cover`) | `"stretch"` | image fit mode |
+| `fit` | enum(`stretch`/`fill`/`contain`/`cover`/`native`) | `"stretch"` | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | number | `0.5` | image fit horizontal alignment |
 | `position_y` | number | `0.5` | image fit vertical alignment |
 | `rotation` | int | `0` | clockwise image rotation around the bounding-box center; source alpha is supported; clipped to the box [-32768..32767] *(bounded: scene=image, template=unsupported)* |
@@ -1403,6 +1463,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `template` | identifier | — | declare this subtree as a render template |
@@ -1430,6 +1491,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `runtime_style` | bool | `false` | generate runtime appearance setters |
@@ -1466,6 +1528,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `runtime_style` | bool | `false` | generate runtime appearance setters |
@@ -1503,6 +1566,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `runtime_style` | bool | `false` | generate runtime appearance setters |
@@ -1536,6 +1600,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `runtime_style` | bool | `false` | generate runtime appearance setters |
@@ -1604,6 +1669,9 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `margin_bottom` | int | — | auto-layout trailing margin on the y axis [0..4096] |
 | `align_main` | enum(`start`/`center`/`end`/`space_between`) | — | auto-layout main-axis placement |
 | `align_cross` | enum(`start`/`center`/`end`/`stretch`) | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | bool | `false` | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | bool | `false` | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | enum(`none`/`vertical`/`horizontal`/`auto`) | `"none"` | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | bool | `false` | start hidden (show via actions or set_visible) *(dynamic)* |
 | `fg_color` | color | `"#22c55e"` | foreground color (text/knob/line/mark per type) |
 | `opacity` | int | `255` | 0-255 blend opacity [0..255] |
@@ -1638,7 +1706,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
-| `morph` | int | — | SVG shape interpolation progress (percent); generates a runtime setter [0..100] |
+| `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
 | `svg_element` | string | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | color | — | SVG silhouette color; generates a runtime color setter |
 | `image` | path | — | image, animated image, video (optional FFmpeg), or compiled SVG file path *(dynamic)* |
@@ -1656,7 +1724,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `cache_policy` | enum(`mmap_direct`/`mmap`/`decode_lru`/`lru`/`preload`) | — | image cache policy: mmap_direct, decode_lru or preload |
 | `store_scale` | number | — | pre-scale factor applied when encoding |
 | `max_fps` | int | — | animation import frame-rate cap; video defaults to 30, explicit 0 preserves source timestamps [0..120] |
-| `fit` | enum(`stretch`/`fill`/`contain`/`cover`) | `"stretch"` | image fit mode |
+| `fit` | enum(`stretch`/`fill`/`contain`/`cover`/`native`) | `"stretch"` | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | number | `0.5` | image fit horizontal alignment |
 | `position_y` | number | `0.5` | image fit vertical alignment |
 | `rotation` | int | `0` | clockwise image rotation around the bounding-box center; source alpha is supported; clipped to the box [-32768..32767] *(bounded: scene=image, template=unsupported)* |
@@ -1673,6 +1741,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `template` | identifier | — | declare this subtree as a render template |
@@ -1717,6 +1786,9 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `margin_bottom` | int | — | auto-layout trailing margin on the y axis [0..4096] |
 | `align_main` | enum(`start`/`center`/`end`/`space_between`) | — | auto-layout main-axis placement |
 | `align_cross` | enum(`start`/`center`/`end`/`stretch`) | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | bool | `false` | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | bool | `false` | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | enum(`none`/`vertical`/`horizontal`/`auto`) | `"none"` | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | bool | `false` | start hidden (show via actions or set_visible) *(dynamic)* |
 | `fg_color` | color | `"#50B878"` | foreground color (text/knob/line/mark per type) |
 | `opacity` | int | `255` | 0-255 blend opacity [0..255] |
@@ -1751,7 +1823,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
-| `morph` | int | — | SVG shape interpolation progress (percent); generates a runtime setter [0..100] |
+| `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
 | `svg_element` | string | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | color | — | SVG silhouette color; generates a runtime color setter |
 | `image` | path | — | image, animated image, video (optional FFmpeg), or compiled SVG file path *(dynamic)* |
@@ -1769,7 +1841,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `cache_policy` | enum(`mmap_direct`/`mmap`/`decode_lru`/`lru`/`preload`) | — | image cache policy: mmap_direct, decode_lru or preload |
 | `store_scale` | number | — | pre-scale factor applied when encoding |
 | `max_fps` | int | — | animation import frame-rate cap; video defaults to 30, explicit 0 preserves source timestamps [0..120] |
-| `fit` | enum(`stretch`/`fill`/`contain`/`cover`) | `"stretch"` | image fit mode |
+| `fit` | enum(`stretch`/`fill`/`contain`/`cover`/`native`) | `"stretch"` | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | number | `0.5` | image fit horizontal alignment |
 | `position_y` | number | `0.5` | image fit vertical alignment |
 | `rotation` | int | `0` | clockwise image rotation around the bounding-box center; source alpha is supported; clipped to the box [-32768..32767] *(bounded: scene=image, template=unsupported)* |
@@ -1783,6 +1855,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `template` | identifier | — | declare this subtree as a render template |
@@ -1826,6 +1899,9 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `margin_bottom` | int | — | auto-layout trailing margin on the y axis [0..4096] |
 | `align_main` | enum(`start`/`center`/`end`/`space_between`) | — | auto-layout main-axis placement |
 | `align_cross` | enum(`start`/`center`/`end`/`stretch`) | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | bool | `false` | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | bool | `false` | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | enum(`none`/`vertical`/`horizontal`/`auto`) | `"none"` | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | bool | `false` | start hidden (show via actions or set_visible) *(dynamic)* |
 | `fg_color` | color | `"#55A0E8"` | foreground color (text/knob/line/mark per type) |
 | `opacity` | int | `255` | 0-255 blend opacity [0..255] |
@@ -1860,7 +1936,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
-| `morph` | int | — | SVG shape interpolation progress (percent); generates a runtime setter [0..100] |
+| `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
 | `svg_element` | string | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | color | — | SVG silhouette color; generates a runtime color setter |
 | `image` | path | — | image, animated image, video (optional FFmpeg), or compiled SVG file path *(dynamic)* |
@@ -1878,7 +1954,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `cache_policy` | enum(`mmap_direct`/`mmap`/`decode_lru`/`lru`/`preload`) | — | image cache policy: mmap_direct, decode_lru or preload |
 | `store_scale` | number | — | pre-scale factor applied when encoding |
 | `max_fps` | int | — | animation import frame-rate cap; video defaults to 30, explicit 0 preserves source timestamps [0..120] |
-| `fit` | enum(`stretch`/`fill`/`contain`/`cover`) | `"stretch"` | image fit mode |
+| `fit` | enum(`stretch`/`fill`/`contain`/`cover`/`native`) | `"stretch"` | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | number | `0.5` | image fit horizontal alignment |
 | `position_y` | number | `0.5` | image fit vertical alignment |
 | `rotation` | int | `0` | clockwise image rotation around the bounding-box center; source alpha is supported; clipped to the box [-32768..32767] *(bounded: scene=image, template=unsupported)* |
@@ -1892,6 +1968,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `template` | identifier | — | declare this subtree as a render template |
@@ -1937,6 +2014,9 @@ A named clock generates `gsp_<scene>_<name>_set_time()`; the helper validates a 
 | `margin_bottom` | int | — | auto-layout trailing margin on the y axis [0..4096] |
 | `align_main` | enum(`start`/`center`/`end`/`space_between`) | — | auto-layout main-axis placement |
 | `align_cross` | enum(`start`/`center`/`end`/`stretch`) | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | bool | `false` | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | bool | `false` | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | enum(`none`/`vertical`/`horizontal`/`auto`) | `"none"` | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | bool | `false` | start hidden (show via actions or set_visible) *(dynamic)* |
 | `fg_color` | color | — | foreground color (text/knob/line/mark per type) |
 | `opacity` | int | `255` | 0-255 blend opacity [0..255] |
@@ -1971,7 +2051,7 @@ A named clock generates `gsp_<scene>_<name>_set_time()`; the helper validates a 
 | `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
-| `morph` | int | — | SVG shape interpolation progress (percent); generates a runtime setter [0..100] |
+| `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
 | `svg_element` | string | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | color | — | SVG silhouette color; generates a runtime color setter |
 | `image` | path | — | image, animated image, video (optional FFmpeg), or compiled SVG file path *(dynamic)* |
@@ -1989,7 +2069,7 @@ A named clock generates `gsp_<scene>_<name>_set_time()`; the helper validates a 
 | `cache_policy` | enum(`mmap_direct`/`mmap`/`decode_lru`/`lru`/`preload`) | — | image cache policy: mmap_direct, decode_lru or preload |
 | `store_scale` | number | — | pre-scale factor applied when encoding |
 | `max_fps` | int | — | animation import frame-rate cap; video defaults to 30, explicit 0 preserves source timestamps [0..120] |
-| `fit` | enum(`stretch`/`fill`/`contain`/`cover`) | `"stretch"` | image fit mode |
+| `fit` | enum(`stretch`/`fill`/`contain`/`cover`/`native`) | `"stretch"` | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | number | `0.5` | image fit horizontal alignment |
 | `position_y` | number | `0.5` | image fit vertical alignment |
 | `rotation` | int | `0` | clockwise image rotation around the bounding-box center; source alpha is supported; clipped to the box [-32768..32767] *(bounded: scene=image, template=unsupported)* |
@@ -2002,6 +2082,7 @@ A named clock generates `gsp_<scene>_<name>_set_time()`; the helper validates a 
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `template` | identifier | — | declare this subtree as a render template |
@@ -2053,6 +2134,9 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `margin_bottom` | int | — | auto-layout trailing margin on the y axis [0..4096] |
 | `align_main` | enum(`start`/`center`/`end`/`space_between`) | — | auto-layout main-axis placement |
 | `align_cross` | enum(`start`/`center`/`end`/`stretch`) | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | bool | `false` | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | bool | `false` | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | enum(`none`/`vertical`/`horizontal`/`auto`) | `"none"` | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | bool | `false` | start hidden (show via actions or set_visible) *(dynamic)* |
 | `fg_color` | color | — | foreground color (text/knob/line/mark per type) |
 | `opacity` | int | `255` | 0-255 blend opacity [0..255] *(bounded: scene=own_fill, template=own_fill)* |
@@ -2089,7 +2173,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
-| `morph` | int | — | SVG shape interpolation progress (percent); generates a runtime setter [0..100] |
+| `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
 | `svg_element` | string | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | color | — | SVG silhouette color; generates a runtime color setter |
 | `image` | path | — | image, animated image, video (optional FFmpeg), or compiled SVG file path *(dynamic)* |
@@ -2107,7 +2191,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `cache_policy` | enum(`mmap_direct`/`mmap`/`decode_lru`/`lru`/`preload`) | — | image cache policy: mmap_direct, decode_lru or preload |
 | `store_scale` | number | — | pre-scale factor applied when encoding |
 | `max_fps` | int | — | animation import frame-rate cap; video defaults to 30, explicit 0 preserves source timestamps [0..120] |
-| `fit` | enum(`stretch`/`fill`/`contain`/`cover`) | `"stretch"` | image fit mode |
+| `fit` | enum(`stretch`/`fill`/`contain`/`cover`/`native`) | `"stretch"` | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | number | `0.5` | image fit horizontal alignment |
 | `position_y` | number | `0.5` | image fit vertical alignment |
 | `rotation` | int | `0` | clockwise image rotation around the bounding-box center; source alpha is supported; clipped to the box [-32768..32767] *(bounded: scene=image, template=unsupported)* |
@@ -2126,6 +2210,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `template` | identifier | — | declare this subtree as a render template |
@@ -2176,6 +2261,9 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `margin_bottom` | int | — | auto-layout trailing margin on the y axis [0..4096] |
 | `align_main` | enum(`start`/`center`/`end`/`space_between`) | — | auto-layout main-axis placement |
 | `align_cross` | enum(`start`/`center`/`end`/`stretch`) | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | bool | `false` | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | bool | `false` | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | enum(`none`/`vertical`/`horizontal`/`auto`) | `"none"` | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | bool | `false` | start hidden (show via actions or set_visible) *(dynamic)* |
 | `fg_color` | color | — | foreground color (text/knob/line/mark per type) |
 | `opacity` | int | `255` | 0-255 blend opacity [0..255] *(bounded: scene=own_fill, template=own_fill)* |
@@ -2212,7 +2300,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
-| `morph` | int | — | SVG shape interpolation progress (percent); generates a runtime setter [0..100] |
+| `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
 | `svg_element` | string | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | color | — | SVG silhouette color; generates a runtime color setter |
 | `image` | path | — | image, animated image, video (optional FFmpeg), or compiled SVG file path *(dynamic)* |
@@ -2230,7 +2318,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `cache_policy` | enum(`mmap_direct`/`mmap`/`decode_lru`/`lru`/`preload`) | — | image cache policy: mmap_direct, decode_lru or preload |
 | `store_scale` | number | — | pre-scale factor applied when encoding |
 | `max_fps` | int | — | animation import frame-rate cap; video defaults to 30, explicit 0 preserves source timestamps [0..120] |
-| `fit` | enum(`stretch`/`fill`/`contain`/`cover`) | `"stretch"` | image fit mode |
+| `fit` | enum(`stretch`/`fill`/`contain`/`cover`/`native`) | `"stretch"` | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | number | `0.5` | image fit horizontal alignment |
 | `position_y` | number | `0.5` | image fit vertical alignment |
 | `rotation` | int | `0` | clockwise image rotation around the bounding-box center; source alpha is supported; clipped to the box [-32768..32767] *(bounded: scene=image, template=unsupported)* |
@@ -2243,6 +2331,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `template` | identifier | — | declare this subtree as a render template |
@@ -2292,6 +2381,9 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `margin_bottom` | int | — | auto-layout trailing margin on the y axis [0..4096] |
 | `align_main` | enum(`start`/`center`/`end`/`space_between`) | — | auto-layout main-axis placement |
 | `align_cross` | enum(`start`/`center`/`end`/`stretch`) | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | bool | `false` | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | bool | `false` | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | enum(`none`/`vertical`/`horizontal`/`auto`) | `"none"` | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | bool | `false` | start hidden (show via actions or set_visible) *(dynamic)* |
 | `fg_color` | color | — | foreground color (text/knob/line/mark per type) |
 | `opacity` | int | `255` | 0-255 blend opacity [0..255] *(bounded: scene=own_fill, template=own_fill)* |
@@ -2328,7 +2420,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
-| `morph` | int | — | SVG shape interpolation progress (percent); generates a runtime setter [0..100] |
+| `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
 | `svg_element` | string | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | color | — | SVG silhouette color; generates a runtime color setter |
 | `image` | path | — | image, animated image, video (optional FFmpeg), or compiled SVG file path *(dynamic)* |
@@ -2346,7 +2438,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `cache_policy` | enum(`mmap_direct`/`mmap`/`decode_lru`/`lru`/`preload`) | — | image cache policy: mmap_direct, decode_lru or preload |
 | `store_scale` | number | — | pre-scale factor applied when encoding |
 | `max_fps` | int | — | animation import frame-rate cap; video defaults to 30, explicit 0 preserves source timestamps [0..120] |
-| `fit` | enum(`stretch`/`fill`/`contain`/`cover`) | `"stretch"` | image fit mode |
+| `fit` | enum(`stretch`/`fill`/`contain`/`cover`/`native`) | `"stretch"` | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | number | `0.5` | image fit horizontal alignment |
 | `position_y` | number | `0.5` | image fit vertical alignment |
 | `rotation` | int | `0` | clockwise image rotation around the bounding-box center; source alpha is supported; clipped to the box [-32768..32767] *(bounded: scene=image, template=unsupported)* |
@@ -2359,6 +2451,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `template` | identifier | — | declare this subtree as a render template |
@@ -2404,6 +2497,9 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `margin_bottom` | int | — | auto-layout trailing margin on the y axis [0..4096] |
 | `align_main` | enum(`start`/`center`/`end`/`space_between`) | — | auto-layout main-axis placement |
 | `align_cross` | enum(`start`/`center`/`end`/`stretch`) | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | bool | `false` | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | bool | `false` | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | enum(`none`/`vertical`/`horizontal`/`auto`) | `"none"` | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | bool | `false` | start hidden (show via actions or set_visible) *(dynamic)* |
 | `fg_color` | color | — | foreground color (text/knob/line/mark per type) |
 | `opacity` | int | `255` | 0-255 blend opacity [0..255] *(bounded: scene=own_fill, template=own_fill)* |
@@ -2440,7 +2536,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
-| `morph` | int | — | SVG shape interpolation progress (percent); generates a runtime setter [0..100] |
+| `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
 | `svg_element` | string | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | color | — | SVG silhouette color; generates a runtime color setter |
 | `image` | path | — | image, animated image, video (optional FFmpeg), or compiled SVG file path *(dynamic)* |
@@ -2458,7 +2554,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `cache_policy` | enum(`mmap_direct`/`mmap`/`decode_lru`/`lru`/`preload`) | — | image cache policy: mmap_direct, decode_lru or preload |
 | `store_scale` | number | — | pre-scale factor applied when encoding |
 | `max_fps` | int | — | animation import frame-rate cap; video defaults to 30, explicit 0 preserves source timestamps [0..120] |
-| `fit` | enum(`stretch`/`fill`/`contain`/`cover`) | `"stretch"` | image fit mode |
+| `fit` | enum(`stretch`/`fill`/`contain`/`cover`/`native`) | `"stretch"` | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | number | `0.5` | image fit horizontal alignment |
 | `position_y` | number | `0.5` | image fit vertical alignment |
 | `rotation` | int | `0` | clockwise image rotation around the bounding-box center; source alpha is supported; clipped to the box [-32768..32767] *(bounded: scene=image, template=unsupported)* |
@@ -2471,6 +2567,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `template` | identifier | — | declare this subtree as a render template |
@@ -2516,6 +2613,9 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `margin_bottom` | int | — | auto-layout trailing margin on the y axis [0..4096] |
 | `align_main` | enum(`start`/`center`/`end`/`space_between`) | — | auto-layout main-axis placement |
 | `align_cross` | enum(`start`/`center`/`end`/`stretch`) | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | bool | `false` | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | bool | `false` | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | enum(`none`/`vertical`/`horizontal`/`auto`) | `"none"` | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | bool | `false` | start hidden (show via actions or set_visible) *(dynamic)* |
 | `fg_color` | color | — | foreground color (text/knob/line/mark per type) |
 | `opacity` | int | `255` | 0-255 blend opacity [0..255] |
@@ -2550,7 +2650,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
-| `morph` | int | — | SVG shape interpolation progress (percent); generates a runtime setter [0..100] |
+| `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
 | `svg_element` | string | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | color | — | SVG silhouette color; generates a runtime color setter |
 | `image` | path | — | image, animated image, video (optional FFmpeg), or compiled SVG file path *(dynamic)* |
@@ -2568,7 +2668,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `cache_policy` | enum(`mmap_direct`/`mmap`/`decode_lru`/`lru`/`preload`) | — | image cache policy: mmap_direct, decode_lru or preload |
 | `store_scale` | number | — | pre-scale factor applied when encoding |
 | `max_fps` | int | — | animation import frame-rate cap; video defaults to 30, explicit 0 preserves source timestamps [0..120] |
-| `fit` | enum(`stretch`/`fill`/`contain`/`cover`) | `"stretch"` | image fit mode |
+| `fit` | enum(`stretch`/`fill`/`contain`/`cover`/`native`) | `"stretch"` | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | number | `0.5` | image fit horizontal alignment |
 | `position_y` | number | `0.5` | image fit vertical alignment |
 | `rotation` | int | `0` | clockwise image rotation around the bounding-box center; source alpha is supported; clipped to the box [-32768..32767] *(bounded: scene=image, template=unsupported)* |
@@ -2590,6 +2690,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `template` | identifier | — | declare this subtree as a render template |
@@ -2633,6 +2734,9 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `margin_bottom` | int | — | auto-layout trailing margin on the y axis [0..4096] |
 | `align_main` | enum(`start`/`center`/`end`/`space_between`) | — | auto-layout main-axis placement |
 | `align_cross` | enum(`start`/`center`/`end`/`stretch`) | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | bool | `false` | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | bool | `false` | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | enum(`none`/`vertical`/`horizontal`/`auto`) | `"none"` | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | bool | `false` | start hidden (show via actions or set_visible) *(dynamic)* |
 | `fg_color` | color | — | foreground color (text/knob/line/mark per type) |
 | `opacity` | int | `255` | 0-255 blend opacity [0..255] |
@@ -2667,7 +2771,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
-| `morph` | int | — | SVG shape interpolation progress (percent); generates a runtime setter [0..100] |
+| `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
 | `svg_element` | string | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | color | — | SVG silhouette color; generates a runtime color setter |
 | `image` | path | — | image, animated image, video (optional FFmpeg), or compiled SVG file path *(dynamic)* |
@@ -2685,7 +2789,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `cache_policy` | enum(`mmap_direct`/`mmap`/`decode_lru`/`lru`/`preload`) | — | image cache policy: mmap_direct, decode_lru or preload |
 | `store_scale` | number | — | pre-scale factor applied when encoding |
 | `max_fps` | int | — | animation import frame-rate cap; video defaults to 30, explicit 0 preserves source timestamps [0..120] |
-| `fit` | enum(`stretch`/`fill`/`contain`/`cover`) | `"stretch"` | image fit mode |
+| `fit` | enum(`stretch`/`fill`/`contain`/`cover`/`native`) | `"stretch"` | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | number | `0.5` | image fit horizontal alignment |
 | `position_y` | number | `0.5` | image fit vertical alignment |
 | `rotation` | int | `0` | clockwise image rotation around the bounding-box center; source alpha is supported; clipped to the box [-32768..32767] *(bounded: scene=image, template=unsupported)* |
@@ -2708,6 +2812,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `template` | identifier | — | declare this subtree as a render template |
@@ -2751,6 +2856,9 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `margin_bottom` | int | — | auto-layout trailing margin on the y axis [0..4096] |
 | `align_main` | enum(`start`/`center`/`end`/`space_between`) | — | auto-layout main-axis placement |
 | `align_cross` | enum(`start`/`center`/`end`/`stretch`) | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | bool | `false` | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | bool | `false` | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | enum(`none`/`vertical`/`horizontal`/`auto`) | `"none"` | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | bool | `false` | start hidden (show via actions or set_visible) *(dynamic)* |
 | `fg_color` | color | — | foreground color (text/knob/line/mark per type) |
 | `opacity` | int | `255` | 0-255 blend opacity [0..255] |
@@ -2785,7 +2893,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
-| `morph` | int | — | SVG shape interpolation progress (percent); generates a runtime setter [0..100] |
+| `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
 | `svg_element` | string | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | color | — | SVG silhouette color; generates a runtime color setter |
 | `image` | path | — | image, animated image, video (optional FFmpeg), or compiled SVG file path *(dynamic)* |
@@ -2803,7 +2911,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `cache_policy` | enum(`mmap_direct`/`mmap`/`decode_lru`/`lru`/`preload`) | — | image cache policy: mmap_direct, decode_lru or preload |
 | `store_scale` | number | — | pre-scale factor applied when encoding |
 | `max_fps` | int | — | animation import frame-rate cap; video defaults to 30, explicit 0 preserves source timestamps [0..120] |
-| `fit` | enum(`stretch`/`fill`/`contain`/`cover`) | `"stretch"` | image fit mode |
+| `fit` | enum(`stretch`/`fill`/`contain`/`cover`/`native`) | `"stretch"` | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | number | `0.5` | image fit horizontal alignment |
 | `position_y` | number | `0.5` | image fit vertical alignment |
 | `rotation` | int | `0` | clockwise image rotation around the bounding-box center; source alpha is supported; clipped to the box [-32768..32767] *(bounded: scene=image, template=unsupported)* |
@@ -2821,6 +2929,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `disabled_opacity` | int | `112` | disabled-state overlay opacity [0..255] |
 | `bind` | identifier | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | enum(`visible`/`value`/`color`/`text`/`resource`/`data`) | — | explicit bind state family |
+| `dynamic` | string_list | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | identifier | — | app callback name; generates scene-qualified event helpers |
 | `events` | action_list | — | input bindings: [{event, action, ...}] |
 | `template` | identifier | — | declare this subtree as a render template |

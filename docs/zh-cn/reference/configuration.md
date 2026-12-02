@@ -60,12 +60,16 @@ ESP_ERROR_CHECK(esp_gsp_deployable_bundle_make_config(bundle, &config));
 
 ### 单实例覆盖
 
+在返回 `esp_err_t` 的启动函数中，先检查配置覆盖是否成功，再创建 UI。
+
 ```c
 esp_gsp_config_t config = gsp_product_config();
 
 esp_gsp_config_set_result_t result = esp_gsp_config_set(
     &config, ESP_GSP_FIELD_CONTEXT_DEFAULT_INSTANCES, 24);
-assert(result == ESP_GSP_CONFIG_SET_OK);
+if (result != ESP_GSP_CONFIG_SET_OK) {
+    return ESP_ERR_INVALID_ARG;
+}
 ```
 
 Override 在调用时校验字段归属和范围。库布局字段是只读能力，尝试覆盖会返回
@@ -86,9 +90,11 @@ static const esp_gsp_config_override_entry_t extra[] = {
 };
 
 esp_gsp_config_t config = gsp_product_config();
-assert(esp_gsp_config_override_bind_external(
-           &config.overrides, extra,
-           sizeof(extra) / sizeof(extra[0])) == ESP_GSP_CONFIG_SET_OK);
+esp_gsp_config_set_result_t result = esp_gsp_config_override_bind_external(
+    &config.overrides, extra, sizeof(extra) / sizeof(extra[0]));
+if (result != ESP_GSP_CONFIG_SET_OK) {
+    return ESP_ERR_INVALID_ARG;
+}
 ```
 
 扩展表在应用创建完成前必须保持有效且不可修改。字段 ID 不能在内联表与扩展表中
@@ -208,6 +214,9 @@ gsp_add_bundle(<component-target>
     [SCENES <scene0.json> [scene1.json ...]]
     [PIXEL_FORMAT rgb565|rgb888]
     [IMAGE_CACHE_BYTES <bytes>]
+    [BUNDLE_MAX_BYTES <bytes>]
+    [STATIC_BAKE_MAX_BYTES <bytes>]
+    [FONT_CODEC a8|a8_rle]
     [DYNAMIC_FONT <font.ttf>]
     [COMPONENTS_DIR <directory>]
     [SYMBOL <c_identifier>]
@@ -220,6 +229,9 @@ gsp_add_bundle(<component-target>
 | `SCENES` | 显式列出散落 JSON；未设置时按名称排序编译 `PROJECT_DIR/scenes/*.json` |
 | `PIXEL_FORMAT` | 选择 `rgb565` 或 `rgb888`；未提供 Profile 时默认 `rgb565` |
 | `IMAGE_CACHE_BYTES` | 同时设置编译期和运行时解码图片预算 |
+| `BUNDLE_MAX_BYTES` | 限制最终 GSPB 的字节数，`0` 表示不限 |
+| `STATIC_BAKE_MAX_BYTES` | 限制单场景静态烘焙的原生像素载荷，`0` 表示不限 |
+| `FONT_CODEC` | 默认 `a8`。选择 `a8_rle` 时，对达到节省门槛的字库启用无损压缩 |
 | `DYNAMIC_FONT` | 嵌入运行时 TTF/OTF Blob 并启用 FreeType 路径 |
 | `COMPONENTS_DIR` | 加载共享项目组件，目录相对调用处的 `CMakeLists.txt`；修改、增删定义时重建 Bundle |
 | `SYMBOL` | 设置 Bundle 和生成头文件使用的 C 标识符 |
@@ -232,6 +244,8 @@ gsp_add_bundle(<component-target>
 `COMPONENTS_DIR` 是可选项，场景内组件仍然可用。命名、参数和配套 PC 构建选项见
 [可复用项目组件](../guide/scenes.md#定义组件)。未知参数和缺少值的 `COMPONENTS_DIR` 会在配置时
 直接报错。
+
+新增三个参数需要 GSPC 支持 `cli_resource_overrides`。加载 GFB 1.3 字体需要配套运行时。
 
 无 PSRAM 且未设置 `IMAGE_CACHE_BYTES` 时，默认关闭解码图片缓存。此时普通编码图片
 入口接受与占位图尺寸一致的 QOI；已准备的资源入口还支持 STORE/RLE。PNG/JPEG

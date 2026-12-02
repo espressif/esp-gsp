@@ -1,4 +1,4 @@
-version: 1.10.4
+version: 1.11.0
 targets:
 - esp32c3
 - esp32s3
@@ -35,8 +35,10 @@ files:
   - cmake/gsp_accel_fence.lf.in
   - examples/README.md
   - examples/usage/hello_world/**/*
+  - examples/usage/device_live_reload/**/*
   - examples/usage/external_assets/**/*
   - examples/usage/effects/**/*
+  - examples/usage/motion/**/*
   - examples/usage/custom_draw/**/*
   - examples/usage/component_patterns/**/*
   - examples/scenarios/**/*

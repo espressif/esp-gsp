@@ -22,12 +22,12 @@ it does not write the highest variant into every artifact.
 
 | Item | Current value | Link |
 |---|---:|---|
-| ESP-GSP component | `1.10.4` | [Component Registry](https://components.espressif.com/components/espressif/esp-gsp/versions/1.10.4/readme) |
-| ESP-GSP simulator | `1.10.4` | [Binary (manifest)](https://dl.espressif.com/AE/gsp/sim/v1.10.4/manifest.json) |
-| Recommended GSPC | `0.11.3` | [Binary (manifest)](https://dl.espressif.com/AE/gsp/gspc/v0.11.3/manifest.json) |
-| GSB | `2.7 / 2.22` |  |
+| ESP-GSP component | `1.11.0` | [Component Registry](https://components.espressif.com/components/espressif/esp-gsp/versions/1.11.0/readme) |
+| ESP-GSP simulator | `1.11.0` | [Binary (manifest)](https://dl.espressif.com/AE/gsp/sim/v1.11.0/manifest.json) |
+| Recommended GSPC | `0.12.0` | [Binary (manifest)](https://dl.espressif.com/AE/gsp/gspc/v0.12.0/manifest.json) |
+| GSB | `2.7 / 2.27` |  |
 | GRB | `1.4 / 1.9` |  |
-| GFB | `1.2` |  |
+| GFB | `1.2 / 1.3` |  |
 | GSPB | `1.2 / 1.4` |  |
 | GSPB deployable | `1.4` |  |
 | GSR | `1.0` |  |
@@ -37,7 +37,7 @@ it does not write the highest variant into every artifact.
 | GMD runtime ABI | `1.0` |  |
 | Simulator ABI | `1` |  |
 
-Use GSPC `0.11.3` with ESP-GSP/simulator `1.10.4`, including
+Use GSPC `0.12.0` with ESP-GSP/simulator `1.11.0`, including
 the browser compiler and browser/WASI simulator backends. When upgrading from
 a different configuration ABI, update project `.gspc_version` pins and rebuild
 GSPC, the core, project-config bridge and callers together. Prebuilt libraries
@@ -59,6 +59,12 @@ For this contract, GSB `2.7` is the baseline reported by
 
 GSB `2.22` adds whole-vector opacity; GRB `1.6` adds native animation patches. GRB `1.8` adds precompiled RGB565 animation spans. They require ESP-GSP/simulator 1.8.0 or later and GSPC 0.9.0 or later; the 1.7.0/0.8.0 pair does not support them. Use a matched compiler/runtime pair.
 
+GSB `2.23` adds opt-in multiline text alignment and last-line ellipsis. Use GSPC 0.12.0 with ESP-GSP/simulator 1.11.0 or a later pair with matching feature support. Unflagged resources retain their existing layout rules.
+
+GSB 2.24 adds component timelines and rigid 2D rigs. GSB 2.25 adds raster warp grids and local alpha masks. GSB 2.26 adds signed warp, edge filtering, morph constraints and loop intervals. These variants require matching feature support in GSPC 0.12.0 and ESP-GSP/simulator 1.11.0 or later.
+
+GSB `2.27` supports opting a scene out of swipe targeting. Use GSPC 0.12.0 with ESP-GSP/simulator 1.11.0 or a compatible later pair. Scenes without this flag retain their existing versions.
+
 The runtime continues to accept earlier supported GSB 2.x scenes, subject to
 their sections, opcodes, resource/profile requirements and enabled runtime
 capabilities. New instance-order and dynamic-hit scenes require the matching
@@ -70,8 +76,8 @@ on an older runtime. Current compilers list feature versions separately in
 
 For a 1.6.0 application, keep GSPC 0.7.0 and simulator 1.6.0 when reproducing
 existing behavior. To use this release's scene features, regenerate with GSPC
-0.11.3 and use ESP-GSP/simulator 1.10.4, as described in
-the [upgrade notes](../../../CHANGELOG.md#upgrading-from-170).
+0.12.0 and use ESP-GSP/simulator 1.11.0. See the
+[component changelog](../../../CHANGELOG.md) for upgrade notes.
 
 The GSR record row distinguishes the baseline reported by `gspc compatibility`
 from the record emitted by this compiler, which includes content capacities.
@@ -79,18 +85,17 @@ The GSR container version and public/runtime ABI versions remain independent.
 
 ## Prebuilt downloads
 
-The release pipeline builds and signs the following host archives. These links
-download the archive directly. Each archive has a detached Ed25519 signature at
+The links below become available when the release pipeline publishes the signed host archives. Each archive has a detached Ed25519 signature at
 the same URL with a `.sig` suffix; use `esp-gsp-tools` as shown below when you
 want automatic platform selection, signature verification, and caching.
 
-| Platform | GSPC `0.11.3` | Simulator `1.10.4` |
+| Platform | GSPC `0.12.0` | Simulator `1.11.0` |
 |---|---|---|
-| Linux ARM64 | [gspc-0.11.3-linux-aarch64.tar.gz](https://dl.espressif.com/AE/gsp/gspc/v0.11.3/gspc-0.11.3-linux-aarch64.tar.gz) | [sim-1.10.4-linux-aarch64.tar.gz](https://dl.espressif.com/AE/gsp/sim/v1.10.4/sim-1.10.4-linux-aarch64.tar.gz) |
-| Linux x86_64 | [gspc-0.11.3-linux-x86_64.tar.gz](https://dl.espressif.com/AE/gsp/gspc/v0.11.3/gspc-0.11.3-linux-x86_64.tar.gz) | [sim-1.10.4-linux-x86_64.tar.gz](https://dl.espressif.com/AE/gsp/sim/v1.10.4/sim-1.10.4-linux-x86_64.tar.gz) |
-| Windows x86_64 | [gspc-0.11.3-windows-x86_64.zip](https://dl.espressif.com/AE/gsp/gspc/v0.11.3/gspc-0.11.3-windows-x86_64.zip) | [sim-1.10.4-windows-x86_64.zip](https://dl.espressif.com/AE/gsp/sim/v1.10.4/sim-1.10.4-windows-x86_64.zip) |
-| Windows ARM64 | [gspc-0.11.3-windows-aarch64.zip](https://dl.espressif.com/AE/gsp/gspc/v0.11.3/gspc-0.11.3-windows-aarch64.zip) | [sim-1.10.4-windows-aarch64.zip](https://dl.espressif.com/AE/gsp/sim/v1.10.4/sim-1.10.4-windows-aarch64.zip) |
-| macOS Universal 2 | [gspc-0.11.3-macos-universal2.tar.gz](https://dl.espressif.com/AE/gsp/gspc/v0.11.3/gspc-0.11.3-macos-universal2.tar.gz) | [sim-1.10.4-macos-universal2.tar.gz](https://dl.espressif.com/AE/gsp/sim/v1.10.4/sim-1.10.4-macos-universal2.tar.gz) |
+| Linux ARM64 | [gspc-0.12.0-linux-aarch64.tar.gz](https://dl.espressif.com/AE/gsp/gspc/v0.12.0/gspc-0.12.0-linux-aarch64.tar.gz) | [sim-1.11.0-linux-aarch64.tar.gz](https://dl.espressif.com/AE/gsp/sim/v1.11.0/sim-1.11.0-linux-aarch64.tar.gz) |
+| Linux x86_64 | [gspc-0.12.0-linux-x86_64.tar.gz](https://dl.espressif.com/AE/gsp/gspc/v0.12.0/gspc-0.12.0-linux-x86_64.tar.gz) | [sim-1.11.0-linux-x86_64.tar.gz](https://dl.espressif.com/AE/gsp/sim/v1.11.0/sim-1.11.0-linux-x86_64.tar.gz) |
+| Windows x86_64 | [gspc-0.12.0-windows-x86_64.zip](https://dl.espressif.com/AE/gsp/gspc/v0.12.0/gspc-0.12.0-windows-x86_64.zip) | [sim-1.11.0-windows-x86_64.zip](https://dl.espressif.com/AE/gsp/sim/v1.11.0/sim-1.11.0-windows-x86_64.zip) |
+| Windows ARM64 | [gspc-0.12.0-windows-aarch64.zip](https://dl.espressif.com/AE/gsp/gspc/v0.12.0/gspc-0.12.0-windows-aarch64.zip) | [sim-1.11.0-windows-aarch64.zip](https://dl.espressif.com/AE/gsp/sim/v1.11.0/sim-1.11.0-windows-aarch64.zip) |
+| macOS Universal 2 | [gspc-0.12.0-macos-universal2.tar.gz](https://dl.espressif.com/AE/gsp/gspc/v0.12.0/gspc-0.12.0-macos-universal2.tar.gz) | [sim-1.11.0-macos-universal2.tar.gz](https://dl.espressif.com/AE/gsp/sim/v1.11.0/sim-1.11.0-macos-universal2.tar.gz) |
 
 Run `python -m gsp.execute --version '<GSPC version>' gspc compatibility` after
 installing `esp-gsp-tools` to inspect the selected compiler. The command returns
@@ -115,8 +120,8 @@ shell; these functions select the versions in the table above for this session:
 
 ```sh
 python -m pip install -U esp-gsp-tools
-gspc() { python -m gsp.execute --version 0.11.3 gspc "$@"; }
-gsp_sim_host() { python -m gsp.execute --version 1.10.4 sim "$@"; }
+gspc() { python -m gsp.execute --version 0.12.0 gspc "$@"; }
+gsp_sim_host() { python -m gsp.execute --version 1.11.0 sim "$@"; }
 ```
 
 In other shells, use `python -m gsp.execute --version VERSION gspc` or

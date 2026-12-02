@@ -31,6 +31,11 @@ Bundle registration, names, target, assets and build conventions.
   for declarative scene behavior, and the native `sim_bridge` for portable
   application C callbacks, timers and state. Use the board for panel, timing,
   peripherals and device performance.
+- **Preview scene edits on a board already running a USB live reload receiver:**
+  follow `examples/usage/device_live_reload/README.md` in the selected ESP-GSP
+  component to pack and push just the Bundle. Reset restores the example's
+  embedded UI. For persistent delivery, deploy the project's boot-time Bundle
+  and verify the UI after restart.
 
 Read only references needed by the current task. Keep validation proportional
 to the change and honor the user's requested scope.
@@ -44,11 +49,15 @@ missing tools, contexts or target facts through the
 [project context reference](references/project-context.md); refresh the report
 when the selected tool, project or build metadata changes.
 
-Load widget details on demand: use `gspc cards <widget>` for a known control,
-or `gspc cards --list` to discover summaries when advertised. A card's example is
-an authoring fragment; use `example_path` and `doc_paths` for the checked full
-example and matching component page. Export full Schema/docs/inventory only
-when the task needs them. Read the selected component's language-matched
+For several known controls, use
+`gspc cards --brief --guide --resolve-aliases <widget> <widget>...`
+when available to get compact authoring rules, object fragments, field types/enums,
+dynamic/layout fields, and `doc_paths` in one call.
+Use `gspc cards <widget>` for detailed definitions of selected fields,
+or `gspc cards --list` to discover summaries when advertised. Each card links
+to a complete scene via `example_path` and to the widget page via `doc_paths`.
+That page covers fields listed by name in `more_fields`. Export full
+Schema/docs/inventory only when the task needs them. Read the selected component's language-matched
 `docs/en/` or `docs/zh-cn/`; source pages live in `docs/src/content/docs/`.
 
 ## Author the smallest complete change
@@ -93,7 +102,26 @@ repair errors. Daemon `diagnostics/pull` defaults to Schema checks; final
 Profile/resource checking requires `level: "compile"` with the selected context
 or actual CLI compilation.
 
-Generate the Bundle and headers before writing C against new helpers. Inspect
+When a requested C setter is unclear, use
+`gspc authoring SCENE --object NAME --runtime-property KEY` when available
+(supports bindings and bounded dynamic geometry `x`/`y`/`w`/`h`/`opacity`).
+Read `existing_binding` before changing a bound object. A setter under
+`suggestion` becomes available only after applying its fields and rebuilding.
+
+Use `gspc api --context <bundle.context.json> --name NAME` to inspect a named
+object or callback's C signatures. Without a build context, pass scene files
+in bundle order. For an unwrapped, start-aligned row or column, set
+`"dynamic_reflow": true` and name the container and its direct children. Call
+the generated `_reflow` helper after size and visibility changes have been
+applied by the render task. In the callback queuing those changes, use
+`_reflow_layout(gsp, visible, sizes, scroll_offset, &content_size)` with
+application values in direct-child declaration order. A NULL array uses
+committed or fixed values.
+For dynamic text, choose `font_charset` (`@ascii`, `@digits`, or the actual
+characters) or a UTF-8 `font_charset_file`. Set it on the widget for a local
+vocabulary or on the scene for a shared default.
+
+Generate the Bundle and headers for the application build. Inspect
 `<symbol>_gsp.h`, per-scene headers and matching `*.api.json`; use generated
 typed setters, event helpers and collection/template APIs. Fix source inputs
 and use the sidecar's declared property keys, which can differ from JSON field names,
@@ -112,9 +140,10 @@ and referenced assets/components and recompiles dirty screens.
 
 ## Verify and deliver
 
-For automation, prefer headless testing. Give a user-requested interactive
-preview its own `browser-exclusive` session and distinct endpoints. Keep the
-project/Bundle identity with each session. Full setup and commands are in
+Browser and API input share a simulator session by default. Use
+`api-exclusive` for repeatable automation and `browser-exclusive` when the
+browser needs sole control. Keep the project/Bundle identity with each session.
+Full setup and commands are in
 [preview and automation](references/preview.md).
 
 For changed application behavior, use actual input through the owning project's

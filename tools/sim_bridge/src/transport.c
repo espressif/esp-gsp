@@ -55,6 +55,10 @@ struct bridge_timer {
     void *ctx;
     bool deleted;
 };
+struct bridge_event {
+    esp_gsp_event_t event;
+    int64_t row_binding;
+};
 struct bridge_pointer_sample {
     int32_t x, y;
     bool pressed;
@@ -71,7 +75,7 @@ struct gsp_ui_core {
     uint8_t api_version;
     bool read_timeout;
     bool component_motion_enabled, component_events_enabled, keyboard_text_enabled;
-    bool dropdown_text_enabled;
+    bool dropdown_text_enabled, row_call_enabled;
     bool draining_canvas, canvas_queue_closed;
     char read_header[4096];
     size_t header_used, body_size, body_used;
@@ -86,7 +90,7 @@ struct gsp_ui_core {
     uint64_t scene_generation;
     esp_gsp_event_cb_t callback;
     void *callback_ctx;
-    esp_gsp_event_t events[EVENT_LIMIT];
+    struct bridge_event events[EVENT_LIMIT];
     unsigned head, count;
     esp_gsp_component_event_cb_t component_callback;
     void *component_callback_ctx;
@@ -758,6 +762,7 @@ static bool notification(esp_gsp_handle_t ui, const char *body)
         return false;
     }
     esp_gsp_event_t event = {0};
+    int64_t row_binding = 0;
     if (!strncmp(method, "\"component_event\"", 17)) {
         if (ui->component_callback == NULL) {
             return true;
@@ -792,6 +797,23 @@ static bool notification(esp_gsp_handle_t ui, const char *body)
         event.scene_id = (uint16_t)bridge_json_number(params, "scene_id", ui->scene);
         event.list = (uint16_t)bridge_json_number(params, "list", ESP_GSP_LIST_NONE);
         event.item = (uint32_t)bridge_json_number(params, "item", 0);
+        if (ui->row_call_enabled) {
+            int64_t list = bridge_json_number(params, "list", -1);
+            if (list < 0 || list > UINT16_MAX) {
+                return true;
+            }
+            if (list != ESP_GSP_LIST_NONE) {
+                int64_t scene = bridge_json_number(params, "scene_id", -1);
+                int64_t item = bridge_json_number(params, "item", -1);
+                const char *binding = field(params, "row_binding");
+                row_binding = binding && isdigit((unsigned char) * binding) ?
+                              bridge_json_number(params, "row_binding", -1) : -1;
+                if (scene < 0 || scene > UINT16_MAX || item < 0 || item > UINT32_MAX ||
+                        row_binding < 0 || row_binding > INT64_C(9007199254740991)) {
+                    return true;
+                }
+            }
+        }
     } else if (!strncmp(method, "\"scene_changed\"", 15)) {
         event.type = ESP_GSP_EVENT_SCENE_CHANGED;
         event.scene_id = (uint16_t)bridge_json_number(params, "to", ui->scene);
@@ -819,7 +841,9 @@ static bool notification(esp_gsp_handle_t ui, const char *body)
     if (ui->count == EVENT_LIMIT) {
         return false;    /* Never silently drop callbacks. */
     }
-    ui->events[(ui->head + ui->count++) % EVENT_LIMIT] = event;
+    ui->events[(ui->head + ui->count++) % EVENT_LIMIT] = (struct bridge_event) {
+        event, row_binding
+    };
     return true;
 }
 
@@ -1016,6 +1040,7 @@ esp_gsp_err_t bridge_scalar(esp_gsp_handle_t ui, unsigned op, const uint32_t arg
 static void apply_capabilities(esp_gsp_handle_t ui, const char *caps)
 {
     ui->scene = (uint16_t)bridge_json_number(caps, "current_scene", 0);
+    ui->row_call_enabled = bridge_json_number(caps, "bridge_row_call_version", 0) == 1;
     ui->media_enabled = bridge_json_number(caps, "bridge_media_version", 0) == 1;
     ui->image_enabled = bridge_json_number(caps, "bridge_image_version", 0) == 1;
     ui->widget_enabled = bridge_json_number(caps, "bridge_widget_version", 0) == 1;
@@ -1237,6 +1262,21 @@ esp_gsp_err_t esp_gsp_timer_delete(esp_gsp_handle_t ui, void *handle)
     return ESP_GSP_ERR_NOT_FOUND;
 }
 
+static bool callback_current(esp_gsp_handle_t ui, const struct bridge_event *queued)
+{
+    if (queued->row_binding == 0) {
+        return true;
+    }
+    const esp_gsp_event_t *event = &queued->event;
+    char params[144];
+    snprintf(params, sizeof(params), "{\"scene_id\":%u,\"list\":%u,\"item\":%" PRIu32
+             ",\"row_binding\":%" PRId64 "}", event->scene_id, event->list, event->item, queued->row_binding);
+    char *reply = bridge_rpc(ui, "validate_row_call", params);
+    bool current = reply && bridge_json_number(reply, "current", 0) == 1 && ui->scene == event->scene_id;
+    free(reply);
+    return current;
+}
+
 esp_gsp_err_t gsp_sim_bridge_poll(esp_gsp_handle_t ui, uint32_t timeout_ms)
 {
     if (!ui || ui->polling || ui->drawing || ui->closing || ui->failed) {
@@ -1270,20 +1310,20 @@ esp_gsp_err_t gsp_sim_bridge_poll(esp_gsp_handle_t ui, uint32_t timeout_ms)
     } else if (ready < 0) {
         ui->failed = true;
     }
+    unsigned budget = EVENT_LIMIT;
+    while (ui->count && budget-- && !ui->failed && !ui->inproc_closed) {
+        struct bridge_event queued = ui->events[ui->head];
+        ui->head = (ui->head + 1) % EVENT_LIMIT; --ui->count;
+        if (ui->callback && callback_current(ui, &queued)) {
+            ui->callback(ui, &queued.event, ui->callback_ctx);
+        }
+    }
     /* Host shutdown is a clean transport boundary. Do not dispatch queued
      * application work after observing it: a due timer could otherwise start
      * an RPC against the channel that was just closed. */
     if (ui->inproc_closed) {
         ui->polling = false;
         return ESP_GSP_OK;
-    }
-    unsigned budget = EVENT_LIMIT;
-    while (ui->count && budget-- && !ui->failed) {
-        esp_gsp_event_t event = ui->events[ui->head];
-        ui->head = (ui->head + 1) % EVENT_LIMIT; --ui->count;
-        if (ui->callback) {
-            ui->callback(ui, &event, ui->callback_ctx);
-        }
     }
     budget = EVENT_LIMIT;
     while (ui->component_count && budget-- && !ui->failed) {

@@ -72,12 +72,6 @@ the compiler preserves authored draw order.
 
 ## Reusable project components
 
-Grid/wrap and component expansion were introduced with GSPC 0.7.0 and
-ESP-GSP 1.6.0. For current projects, use the matched compiler/runtime pair from
-the [compatibility contract](../reference/compatibility.md).
-Compiler-owned virtual collection content can use the GSB 2.20
-`instance_order` variant; rebuild affected scenes with the matched toolchain.
-
 A scene's `components` map, or JSON files loaded with `--components-dir`, defines
 parameterized subtrees. Each definition has an `objects` array and an optional
 `params` array. Parameter names must be nonempty and unique within the definition.
@@ -95,28 +89,26 @@ and `description` on a parameter, and `label`, `description` and `category` on
 the definition, are authoring metadata for editors and do not affect output.
 `gspc schema --authoring` lists these keys under `authoring.component`.
 
-A whole string such as `"$title"` is
-replaced by the corresponding argument, preserving its JSON type. Strings that
-do not start with `$` also support textual substitution, for example
-`"Reading: $value"`; non-string arguments become JSON text in this form. A string
-starting with `$` is treated as one complete parameter reference, not as a
-prefix followed by a template suffix. Substitution does not evaluate arithmetic
-expressions.
+A whole `"$title"` or `"${title}"` preserves the argument's JSON type. Within a
+longer string, use `"Reading: $value"` or `"${id}_badge"` to insert the value
+as text. Braces separate the parameter name from adjacent characters.
 
-Instantiate a definition with `use`. The use site can override `name`, `x`, `y`
-and either `parent` or `parent_name` on the root. Named parents can be declared
-later in the scene. Other use-site fields must be declared parameters and used
-explicitly by the definition. A child's numeric `parent` inside the definition
-is a local object index; omitted parents attach to the definition's root.
-`parent_name` references scene-wide names. Give each repeated instance distinct
-names for any exposed children, for example through required name parameters.
+Instantiate a definition with `use`. Instance `name`, `x`, `y` and either
+`parent` or `parent_name` override the root, even when the definition also
+uses them as parameters. You can also set `w`, `h`, `hidden`, `dynamic`,
+`grow` and margins on the root. If the definition declares one of these
+additional fields as a parameter, it controls where that value is used.
 
-Definitions can contain ordinary widgets and built-in composites such as
-TabView, Dropdown, Keyboard and MsgBox. Their generated controls participate in
-the same event and overlay paths as directly authored controls. Nested `use`
-inside a definition is diagnosed; combine definitions at scene level or flatten
-shared subtrees. Scene-level `styles` and root font defaults remain available.
-Asset paths resolve relative to the scene, not to the component definition file.
+A child's numeric `parent` is local to the definition. Omitting it attaches
+the child to the root. A `parent_name` refers to a scene-wide name and may
+refer to a later object. Give exposed children distinct names when repeating
+an instance, for example `"${id}_badge"`.
+
+Definitions can contain ordinary widgets, built-in composites and other
+component instances. The compiler expands up to eight levels of `use` and
+reports an error for cycles or deeper nesting. Scene styles and root font
+defaults apply throughout. Asset paths are relative to the scene file.
+When upgrading an existing project, use the [matching compiler and runtime](../reference/compatibility.md).
 
 The [component patterns example](../../../examples/usage/component_patterns/README.md)
 provides settings rows, icon buttons and badges. These are editable project
@@ -253,6 +245,50 @@ the object array. Runtime setters do not reflow siblings. Existing non-wrapped
 row/column scenes remain unchanged when these new fields are not used. Move the
 enclosing group when the compiled arrangement should move together.
 
+For runtime stacking, set `"dynamic_reflow": true` on a named, unwrapped row or
+column with `align_main: "start"` (the default). Give each direct child a name
+and a fixed or bounded size along the layout axis. Once the render task has
+applied visibility or size changes, call `gsp_<stem>_<container>_reflow(gsp)`
+to pack the children using those committed values. To scroll, call
+`_reflow_ex(gsp, offset, &content_size)`. The returned extent includes padding,
+margins and gaps. Visible children that scroll outside the viewport still count.
+
+To reflow in the same callback that queues a setter, pass the intended values
+in direct-child declaration order. This example packs the second child of
+`stack` immediately after the callback queues a request to hide the first.
+
+```c
+const bool visible[] = {false, true};
+return gsp_main_stack_reflow_layout(gsp, visible, NULL, 0, NULL);
+```
+
+The third argument can supply the intended main-axis size for each child in
+pixels. A zero entry uses that child's committed size. Passing `NULL` for
+either array uses committed or fixed values for that field. Reflow checks
+all positions before submitting them. If a position setter fails during
+submission, earlier child updates may already be queued. Retry the reflow
+once the reported error is resolved.
+
+For drag scrolling on a column named `stack` in scene `main`, add
+`"scroll": "vertical"` alongside `"dynamic_reflow": true`. Initialize the
+generated context after starting the UI, then attach it to receive pointer samples.
+
+```c
+static gsp_main_stack_scroll_t scroll;
+esp_err_t err = gsp_main_stack_scroll_reflow(gsp, &scroll, NULL, NULL);
+if (err != ESP_OK) return err;
+return gsp_main_stack_scroll_attach(gsp, &scroll);
+```
+
+`_scroll_to` clamps the offset to the content extent. Subsequent
+`_scroll_reflow` calls reuse the last successful visibility or size overrides
+for each array passed as `NULL`. On failure the context keeps the previous
+layout values. Retry after resolving the error. Each GSP handle has one
+pointer observer. For several scroll regions, register one observer and
+route samples to the appropriate `_scroll_on_pointer`. Before freeing a
+context, clear or replace the observer and call `esp_gsp_flush()` successfully
+from the application task, or stop the runtime successfully.
+
 An expanded composite used as a direct Grid/Wrap child may move when its root
 keeps its authored size. If layout would change the expanded root's actual
 `w`/`h`, compilation reports a diagnostic because the composite's internal
@@ -362,10 +398,13 @@ to the complete visible text block, including empty rows. `auto` keeps
 single-line text centered and multiline text top-aligned. The values are applied
 at compile time and add no runtime text-layout work.
 
-Non-default spacing or vertical alignment requires unbound scene text, `input`
-disabled and literal `w/h`. Text bindings, input fields, template text and
+Non-default spacing or vertical alignment requires unbound scene text, both
+`input` and `text_wrap` disabled, and literal `w/h`. Text bindings, input fields, template text and
 bounded dynamic `w/h` reject these non-default values. Color and visibility
 bindings remain available.
+
+For text updated by the application, set `text_wrap: true` to align each line or
+show an ellipsis on the last visible line. See [Label](../components/label.md) for the layout options.
 
 ## Images
 
@@ -459,6 +498,9 @@ cover only simultaneously active controls and recycled rows/cells.
 
 ## Validate
 
+Look up a widget's fields in the [widget library](../components/index.md).
+The [scene Schema](../reference/scene.schema.json) lists field types and accepted values in JSON.
+
 Prefer the owning ESP-IDF build because it applies the actual bundle options,
 target profile and Kconfig limits:
 
@@ -497,10 +539,15 @@ corresponding generated scene-property API.
 
 ## Declaring runtime controls
 
-For C-side visibility of an ordinary visible object, declare `bind: "eye_visible"`
-with `bind_target: "visible"`. Declare a text Bind for mutable text. Value controls,
-bounded dynamic fields and template slots also generate their corresponding APIs,
-with no additional Bind declaration. Static objects can omit bindings.
+On a named label, `"bind": "caption", "dynamic": ["text", "color"]` keeps
+the public text binding `GSP_BIND_CAPTION` and adds a separate color setter.
+Raw bind numbers can change when the scene changes. Use the generated header
+that matches the bundle.
+Use `bind_target` to select a different property for a public bind, for example
+`"bind": "eye_visible", "bind_target": "visible"`. Value controls, bounded
+dynamic fields and template slots generate their own APIs. Check a declaration
+with `gspc diagnose scene.json` and list its generated setters with
+`gspc api scene.json`.
 
 A named object with `hidden: true` retains its initial hidden state, visibility API
 and required glyphs. An unnamed static hidden subtree without visibility bindings

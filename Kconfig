@@ -98,8 +98,8 @@ config ESP_GSP_MAX_TIMERS
     default 8
     range 1 32
     help
-        Maximum simultaneous application timers. Registration returns
-        ESP_GSP_ERR_LIMIT_EXCEEDED when this capacity is exhausted.
+        Maximum simultaneous application timers. esp_gsp_timer_create()
+        returns NULL when this capacity is exhausted.
 
 config ESP_GSP_MAX_WIDGETS
     int "Maximum simultaneous template-widget instances"
@@ -218,6 +218,35 @@ config ESP_GSP_TEXT_SLOTS
         reserves at least that many slots; each slot starts with about 386
         bytes of inline run storage and grows on demand.
 
+config ESP_GSP_S3_DIRECT_SCRATCH
+    bool "Stage layered RGB565 DIRECT redraws in internal RAM"
+    depends on IDF_TARGET_ESP32S3 && SPIRAM && !HEAP_ABORT_WHEN_ALLOCATION_FAILS
+    default n
+    help
+        Use up to 16 KiB of internal RAM while rendering a frame with layered
+        images into a PSRAM framebuffer. The buffer is allocated on demand
+        and released after the frame. Low-memory frames use ordinary DIRECT
+        rendering. Partitioned displays continue to use their draw buffers.
+
+config ESP_GSP_TEXT_STORAGE_PSRAM
+    bool "Prefer PSRAM for retained text storage"
+    default n
+    depends on SPIRAM
+    help
+        Prefer PSRAM for the dynamic-text slot pool, its grown glyph runs,
+        and static Dropdown captions prepared for those slots. Fall back to
+        the default allocator if PSRAM cannot satisfy the allocation.
+
+        This firmware-wide policy is resolved by the consuming project for
+        both source and prebuilt components. It keeps the existing inline
+        text capacity and initialization-time reservation. It does not move
+        List row buffers, dynamic Dropdown option packages, cursor/keyboard
+        strings or queued command copies.
+
+        Use when internal SRAM is constrained and the text-update latency
+        tradeoff has been measured. The fallback is not a hard SRAM limit.
+        Leave disabled to retain ordinary malloc/calloc placement.
+
 config ESP_GSP_DEFAULT_DYNAMIC_IMAGE_SLOTS
     int "Dynamic image capacity (0 = automatic)"
     default 0
@@ -321,6 +350,13 @@ config ESP_GSP_ENABLE_VECTOR
         GSP_ERR_UNSUPPORTED, and the render task no longer reserves the
         vector stack headroom. Raster images and fonts are unaffected.
 
+config ESP_GSP_ENABLE_IMAGE_WARP
+    bool "Link raster warp grids and image-local alpha masks"
+    default y
+    help
+        Retain the scanline sampler for RGB565 and RGB888 raster grids and
+        masks. Bundle-based runtime specialization can select it automatically.
+
 config ESP_GSP_ENABLE_PROCEDURAL
     bool "Link procedural effects"
     default y
@@ -332,6 +368,19 @@ config ESP_GSP_ENABLE_PROCEDURAL
         Disabling keeps those effects out of the firmware image. A scene
         that uses one is then refused at load with GSP_ERR_UNSUPPORTED.
         Scenes without procedural commands are unaffected.
+
+config ESP_GSP_ENABLE_RGB888
+    bool "Link the RGB888 (24-bit) renderer kernel"
+    default y
+    help
+        Build-time link capability, not a runtime switch. Keep it enabled to
+        render native 24-bit RGB888 scenes and surfaces.
+
+        Disabling removes the RGB888 C and PIE SIMD renderer kernels from the
+        firmware image (saving ~20 KiB Flash on RGB565-only products), for
+        source checkouts and prebuilt archives alike. Attempting to draw an
+        RGB888 surface without this kernel returns GSP_ERR_UNSUPPORTED.
+        RGB565 rendering is unaffected.
 
 endmenu
 
@@ -664,8 +713,9 @@ config ESP_GSP_ACTIVE_TICK_MS
     default 10
     range 1 1000
     help
-        Loop cadence while a finger, animation or scroll momentum keeps the
-        UI active. Lower values improve temporal resolution at higher CPU cost.
+        Loop cadence for touch tracking, continuous UI motion and legacy EAF
+        playback. Compiled media alone can use source frame deadlines when
+        touch polling is unnecessary. Timers and input can wake the loop earlier.
 
 config ESP_GSP_IDLE_POLL_MS
     int "Default idle application poll in milliseconds"
@@ -681,10 +731,10 @@ config ESP_GSP_POINTER_POLL_MS
     default 33
     range 1 1000
     help
-        Polling touch integrations use this interval while the UI is otherwise
-        idle. Once input or animation is active, ESP_GSP_ACTIVE_TICK_MS drives
-        the shared UI service loop. Interrupt-driven touch wakes the loop
-        directly and does not read without a fresh interrupt.
+        Polling touch uses this interval while idle and the active tick during
+        animation or interaction. Interrupt-driven touch wakes the loop directly
+        and uses this interval to retry unread interrupt samples. With no
+        pending sample, interrupt-driven touch uses the application idle interval.
 
 config ESP_GSP_TOUCH_RELEASE_CONFIRM_POLLS
     int "Empty touch polls required to confirm release"

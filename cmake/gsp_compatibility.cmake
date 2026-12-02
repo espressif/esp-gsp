@@ -45,6 +45,24 @@ function(esp_gsp_validate_gspc_compatibility compatibility_json)
         set(animation_deflate 0)
     endif()
     set_property(GLOBAL PROPERTY ESP_GSPC_ANIMATION_DEFLATE "${animation_deflate}")
+    string(JSON font_a8_rle ERROR_VARIABLE font_a8_rle_error GET
+        "${compatibility_json}" compiler_features font_a8_rle)
+    if(font_a8_rle_error)
+        set(font_a8_rle 0)
+    endif()
+    set_property(GLOBAL PROPERTY ESP_GSPC_FONT_A8_RLE "${font_a8_rle}")
+    string(JSON bundle_byte_budget ERROR_VARIABLE bundle_byte_budget_error GET
+        "${compatibility_json}" compiler_features bundle_byte_budget)
+    if(bundle_byte_budget_error)
+        set(bundle_byte_budget 0)
+    endif()
+    set_property(GLOBAL PROPERTY ESP_GSPC_BUNDLE_BYTE_BUDGET "${bundle_byte_budget}")
+    string(JSON cli_resource_overrides ERROR_VARIABLE cli_resource_overrides_error GET
+        "${compatibility_json}" compiler_features cli_resource_overrides)
+    if(cli_resource_overrides_error)
+        set(cli_resource_overrides 0)
+    endif()
+    set_property(GLOBAL PROPERTY ESP_GSPC_CLI_RESOURCE_OVERRIDES "${cli_resource_overrides}")
     # Functions are global, but the first includer's directory variables are
     # not. Load the generated values in this call's scope as well.
     include("${CMAKE_CURRENT_FUNCTION_LIST_DIR}/gsp_compatibility_contract.cmake")

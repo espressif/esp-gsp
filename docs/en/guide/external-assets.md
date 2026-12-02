@@ -4,6 +4,7 @@ Keep firmware assets on `gsp_add_bundle()` and export large raster assets to a
 mounted filesystem. Both reuse preprocessing/codecs; devices do not parse GIF/APNG
 or composite their original frames. Packages load by image/frame, not as a whole
 RAM copy. Startup/fallback pictures can remain embedded.
+To change the layout or controls, [load a complete UI bundle](lifecycle.md#load-a-ui-bundle-independently-of-firmware).
 
 ## Minimal integration
 

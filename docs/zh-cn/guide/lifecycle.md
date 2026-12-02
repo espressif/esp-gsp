@@ -10,10 +10,7 @@
 4. 用 `esp_gsp_on_event()` 配合生成的事件判断函数。
 5. 只有生成对象 API 不覆盖数据驱动需求时，才使用通用图片、Canvas、集合或导航 API。
 
-Bind、稳定 Key/Property 和原始 Widget/Template API 用于兼容、编辑器或通用桥接，
-不是另一套应用启动方式。独立交付的 UI 包可用 `DEPLOYABLE` 打包，再通过
-`esp_gsp_deployable_bundle_open()` 与 `esp_gsp_deployable_bundle_make_config()`
-进入同一运行时。
+Bind、稳定 Key/Property 和原始 Widget/Template API 可用于兼容已有应用、编写编辑器或通用桥接。
 
 ## 启动顺序
 
@@ -26,14 +23,39 @@ Bind、稳定 Key/Property 和原始 Widget/Template API 用于兼容、编辑�
 若绑定、事件或定时器必须在首帧前就绪，使用
 `esp_gsp_esp_lcd_start_prepared()` 的准备回调完成初始化。
 
+## 独立于固件加载整套 UI
+
+首次在 ESP32-P4、ESP32-S3 或 ESP32-S31 显示板上通过 USB 推送界面，请从[真机热重载示例](../../../examples/usage/device_live_reload/README_zh.md)开始。
+
+固件支持加载独立 UI 包后，修改布局、样式或声明式动效只需重新打包场景并交付新包。新增原生 C 回调仍需编译固件。
+在仓库根目录运行以下命令，可以为 ESP32-P4 RGB565 屏打包 1024×600 的 Hello World 场景。
+
+```sh
+gspc pack examples/usage/hello_world/scenes/hello_1024.json \
+  --profile config/profiles/esp32p4_rgb565.yaml --deployable -o hello.gspb
+```
+
+1. 将 `hello.gspb` 交给设备应用。由应用实现 USB 接收或存储读取，并按需选择 Flash 分区、认证和回滚策略。
+2. 包含头文件 `esp_gsp_deployable.h`，将完整的包放在 64 字节对齐的缓冲区，调用
+   `esp_gsp_deployable_bundle_open(data, size, true, &bundle)` 校验 CRC，再用
+   `esp_gsp_deployable_bundle_make_config(bundle, &config)` 生成 `esp_gsp_esp_lcd_start()` 所需的配置。
+3. UI 存活期间保持缓冲区内容不变、包句柄有效。UI 销毁后，先调用
+   `esp_gsp_deployable_bundle_close(bundle)`，再释放缓冲区。
+
+要让新版 UI 继续触发同一个 C 回调，保留场景中填写的回调名称，用
+`esp_gsp_deployable_bundle_action_key()` 将各场景的动作 ID 映射到该名称对应的稳定键。
+
+要在已有 LCD 会话中替换临时 UI，新包的逻辑宽高和像素格式须与显示配置一致。
+使用 `esp_gsp_esp_lcd_replace_on_session_prepared_ex()`，根据会话结果判断何时可以释放旧包。
+详见[挂起、替换与恢复](#挂起与临时应用)。
+
 ## 配置生命周期
 
 `gsp_<symbol>_config()` 会写入 `struct_size`、Bundle 和生成目录。手工构造配置时从
 `ESP_GSP_CONFIG_INIT()` 开始；LCD 配置从 `ESP_GSP_ESP_LCD_CONFIG_INIT()` 开始。
 
-Bundle 字节、组件目录、可选轮廓字体字节、借用的字体目录及其底层字体数据必须至少存活到
-`esp_gsp_stop()` 成功。Deployable 路径还要求调用方拥有的 GSPB 字节和
-`esp_gsp_deployable_bundle_t` 在停止前有效；先停止 UI，再关闭 Deployable Handle。
+在 UI 的整个生命周期内，保持 Bundle 字节、组件目录、可选轮廓字体字节、借用的字体目录及其底层数据有效。
+独立启动的 UI 须等到 `esp_gsp_stop()` 成功返回后才能释放这些资源。
 
 编译后的 Bundle 字节应保持不可变。同一次加载可以复用场景、共享内嵌图片及字体已经通过的
 CRC 校验结果，但仍执行结构和边界检查。校验结果不跨 UI 实例保留，外部字体目录
@@ -130,7 +152,8 @@ Canvas、列表数据源和回调上下文同样遵守各自的绑定生命周�
 保存 Pause Token，通过 `esp_gsp_esp_lcd_resume_paused()` 恢复原应用；保留 Hub 会话中的
 临时应用也使用同一路径。
 
-pause 返回 `ESP_ERR_NOT_FINISHED` 时，表示回滚恢复失败，`out_pause` 会返回可用于
+pause 返回 `ESP_ERR_TIMEOUT` 时，可以继续使用原 UI，`out_pause` 为 NULL。
+返回 `ESP_ERR_NOT_FINISHED` 时，表示回滚恢复失败，`out_pause` 会返回可用于
 重试 `resume_paused()` 的有效 Token。这不代表显示交接已经就绪：传输／呈现栅栏可能
 仍未完成，不能把显示交给另一个生产者。其他 pause 错误不转交 Token。
 resume 失败时原应用和 Token 继续保留，供再次恢复；只有成功才消费 Token。
@@ -211,3 +234,55 @@ Session 仅在恢复或销毁成功时消费。销毁失败后只继续重试销
 
 用[目标帧更新回执](update-receipts.md)区分已接受、已应用、已渲染、已传输和硬件确认。
 应用自有任务的静态栈核算见[编译器栈证据](stack-usage.md)。
+
+## 组件时间线
+
+在场景根节点用 `timelines` 为命名组件编写关键帧。大于零的 `duration_ms`
+用于动画。省略时长或设为零时，各轨道用 `value` 定义立即应用的姿态。
+
+```json
+{
+  "timelines": {
+    "tilt": {
+      "duration_ms": 300,
+      "tracks": [
+        {"target": "needle", "property": "rotation",
+         "keyframes": [{"time_ms": 0, "value": 0}, {"time_ms": 300, "value": 30}]}
+      ]
+    }
+  }
+}
+```
+
+给可交互对象的 `events` 添加
+`{"event":"click","action":"timeline_play","timeline":"tilt"}` 即可触发。
+也可以用 `timeline_pause`、`timeline_resume` 和 `timeline_stop` 控制播放，
+或用 `timeline_seek` 和 `position_ms` 定位到指定毫秒并保持该姿态。
+C 应用可直接调用编译生成的 `<scene>_actions.h` 时间线函数。
+
+`additive: true` 的关键帧记录相对偏移，适用于在现有姿态上叠加呼吸或轻微抖动。
+用 `blend_ms` 平滑切换片段，用轨道的 `spring` 设置回弹。
+位图和 SVG 组件使用相同的时间线接口。
+
+## 关节与时间线
+
+时间线以角度（度）编写关节旋转，C 组件接口以 0.1° 为单位。骨架驱动的图层
+`x`、`y` 和 `rotation` 可用于读取最终姿态。写入时选择关节，独立的透明度和
+矢量形变仍可写在图层上。编译生成的 `*.api.json` 用 `timeline_writable` 标明属性能否由时间线写入，
+受关节驱动的属性还会在 `derived_from_joint` 中列出对应关节名。
+
+需要两段关节的末端跟随目标时，可在 `rigs` 中声明 `ik_chains`，
+再调用生成的 `reach` 和 `release` 函数。完整示例见[参数化动效](../../../examples/usage/motion/README.md)。
+
+定位时间线会立即采样轨道指定的关节角度。其他关节弹簧、IK 和注视控制器继续按原节奏运行，单独驱动口型或外观不会重置它们。
+
+`couple` 读取本帧已提交的局部旋转输入，采样发生在约束、IK 和关节弹簧之前。
+这支持同帧双向联动。需要继承父关节求解后的世界变换时使用 `parent`。
+
+运行 `gspc bundle-info ui.gspb --format json`，各场景的 `motion` 列出轨道、
+关键帧、弹簧轨道、关节、可用 IK 父子对和约束条数。包级 `motion_capacity` 给出一个
+UI 实例保留的元素数，各缓冲区分别取所有场景中的最大值。纯静态包的容量均为零。每个片段（含静态姿态）
+占一个播放槽。任一场景使用轨道弹簧时，其查找表按最大轨道数分配。FK 更新槽按
+实际输出属性数分配。每个可用的父子对可由 C API 动态启用一个 IK 控制器，上限为八个。
+每个关节内含一个弹簧状态，每个 IK 或视线控制器内含两个。关键帧和约束直接读取包内
+数据。换算字节数时以目标构建的类型大小和对齐为准。

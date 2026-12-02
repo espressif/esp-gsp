@@ -25,7 +25,15 @@ gsp_sim_host \
 
 内容会编译进场景，可接收指针操作，也可使用绑定或生成的运行时 setter。
 
-静态文字保留 LF、CRLF 和空行，行高由字体度量决定。动态多行文字使用 `text_align: left` 和 `overflow: clip`，盒高至少容纳两个实际字体行高。可先运行 `gspc diagnose scene.json`；对齐和溢出问题会定位到相应字段，盒高不足时会报告所需像素数。
+静态文字保留 LF、CRLF 和空行，行高由字体度量决定。默认情况下，动态多行文字使用 `text_align: left` 和 `overflow: clip`，盒高至少容纳两个实际字体行高。可先运行 `gspc diagnose scene.json`；对齐和溢出问题会定位到相应字段，盒高不足时会报告所需像素数。
+
+设置 `text_wrap: true` 可显式启用顶部对齐的多行排版，逐行支持
+`text_align: left`、`center` 和 `right`。自动折行消耗的分隔空格不计入对齐宽度。
+设置 `overflow: ellipsis` 后，如果还有下一行，或最后一行的单个字形宽于文本框，
+最后可见行以 U+2026（`…`）结尾。文本框只显示完整的字体行。显式设置 `font_charset` 时应加入 `…`；缺少该字形或盒宽不足以
+放下省略号时，保持多行裁切。绑定标签、widget 和 List 行的编译默认值与运行时更新
+使用相同排版。未开启 `text_wrap` 时保留原有规则。该选项需要编译器和运行时支持
+GSB 2.23，不能与 `input: true` 组合。
 
 在已烘焙字符集内修改文字不需要 FreeType。已知的运行时词汇可通过 `font_charset` 或 `font_charset_file` 加入；缺字回退需显式提供动态字体。含 CFF 轮廓的字体烘焙成 GFB 后不需要运行时 CFF 支持，使用该原始字体补字才需要。详见[字体路径与生命周期](../guide/external-assets.md#sd-字体)。
 
@@ -70,7 +78,7 @@ size_t gsp_label_docs_dynamic_image_slots(void)
 | `radius` | `int` | — | 默认 0; 0…65535 | 场景: 不支持; 模板: 不支持 | 圆角半径（像素） |
 | `text` | `string` | — | — | 是 | 静态文字内容（UTF-8） |
 | `text_align` | `enum` | — | `left`, `center`, `right` | — | 文字对齐方式 |
-| `overflow` | `enum` | — | 默认 clip; `clip`, `ellipsis` | — | 单行文字溢出方式 |
+| `overflow` | `enum` | — | 默认 clip; `clip`, `ellipsis` | — | 文字溢出方式。启用 text_wrap 后，省略号位于最后可见行 |
 | `font_size` | `int` | — | 1…255 | — | 单个对象的字体像素尺寸 |
 | `font_charset` | `string` | — | — | — | 运行时绑定文字可使用的字形；静态文字会自动加入 |
 | `bind` | `identifier` | — | — | — | 公开状态名称；生成 GSP_BIND_&lt;NAME&gt; |
@@ -102,6 +110,9 @@ size_t gsp_label_docs_dynamic_image_slots(void)
 | `margin_bottom` | `int` | — | 0…4096 | — | 自动布局 y 轴末尾外边距 |
 | `align_main` | `enum` | — | `start`, `center`, `end`, `space_between` | — | 自动布局主轴对齐方式 |
 | `align_cross` | `enum` | — | `start`, `center`, `end`, `stretch` | — | 自动布局交叉轴对齐方式 |
+| `dynamic_reflow` | `bool` | — | 默认 `false` | — | 将直接命名布局子对象自动提升为动态定位并生成 gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() 与 _scroll_attach/_scroll_reflow() 辅助函数 |
+| `scrollable` | `bool` | — | 默认 `false` | — | 在 dynamic_reflow 容器上启用内置拖拽滚动辅助函数（自动开启 clip_children: true） |
+| `scroll` | `enum` | — | 默认 none; `none`, `vertical`, `horizontal`, `auto` | — | 在 dynamic_reflow 容器上启用内置拖拽滚动的简写（自动开启 clip_children: true） |
 | `hidden` | `bool` | — | 默认 `false` | 是 | 初始隐藏（通过动作或 set_visible 显示） |
 | `opacity` | `int` | — | 默认 255; 0…255 | 场景: 不支持; 模板: 不支持 | 0–255 混合透明度 |
 | `bg_gradient` | `color` | — | — | — | 第二个渐变色标（与 bg_color 配合） |
@@ -130,7 +141,7 @@ size_t gsp_label_docs_dynamic_image_slots(void)
 | `animation_codec` | `enum` | — | `lossless`, `jpeg`, `hardware_jpeg` | — | 动画帧策略：无损增量帧、完整 JPEG 帧，或仅在目标具备硬件解码能力时使用 JPEG |
 | `svg_layout` | `enum` | — | `content`, `canvas` | — | SVG 部件定位：裁紧内容或保留原画布布局 |
 | `morph_to` | `path` | — | — | — | 路径结构和填充一致的 SVG 结束形状 |
-| `morph` | `int` | — | 0…100 | — | SVG 形变进度（百分比）；生成运行时设置接口 |
+| `morph` | `int` | — | 0…100 | — | SVG 形变或位图网格位移的插值进度，单位为百分比 |
 | `svg_element` | `string` | — | — | — | SVG 元素 ID；按绘制边界导入为独立图片 |
 | `tint` | `color` | — | — | — | SVG 轮廓颜色；生成运行时颜色设置接口 |
 | `image` | `path` | — | — | 是 | 图片、动图、视频（可选 FFmpeg）或编译 SVG 的文件路径 |
@@ -148,7 +159,7 @@ size_t gsp_label_docs_dynamic_image_slots(void)
 | `cache_policy` | `enum` | — | `mmap_direct`, `mmap`, `decode_lru`, `lru`, `preload` | — | 图片缓存策略：mmap_direct、decode_lru 或 preload |
 | `store_scale` | `number` | — | 0.05…1.0 | — | 编码时应用的预缩放比例 |
 | `max_fps` | `int` | — | 0…120 | — | 动画导入帧率上限；视频默认 30，显式 0 保留源时间戳 |
-| `fit` | `enum` | — | 默认 stretch; `stretch`, `fill`, `contain`, `cover` | — | 图片适配模式 |
+| `fit` | `enum` | — | 默认 stretch; `stretch`, `fill`, `contain`, `cover`, `native` | — | 图像适配方式，native 以原始像素大小居中绘制，并按旋转范围计算脏区 |
 | `position_x` | `number` | — | 默认 0.5; 0.0…1.0 | — | 图片适配的水平对齐位置 |
 | `position_y` | `number` | — | 默认 0.5; 0.0…1.0 | — | 图片适配的垂直对齐位置 |
 | `rotation` | `int` | — | 默认 0; -32768…32767 | 场景: 图片; 模板: 不支持 | 图片绕边界框中心顺时针旋转，支持源图透明度；超出边界框的部分会被裁剪 |
@@ -160,12 +171,14 @@ size_t gsp_label_docs_dynamic_image_slots(void)
 | `disabled_color` | `color` | — | 默认 #808080 | — | 禁用态覆盖颜色 |
 | `disabled_opacity` | `int` | — | 默认 112; 0…255 | — | 禁用态覆盖透明度 |
 | `bind_target` | `enum` | — | `visible`, `value`, `color`, `text`, `resource`, `data` | — | 显式绑定状态类型 |
+| `dynamic` | `string_list` | — | — | — | 运行时可变属性列表（如 text、color、visible、resource、x、y、w、h、opacity） |
 | `callback` | `identifier` | — | — | — | 应用回调名称；生成按场景区分的事件辅助函数 |
 | `events` | `action_list` | — | — | — | 输入绑定：[{event, action, ...}] |
 | `template` | `identifier` | — | — | — | 将此子树声明为渲染模板 |
 | `max_instances` | `int` | — | 1…65535 | — | 同时存活模板实例的最大数量；计入自动推导的资源池需求 |
 | `dynamic_color` | `bool` | — | — | — | 模板成员公开每实例独立颜色槽 |
 | `dynamic_image` | `bool` | — | — | — | 模板图片公开每实例独立资源槽 |
+| `text_wrap` | `bool` | — | 默认 `false` | — | 显式启用逐行对齐和末行省略的多行排版 |
 
 </details>
 

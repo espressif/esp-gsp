@@ -23,61 +23,14 @@
 
 static gsp_app_t *s_app;
 static bench_workload_t s_workload;
-static bool s_grid_ready;
-static bool s_messages_ready;
 static bool s_drawer_ready;
 static bool s_tab_ready;
 
-/* Visual fixtures, not a replacement for the board's measured drivers. */
-static gsp_err_t preview_grid_cell(esp_gsp_handle_t ui,
-                                   esp_gsp_grid_cell_t cell, uint32_t item,
-                                   void *user_ctx)
-{
-    (void)ui;
-    (void)cell;
-    (void)item;
-    (void)user_ctx;
-    return GSP_OK;
-}
-
-static uint32_t preview_message_count(void *user_ctx)
-{
-    (void)user_ctx;
-    return 16;
-}
-
-static bool preview_message_get(void *user_ctx, uint32_t index,
-                                esp_gsp_message_t *message)
-{
-    (void)user_ctx;
-    static const char *text[] = {
-        "Render pipeline ready.", "Images, layers and text share the scene.",
-        "Can history keep its anchor?", "Yes. Variable-height rows stay scrollable.",
-    };
-    if (message == NULL || index >= 16) {
-        return false;
-    }
-    *message = (esp_gsp_message_t) {
-        .id = index, .text = text[index % 4],
-        .direction = index % 2 ? ESP_GSP_MESSAGE_OUTGOING : ESP_GSP_MESSAGE_INCOMING,
-    };
-    return true;
-}
-
+/* The deployable simulator binds Grid and MessageList fixtures. */
 static void preview_components(esp_gsp_handle_t ui, void *user_ctx)
 {
     (void)user_ctx;
     bool visible = false;
-    if (!s_grid_ready && esp_gsp_get_visible(ui, GSP_BIND_P_GRID, &visible) == ESP_GSP_OK && visible) {
-        s_grid_ready = gsp_bench_bench_grid_bind(ui, preview_grid_cell, NULL) != ESP_GSP_GRID_NONE;
-    }
-    if (!s_messages_ready && esp_gsp_get_visible(ui, GSP_BIND_P_MESSAGES, &visible) == ESP_GSP_OK && visible) {
-        static const esp_gsp_message_source_t source = {
-            .struct_size = sizeof(esp_gsp_message_source_t),
-            .count = preview_message_count, .get = preview_message_get,
-        };
-        s_messages_ready = gsp_bench_bench_messages_bind(ui, &source) != ESP_GSP_LIST_NONE;
-    }
     if (!s_drawer_ready && esp_gsp_get_visible(ui, GSP_BIND_P_DRAWER, &visible) == ESP_GSP_OK && visible) {
         s_drawer_ready = esp_gsp_drawer_open(ui, GSP_OBJ_KEY_QUICK_DRAWER, false) == ESP_GSP_OK;
     }
@@ -110,8 +63,6 @@ void gsp_sim_application_reset(void)
     }
     memset(s_workload.vectors, 0, sizeof(s_workload.vectors));
     s_app = NULL;
-    s_grid_ready = false;
-    s_messages_ready = false;
     s_drawer_ready = false;
     s_tab_ready = false;
 }
@@ -156,15 +107,33 @@ void gsp_sim_application_setup(gsp_app_t *app)
         &s_workload,
         context->scene.color_profile ==
         GSP_FORMAT_COMMON_PIXEL_FORMAT_RGB888);
-    (void)esp_gsp_timer_create(gsp_app_handle(app), 1000,
-                               bench_workload_drive_tweens, &s_workload);
-    (void)esp_gsp_timer_create(gsp_app_handle(app), 16,
-                               bench_workload_drive_vectors, &s_workload);
-    (void)esp_gsp_timer_create(gsp_app_handle(app), 100,
-                               bench_workload_drive_eyes, &s_workload);
     const char *visual = getenv("GSP_BENCH_VISUAL_PREVIEW");
-    if (visual != NULL && visual[0] == '1') {
-        (void)esp_gsp_timer_create(gsp_app_handle(app), 16, preview_components, NULL);
+    const bool visual_enabled = visual != NULL && visual[0] == '1';
+    const struct {
+        uint32_t period_ms;
+        esp_gsp_timer_cb_t callback;
+        void *ctx;
+    } timer_setup[] = {
+        {1000, bench_workload_drive_tweens, &s_workload},
+        {16, bench_workload_drive_vectors, &s_workload},
+        {100, bench_workload_drive_eyes, &s_workload},
+        {16, preview_components, NULL}, /* Only for visual previews. */
+    };
+    void *timers[sizeof(timer_setup) / sizeof(timer_setup[0])];
+    const size_t timer_count = sizeof(timers) / sizeof(timers[0]) - (visual_enabled ? 0 : 1);
+    esp_gsp_handle_t ui = gsp_app_handle(app);
+    for (size_t index = 0; index < timer_count; ++index) {
+        timers[index] = esp_gsp_timer_create(ui, timer_setup[index].period_ms,
+                                             timer_setup[index].callback, timer_setup[index].ctx);
+        if (timers[index] == NULL) {
+            for (size_t previous = 0; previous < index; ++previous) {
+                esp_gsp_timer_delete(ui, timers[previous]);
+            }
+            fprintf(stderr, "gsp_sim: benchmark requires %zu available timer slots\n", timer_count);
+            return;
+        }
+    }
+    if (visual_enabled) {
         printf("gsp_sim: benchmark visual fixtures enabled (not hardware workload)\n");
     }
     printf("gsp_sim: benchmark tween workload enabled (%s)\n",

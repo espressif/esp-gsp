@@ -37,6 +37,70 @@ The report also shows the profile's internal / PSRAM allocation preferences. Whe
 
 Build-time checks cover known resource requirements. Runtime allocation failures report the requested memory and available heap. Use these diagnostics together with BSP buffer sizes to tune application budgets.
 
+## Resource-constrained products
+
+Prefer keeping automatic target-profile derivation and declaring budgets and
+optional font compression directly in `gsp_add_bundle()`. This works across
+ESP32-P4, S3, C3, C5 and C6 without copying a target-specific YAML profile.
+The values below are an example. Set the cache budget against the target's
+available heap. Explicit arguments override the corresponding values in a
+`PROFILE` YAML file. To select a locally built compiler, set
+`GSPC_EXECUTABLE`. Choose the compiler and runtime pair listed in the
+[compatibility table](../reference/compatibility.md).
+
+```cmake
+gsp_add_bundle(${COMPONENT_LIB}
+    SCENES "../scenes/home.json"
+    IMAGE_CACHE_BYTES 262144
+    BUNDLE_MAX_BYTES 1048576
+    STATIC_BAKE_MAX_BYTES 65536
+    FONT_CODEC a8_rle)
+```
+
+- `IMAGE_CACHE_BYTES` applies the same decoded image cache budget to both the
+  compiler and runtime.
+- `BUNDLE_MAX_BYTES` (`bundle_max_bytes` in a profile) caps the final GSPB,
+  including deduplicated assets, tables and alignment. The default is `0`
+  (unlimited). Over-budget builds fail with `GSPC-RS-BUNDLE-BUDGET`,
+  reporting the overflow, GFB/GRB/GSB totals and up to three of the largest
+  fonts and graphics. When externalizing fonts with `font-link`, the check
+  runs before externalization. Verify App/OTA partition headroom against
+  the final `.bin` separately.
+- `STATIC_BAKE_MAX_BYTES` (`static_bake_max_bytes` in a profile) caps per-scene
+  native static-bake tile bytes.
+- `FONT_CODEC a8_rle` (`font_codec: a8_rle` in a profile) opts in to lossless
+  compression for large fonts. GSPC emits GFB 1.3 only when a font saves at
+  least 1 KiB and roughly one eighth of its atlas payload; smaller fonts fall
+  back to GFB 1.2 A8 and retain their base A8 `asset_id` so external
+  `font-link` catalogs still deduplicate them. Compression keeps A8 fidelity
+  and allocates per-scene decode scratch sized to the scene's largest
+  compressed glyph, capped at 4 KiB. The default remains GFB 1.2 A8.
+- For offline builds or expert overrides, `config/profiles/esp32p4_rgb565_low_resource.yaml`
+  remains available (keep its relative `boards/esp32p4.capability.json` path
+  when copying). To reduce media size further, evaluate `codec: "size"` per
+  asset against image quality and decode costs.
+- Machine discovery and inspection: check `font_a8_rle`, `bundle_byte_budget`
+  and `cli_resource_overrides` in `gspc compatibility`, and inspect `storage`
+  (`gfb_bytes`, `grb_bytes`, `gsb_bytes`, `largest_items`) plus each font
+  member's `font_encoding`, `font_size_px` and `glyph_count` in
+  `gspc bundle-info app.gspb --format json`.
+
+After building the application once, use the generated compile context to
+check source edits and inspect the bundle budget from the command line:
+
+```sh
+gspc verify --context build/path/to/bundle_gsp.context.json --budget-flash 1048576
+```
+
+Use `gspc doctor <project> --build <build-dir>` to locate the context.
+`verify` checks the registered scenes in memory. Read the JSON `status` and
+`diagnostics` on standard output even when the command exits nonzero. On
+success the report includes storage by asset type, the largest resources and
+runtime slot requirements. If the context is missing or incompatible with the
+compiler, rebuild the owning target to regenerate it. The optional byte limit
+applies to this GSPB. Check partition fit against the final firmware or any
+separately delivered resource bundles.
+
 ## Limit static baking storage
 
 When static baking is enabled, an existing GSPC Profile can also set a per-scene native tile budget:
@@ -46,9 +110,14 @@ static_bake_min_commands: 8
 static_bake_max_bytes: 524288
 ```
 
-The limit covers aligned pixel data, not the complete Bundle. An omitted or zero limit preserves the existing behavior. GSPC bakes the longest eligible prefix within the budget and keeps the remaining draw commands. If even the minimum prefix does not fit, it keeps the original draw commands for that scene.
+The byte limit applies to aligned tile pixels. Omit it or set it to `0` for
+unlimited tile storage. GSPC can keep a solid background as a draw command and
+bake just the fixed decoration above it. Commands needed by runtime setters or
+input stay live. If too few eligible commands fit, GSPC keeps the original draws.
 
-A smaller budget can reduce Flash and PSRAM XIP payload while increasing runtime drawing work. Compare CPU and frame rate for the application.
+Compare the packed Bundle size with baking on and off. A small tile can save
+storage compared with a full-screen tile and still use more Flash than the
+original draw commands. Measure rendering time on the target to choose a budget.
 
 ## Specialize the runtime for an application
 
@@ -81,6 +150,7 @@ gsp_specialize_runtime(DYNAMIC_FEATURES jpeg png eaf)
 | `procedural` | Additional scenes containing procedural commands |
 | `anim_deflate` | Additional packages containing grouped DEFLATE animations, including GRB 1.7 and 1.8 |
 | `anim_spans` | Additional GRB 1.8 packages containing compiled span animations; also declare `anim_deflate` when their frames use grouped DEFLATE |
+| `image_warp` | Additional scenes with raster warp grids or image-local masks |
 
 Call once per project, after `idf_component_register()`. Omitting `DYNAMIC_FEATURES`
 selects `AUTO`, conservatively retaining all manually enabled features. `ALL`
@@ -107,7 +177,9 @@ and do not imply proportional reductions in caches, display buffers or task stac
 
 ## Display-present buffer budget
 
-ESP-GSP requires `esp_display_present ^1.1.2`. Its buffer policy is separate from GSP scene capacities. Present 1.1.0 introduced the automatic FB-repair and TE policy described here; 1.1.2 is the minimum for the current frame-synchronization and renderer-buffer fixes.
+`esp_display_present` manages display buffers separately from GSP scene capacities.
+ESP-GSP's `idf_component.yml` declares the supported version range. For a
+managed dependency, the application's `dependencies.lock` records the version in use.
 
 When multiple FreeRTOS cores are active and the memory policy permits, these modes can select two partition draw buffers. Eligible two-buffer paths can also create a copy worker (4 KiB stack plus task/queue overhead). The worker is started lazily; allocation failure falls back to synchronous copying. The extra buffer and a successfully created worker remain allocated while the presenter endpoint is configured — they are not per-frame scratch allocations.
 
@@ -160,9 +232,8 @@ ESP_ERROR_CHECK(esp_gsp_config_set(
 ## Reproducible configuration
 
 - Use `idf.py menuconfig` to explore settings and commit intentional defaults in `sdkconfig.defaults` plus target-specific `sdkconfig.defaults.<target>` fragments.
-- After changing defaults, validate a clean build so stale configuration is not mistaken for the new policy.
-- When a component needs an additional defaults fragment, pass it through the calling project's `GSP_KCONFIG_DEFAULTS` CMake variable.
-- Run `idf.py reconfigure` to inspect the active `sdkconfig` and confirm settings are in effect.
+- To add a product defaults file, put `set(SDKCONFIG_DEFAULTS "sdkconfig.defaults;product.defaults")` before `project()` in the top-level `CMakeLists.txt`. ESP-IDF reads the files in order, so the later file wins for shared defaults.
+- Values already set by the user in `sdkconfig` take precedence over defaults. To change one in the current project, use `idf.py menuconfig`. After `idf.py reconfigure`, check the effective value in `sdkconfig`.
 - Bundle instance counts can use AUTO, derived from JSON `max_instances`. Application-determined capacities and product policies are set through `esp_gsp_config_set()`.
 
-The exhaustive current settings, ranges, and prebuilt behavior are generated in the [Configuration reference](../reference/configuration.md) and explained in the [Kconfig guide](../reference/kconfig.md).
+See the generated [configuration options](../reference/configuration-options.md) for individual settings and ranges, the [configuration reference](../reference/configuration.md) for instance overrides and the [Kconfig guide](../reference/kconfig.md) for firmware-wide settings.

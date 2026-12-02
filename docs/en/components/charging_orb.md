@@ -141,6 +141,7 @@ These signatures come from the actual compiler output for this JSON.
 | `disabled_opacity` | `int` | — | default 112; 0…255 | — | disabled-state overlay opacity |
 | `bind` | `identifier` | — | — | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | `enum` | — | `visible`, `value`, `color`, `text`, `resource`, `data` | — | explicit bind state family |
+| `dynamic` | `string_list` | — | — | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | `identifier` | — | — | — | app callback name; generates scene-qualified event helpers |
 | `events` | `action_list` | — | — | — | input bindings: [{event, action, ...}] |
 | `runtime_style` | `bool` | — | default `false` | — | generate runtime appearance setters |

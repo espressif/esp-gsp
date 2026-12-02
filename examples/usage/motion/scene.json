@@ -1,0 +1,40 @@
+{
+  "screen": "motion", "w": 160, "h": 96, "screen_bg": "#182a37",
+  "objects": [
+    {"type": "image", "name": "left_eye", "x": 18, "y": 12, "w": 48, "h": 24,
+     "events": [{"event": "click", "action": "timeline_play", "timeline": "blink"}],
+     "image": "eye.png", "rotation_filter": "bilinear", "alpha_mask": "eye_mask.png", "morph": 0,
+     "warp_grid": {"preset": "turn_x", "strength": 7}},
+    {"type": "image", "name": "right_eye", "x": 94, "y": 12, "w": 48, "h": 24,
+     "events": [{"event": "click", "action": "timeline_play", "timeline": "blink"}],
+     "image": "eye.png", "rotation_filter": "bilinear", "alpha_mask": "eye_mask.png", "morph": 0,
+     "warp_grid": {"points": [[5,0], [6,0], [5,1], [6,1]]}},
+    {"type": "image", "name": "mouth", "x": 56, "y": 42, "w": 48, "h": 24,
+     "image": "mouth_closed.svg", "morph_to": "mouth_open.svg", "svg_element": "mouth", "morph": 0},
+    {"type": "container", "name": "indicator", "x": {"default": 16, "min": 16, "max": 130}, "y": 78, "w": 10, "h": 6},
+    {"type": "rect", "parent": 3, "w": 10, "h": 6, "bg_color": "#61dade"},
+    {"type": "rect", "name": "status", "x": 6, "y": 78, "w": 6, "h": 6, "bg_color": "#617489",
+     "bind": "status_color", "bind_target": "color"},
+    {"type": "image", "name": "left_lid", "x": 18, "y": 12, "w": 48, "h": 24,
+     "image": "lid_open.svg", "morph_to": "lid_closed.svg", "svg_element": "lid", "svg_layout": "canvas", "morph": 0},
+    {"type": "image", "name": "right_lid", "x": 94, "y": 12, "w": 48, "h": 24,
+     "image": "lid_open.svg", "morph_to": "lid_closed.svg", "svg_element": "lid", "svg_layout": "canvas", "morph": 0}
+  ],
+  "timelines": {
+    "gaze": {"duration_ms": 100, "tracks": [
+      {"target": "left_eye", "property": "morph", "keyframes": [{"time_ms": 0, "value": -100}, {"time_ms": 100, "value": 100}]},
+      {"target": "right_eye", "property": "morph", "keyframes": [{"time_ms": 0, "value": -100}, {"time_ms": 100, "value": 100}]}
+    ]},
+    "blink": {"duration_ms": 240, "loop_delay_ms": [2200, 4500], "tracks": [
+      {"target": "left_lid", "property": "morph", "keyframes": [{"time_ms": 0, "value": 0}, {"time_ms": 65, "value": 100}, {"time_ms": 95, "value": 100}, {"time_ms": 240, "value": 0}]},
+      {"target": "right_lid", "property": "morph", "keyframes": [{"time_ms": 0, "value": 0}, {"time_ms": 65, "value": 100}, {"time_ms": 95, "value": 100}, {"time_ms": 240, "value": 0}]}
+    ]},
+    "speech": {"duration_ms": 240, "tracks": [
+      {"target": "mouth", "property": "morph", "keyframes": [{"time_ms": 0, "value": 0}, {"time_ms": 100, "value": 24}, {"time_ms": 240, "value": 100}]},
+      {"target": "indicator", "property": "x", "keyframes": [{"time_ms": 0, "value": 16}, {"time_ms": 240, "value": 130}]}
+    ]},
+    "idle": {"tracks": [{"target": "status", "property": "color", "value": "#617489"}]},
+    "listening": {"tracks": [{"target": "status", "property": "color", "value": "#72dbb3"}]},
+    "speaking": {"tracks": [{"target": "status", "property": "color", "value": "#ffac73"}]}
+  }
+}

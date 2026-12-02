@@ -38,6 +38,13 @@ menu "Example HW Init"
             depends on IDF_TARGET_ESP32C3
     endchoice
 
+    config EXAMPLE_CO5300_REVISED_LCD_PINS
+        bool "Use revised Mosaico CO5300 clock and reset pins"
+        depends on EXAMPLE_LCD_INTERFACE_QSPI_CO5300
+        help
+            Select GPIO42 for QSPI clock and GPIO44 for LCD reset on revised
+            Mosaico boards. Earlier boards use these pins in reverse order.
+
     config EXAMPLE_LCD_FRAME_BUFFERS
         int "Native LCD frame buffers"
         depends on EXAMPLE_LCD_INTERFACE_MIPI_DSI || EXAMPLE_LCD_INTERFACE_RGB || EXAMPLE_LCD_INTERFACE_RGB24

@@ -17,8 +17,14 @@
 同一 Bundle 的场景通过 `gsp_add_bundle(SCENES ...)` 按顺序加入。
 用 `{"event": "click", "action": "goto", "scene": 1}` 切到 `SCENES`
 列表中的第二个场景，也可调用 `esp_gsp_goto_scene()`。`target` 和
-`target_name` 用于当前场景中的图层。横向场景滑动默认启用，可通过场景 `"swipe":
-false` 或 `esp_gsp_set_swipe_enabled()` 禁用。
+`target_name` 用于当前场景中的图层。横向场景滑动默认启用。`"swipe": false` 禁止从当前场景发起滑动。
+`"swipe_target": false` 让左右滑动都跳过当前场景。例如只通过按钮打开的设置页可同时
+设置两项，仍可通过 `goto` 或 `esp_gsp_goto_scene()` 进入。滑动沿 Bundle 顺序首尾
+循环，没有其他可滑入的场景时停在当前页。`esp_gsp_set_swipe_enabled()` 控制应用的场景滑动。
+UI 任务检测到滑动已禁用时，会取消尚未完成的切页手势。
+
+使用 `"swipe_target": false` 的场景会生成 GSB 2.27。请使用 GSPC 0.12.0 与
+ESP-GSP／模拟器 1.11.0，或支持该功能的更新配套版本。
 
 ## 视口组件
 

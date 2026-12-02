@@ -59,7 +59,7 @@ Maximum simultaneous application timers
 - Prebuilt component: configurable
 - JSON AUTO-derived: no
 
-Maximum simultaneous application timers. Registration returns ESP_GSP_ERR_LIMIT_EXCEEDED when this capacity is exhausted.
+Maximum simultaneous application timers. esp_gsp_timer_create() returns NULL when this capacity is exhausted.
 
 ### `CONFIG_ESP_GSP_MAX_WIDGETS`
 
@@ -582,7 +582,7 @@ Active render-loop tick in milliseconds
 - Prebuilt component: configurable
 - JSON AUTO-derived: no
 
-Loop cadence while a finger, animation or scroll momentum keeps the UI active. Lower values improve temporal resolution at higher CPU cost.
+Loop cadence for touch tracking, continuous UI motion and legacy EAF playback. Compiled media alone can use source frame deadlines when touch polling is unnecessary. Timers and input can wake the loop earlier.
 
 ### `CONFIG_ESP_GSP_IDLE_POLL_MS`
 
@@ -604,7 +604,7 @@ Idle touch discovery interval in milliseconds
 - Prebuilt component: configurable
 - JSON AUTO-derived: no
 
-Polling touch integrations use this interval while the UI is otherwise idle. Once input or animation is active, ESP_GSP_ACTIVE_TICK_MS drives the shared UI service loop. Interrupt-driven touch wakes the loop directly and does not read without a fresh interrupt.
+Polling touch uses this interval while idle and the active tick during animation or interaction. Interrupt-driven touch wakes the loop directly and uses this interval to retry unread interrupt samples. With no pending sample, interrupt-driven touch uses the application idle interval.
 
 ### `CONFIG_ESP_GSP_TOUCH_RELEASE_CONFIRM_POLLS`
 

@@ -1,6 +1,13 @@
 /* Generated at configure time from this template. */
 #include "sdkconfig.h"
 #include "gsp/gsp_config.h"
+#include <stdlib.h>
+
+#if defined(CONFIG_ESP_GSP_TEXT_STORAGE_PSRAM) && CONFIG_ESP_GSP_TEXT_STORAGE_PSRAM && \
+    defined(CONFIG_SPIRAM) && CONFIG_SPIRAM
+#include "esp_heap_caps.h"
+#define GSP_PROJECT_TEXT_STORAGE_PSRAM 1
+#endif
 
 static const esp_gsp_project_config_t s_project_config = {
     .schema_version = ESP_GSP_CONFIG_SCHEMA_VERSION,
@@ -443,5 +450,42 @@ uint32_t esp_gsp_project_tick_rate_hz(void)
     return CONFIG_FREERTOS_HZ;
 #else
     return 1000U;
+#endif
+}
+
+/* The actual L2 configuration belongs to the consuming P4 firmware. */
+#if CONFIG_IDF_TARGET_ESP32P4
+size_t gsp_esp_lcd_direct_band_bytes(void)
+{
+#if CONFIG_CACHE_L2_CACHE_SIZE >= 524288
+    return 128U * 1024U;
+#elif CONFIG_CACHE_L2_CACHE_SIZE >= 262144
+    return 96U * 1024U;
+#else
+    return 48U * 1024U;
+#endif
+}
+#endif
+
+/* Keep allocation policy in the consumer, not frozen into the core archive. */
+void *gsp_text_storage_alloc(size_t bytes)
+{
+#ifdef GSP_PROJECT_TEXT_STORAGE_PSRAM
+    return heap_caps_malloc_prefer(bytes, 2,
+                                   MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT,
+                                   MALLOC_CAP_DEFAULT);
+#else
+    return malloc(bytes);
+#endif
+}
+
+void *gsp_text_storage_calloc(size_t count, size_t bytes)
+{
+#ifdef GSP_PROJECT_TEXT_STORAGE_PSRAM
+    return heap_caps_calloc_prefer(count, bytes, 2,
+                                   MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT,
+                                   MALLOC_CAP_DEFAULT);
+#else
+    return calloc(count, bytes);
 #endif
 }

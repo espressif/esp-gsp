@@ -89,6 +89,22 @@ Rendering optimizations apply automatically, including native RGB888 image
 opacity. Evaluate frame production and display submission separately when
 comparing performance; no additional application API is required.
 
+When the presenter leases a DIRECT framebuffer in PSRAM, ESP32-P4 and
+ESP32-S31 draw eligible layered RGB565 and RGB888 regions in horizontal bands.
+P4 sizes the bands for its L2 cache. S31 uses up to 24 KiB of the existing
+framebuffer per band and needs no scratch allocation. Simple backgrounds
+and scenes with custom drawing, masks or warps use the ordinary DIRECT path.
+Panel-IO displays with onboard GRAM use the PARTITION contract and its draw
+buffers, including on chips with PSRAM.
+
+For an ESP32-S3 product that draws layered RGB565 images into a PSRAM DIRECT
+framebuffer, enable `CONFIG_ESP_GSP_S3_DIRECT_SCRATCH` to stage complex regions
+in internal RAM. Each frame borrows up to 16 KiB when needed and releases it
+after rendering. If internal RAM is scarce, the renderer draws directly into
+the framebuffer. Partitioned displays continue to use their draw buffers. If a
+product uses both modes, compare frame times in both modes on the final firmware
+with the option on and off.
+
 When ESP32-S31 executes instructions from PSRAM, the acceleration fence is
 placed in internal instruction memory to reduce cache contention. Its small
 internal-memory cost depends on link alignment; selection and synchronization

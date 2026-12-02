@@ -13,11 +13,14 @@ Engine throughput is not an optical measurement of panel refresh rate.
 ## Usage
 
 - [Hello world](usage/hello_world/README.md): bundle startup and generated C APIs.
+- [Device live reload](usage/device_live_reload/README.md) lets you push a changed
+  UI over native USB and keep the same touch callback on ESP32-P4, ESP32-S3 and ESP32-S31 display boards.
 - [Custom drawing](usage/custom_draw/README.md): native Canvas regions, tagged
   registration results, instance observers and overridable core notification hooks.
 - [Reusable project components](usage/component_patterns/README.md): compile-time
   component definitions, Grid/Wrap layout and generated application bindings.
 - [Widgets](usage/widgets/README.md): individual authored controls and components.
+- [Parameter-driven motion](usage/motion/README.md) animates a face from audio and gaze inputs.
 - [Effects](usage/effects/README.md): effects, image projections and minimal integration.
 - [External assets](usage/external_assets/README.md): mounted filesystems, asynchronous
   image loading, missing-media fallback and resource lifetime.

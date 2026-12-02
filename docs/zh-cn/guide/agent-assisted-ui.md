@@ -1,9 +1,30 @@
 # Agent 辅助 UI 开发
 
-ESP-GSP 提供一份可安装的编码 Agent Skill，用于把产品需求、参考图或现有设计转换为
-经过验证的场景 JSON 和生成式 C API 集成。Skill 使用应用实际选中的 GSPC 与
-ESP-GSP 版本，并读取对应的控件 Schema、API 参考和示例，也支持把现有 LVGL 场景迁移为
-原生 GSP 实现。
+使用工程选中的 GSPC，可以查询控件、检查场景，并找到应用要调用的 C 接口。以下命令也可直接在终端使用。
+
+## 按任务查找
+
+| 想做什么 | 从哪里开始 |
+|---|---|
+| 选择控件 | 浏览[控件库](../components/index.md)，或运行 `gspc cards --list` 查看类型和用途。 |
+| 用已选控件编写场景 | `gspc cards --brief --guide --resolve-aliases label button` 一次返回编写规则、对象片段、字段类型和枚举、动态字段、布局字段及 `doc_paths`。省略 `--brief` 可查看卡片所选字段的详细定义，`example_path` 指向完整场景。 |
+| 检查已有工程的场景 | 在工程根目录运行 `gspc doctor . --build build`，从 `contexts` 选取目标 Bundle 的 `observed` 路径。用 `gspc diagnose --context <路径>` 复用实际配置。单文件检查可用 `gspc diagnose scenes/main.json --format json`。两种用法默认都只报告诊断。 |
+| 判断 C 能否修改某个属性 | 运行 `gspc authoring scenes/main.json --object power --runtime-property color`（也支持 `x`/`y`/`w`/`h`/`opacity` 与颜色别名），查看对象的源位置和当前可用的 C setter。缺少 setter 时，`existing_binding` 说明现有绑定的用途；有可行的新增声明时，`suggestion.add` 给出经编译核对的字段。可加 `--context <路径>` 复用目标配置。 |
+| 从 C 更新命名控件 | 运行 `gspc api --context <路径> --name NAME` 查询对象或回调的 C 签名。没有构建上下文时，按目标 Bundle 的 `SCENES` 注册顺序传入实际选用的场景文件。若 `pc/` 下有 `sim_bridge` 工程，也可用 `python managed_components/espressif__esp-gsp/tools/sim_bridge/build.py --project pc --api [NAME...]` 查询这些签名。C 代码包含生成的 Bundle 头文件（默认为 `bundle_gsp.h`）。见[运行时与生成 API](runtime-api.md)。 |
+| 在电脑上试界面 | 只看布局、控件或声明式动作时可用[场景预览](../configuration/simulator-preview.md)。运行应用自己的 C 回调或定时器时，用 [sim_bridge](../../../tools/sim_bridge/README.md)（`run.py --scenario-schema` 可输出紧凑的场景格式速查）。 |
+| 在真机上预览布局、颜色或资源 | 沿用工程现有的上板流程。若当前固件已有兼容接收端，可按[USB 热推示例](../../../examples/usage/device_live_reload/README_zh.md)只打包并推送资源包。示例重启后恢复固件内置界面。 |
+| 交付重启后仍可用的界面 | 更新工程在启动时加载的资源。若资源包内置于应用，用更新后的资源和代码构建并烧录应用。重启开发板，确认界面及其交互。 |
+
+安装了 `jq` 时，可以单独查询某个字段的类型和允许值：
+
+```sh
+gspc cards label | jq '.cards[0].fields[] | select(.name == "text_wrap")'
+```
+
+`doc_paths` 指向组件包中的文档，源码仓库中的中文控件页位于 `docs/src/content/docs/zh-cn/components/<widget>.mdx`（英文路径省略 `zh-cn/`）。
+部分字段只在卡片的 `more_fields` 中列名，完整定义见对应的控件页或[编写参考](../reference/authoring.md)。
+
+查询时间线和骨骼属性时，打开构建生成的 `*.api.json`。`timeline_writable` 表示时间线能否驱动该属性，受关节驱动的属性还会在 `derived_from_joint` 中给出关节名。
 
 ## 安装 Skill
 
@@ -40,12 +61,11 @@ Skill 会读取这些与组件版本匹配的内容。未安装 Skill 时，也�
 构建受影响应用，通过真实输入核对状态，并说明尚未完成的部分。
 ```
 
-有原始素材和 LVGL 截图时一并提供；需要重新设计时，单独说明预期变化。缺少截图则保留
-视觉一致性未验证的结论；设备帧率与资源收益需要可比的实测数据。
+要还原原界面，请提供原始素材和需要保留的 LVGL 界面状态截图，并说明哪些地方要改。
+如需比较性能，在同一块板上用相同负载测量两个版本。
 
 Skill 的 `references/lvgl-migration.md` 说明语义差异和集成检查。源码 checkout 中的
-`examples/usage/design_reference` 提供教学对照与可选 LVGL 基线 Runner，
-不作为通用转换器或客户性能基准。
+`examples/usage/design_reference` 提供迁移示例，也可以运行对应的 LVGL 版本作对照。
 
 ## 提供有效需求
 
@@ -87,145 +107,30 @@ scenes/settings.json，包含亮度 Slider、Wi-Fi Toggle、语言 Dropdown 和�
 请在模拟器中复现、定位并修复，让一次触摸只触发起始页面。
 ```
 
-## Skill 会执行什么
+## 工程配置与场景诊断
 
-Skill 遵循与[推荐工程工作流](workflow.md)相同的职责模型：
+`doctor` 的 `build_contract` 包含目标、组件名称和源码路径。构建目录与当前工程或芯片不符时，可从
+`stale_reasons` 查看原因。Bundle 上下文为 `pending` 时先构建该 Bundle；修改 CMake、sdkconfig 或 Profile 后重新生成上下文。
+上下文诊断会同时检查注册的场景、共享资源和工程容量。常见报错和 `--fix` 的用法见[诊断说明](../configuration/troubleshooting.md#结构化修复建议)。
 
-1. 识别实际选中的组件、Target、GSPC、Bundle、场景和 BSP；
-2. 按需读取目标控件卡片、经过检查的示例和相关文档；尚未确定控件类型时，使用 `gspc cards --list` 查找；
-3. 布局和声明式行为放在 JSON，产品状态放在应用，面板行为放在 BSP；
-4. 通过目标配置下的 compile/preview 或所属构建验证修改，使用其诊断和 `suggestions`；只检查而不生成产物时使用 `gspc diagnose`，`gspc diagnose --fix` 会就地应用唯一确定的类型、字段名和取值修复，包括其他 UI 框架的命名和颜色写法。daemon 的 `diagnostics/pull` 默认只检查 Schema，`doctor/get` 声明支持后可使用 `level: "compile"` 检查资源和 Profile；
-5. 复用同次编译生成的 Bundle 头文件和 `*.api.json`，接入其中的 API，并构建应用修改；
-6. 界面或交互有改动时，通过模拟器检查，按需查找或构建工具，加载同一次编译生成的 `--api-json`；连接应用 Backend 时，状态写入与导航仍由 Backend 负责；
-7. 汇总修改内容、构建结果和预览情况。
+## 预览结果与交互
 
-对于交叠控件、弹层和几何变化，验证应包含交集、暴露边缘、弹窗空白区及裁剪边界的
-坐标点击。原生 runner 的 `tap` 支持完整回调序列断言，包括 `callbacks: []`；同时
-核对应用属性与当前场景。显隐、关闭和移动后重复检查，并查看截图中的视觉遮挡。见
-[原生场景测试](../../../tools/sim_bridge/README.md#repeatable-application-checks)。
-
-关注 compile 级 `GSPC-TEXT-CLIPPED` 信息，检查初始静态文字是否被自身文本框裁切；
-有意裁切仍然有效。Drawer/PageFlow 动画使用 runner 的 `wait_component` 核对目标值
-和静止状态。局部修改有已确认正确的 PNG 时，可选用截图的 `reference` 和
-`allow_changes` 检查修改范围之外的变化；比较时固定 Profile 和应用状态。
-
-按需求选择验收路径，覆盖相关输入边界、确认与取消、返回与重新进入、空数据与错误状态。
-runner 可选的 `checks`/`check` 标记会报告失败、未执行和未安排断言的验收项；
-声明的验收项尚未验证时，执行结果不能通过。`wait_keyboard_text` 可核对已关联键盘的
-空文本与 UTF-8 输入，保存和取消还需核对应用状态。
-
-输入、场景集合与已解析编译配置不变时，可复用成功构建或预览的诊断结果。
-
-CLI 诊断必须提供真实场景路径，或通过生成的 context 取得已注册场景集合。
-daemon 使用 `cards/list` 查询控件摘要，
-使用 `cards/get` 查询字段；`doctor/get` 包含与 CLI doctor 相同的编译器兼容性报告。
-
-调用 `compile/preview` 后，检查结果中的 `success`、`stale`、`inputIdentity`
-和 `artifactIdentity`；外层 `ok` 只表示请求已经处理。身份信息包含源码 JSON 的
-CRC32、字节数、绝对 root/path、编译选项 CRC32 和像素格式。源码身份不包含素材
-文件内容，仍须检查 Bundle/API sidecar 是否配套。编译失败时，只有同一 root、
-稳定场景路径和已解析编译选项才可回退旧 Bundle；它仅用于保留画面，不能作为新结果验收。
-匿名预览和二进制流预览不复用缓存 Bundle。`compile/previewProject` 要求项目已经
-open 或 update，按场景报告身份和成功状态，并保留失败场景的 dirty 状态。
-已解析编译选项变化，以及引用素材或组件变化，也会使旧预览失效。
-已打开项目返回空结果表示没有 dirty 场景，不能当作重新构建成功。
-
-编译器声明 `compiler_features.scene_inspection: 1` 时，可在原有 daemon 预览请求中
-添加 `inspect: {"name":"title"}`，按需查看源码、样式/组件与布局控制关系。
-`inspect: true` 列出节点和简短文字提示，`nodeId` 可选择匿名节点。修改前核对源码快照 CRC；
-检查结果描述初始布局，运行时命中仍需通过实际交互验证。
-CLI 的 `compile`/`pack --inspect --api-header ...` 会把同类说明附加到应用 API sidecar。
-
-修改导航或绘制层级后，用指针输入或组件导航 API 验证运行时中间帧，并覆盖动画未结束
-就反向的操作。检查父级裁剪和独立前景叠加。核查性能回归时还应比较
-[快照计数](runtime-api.md#拖拽快照诊断)，不能用最终截图正确证明优化路径已启用。
-Host 验证与物理屏幕、设备 FPS 验收应分别报告。
-
-已有 ESP-IDF 构建时，先运行 `gspc doctor <project> --build <build-dir>`。
-使用其中报告的 Target、组件和配置契约；如果找不到构建描述，应保持为未知，
-不能用 host 默认配置代替。
-
-源码 checkout 的目录名可以不同。使用 `build_contract.component.selected_names`
-取得实际 CMake 组件标识，使用 `component.paths` 确认对应目录。
-
-`build_contract.status` 区分 `unavailable`（未找到描述）、`invalid`（无效描述）、
-`incomplete`（必要信息缺失）、`stale`（项目或 Target 不一致）和
-`observed`（已读取构建元数据）。根据 `missing`、`stale_reasons` 处理报告的问题。
-显式 `--build` 仅选择指定构建目录。命令退出状态表示报告是否生成成功，
-配置和工具兼容性由所属工程的 ESP-IDF configure/build 校验。
-
-当所选编译器声明 `compiler_features.compile_context: 1` 时，应用 Bundle 生成后，
-`doctor.contexts` 会列出每个已注册 Bundle 的 `*.context.json`。选择与修改范围
-对应、状态为 `observed` 的上下文，然后运行：
-
-```sh
-gspc diagnose --context path/to/bundle_gsp.context.json
-```
-
-该命令复用实际注册的场景、目标 Profile、编解码与缓存选择，以及 slot 和项目容量
-限制，并检查共享资源。显式提供场景路径可缩小检查范围。daemon 编译方法和
-compile 级诊断也接受同一个 `context` 路径。无效上下文会明确失败，不会切换成
-host 默认配置；`pending` 上下文需要先构建所属 Bundle。上下文是生成的构建快照，
-修改 CMake、sdkconfig、Profile 或工具链设置后，应重新配置和构建。
-旧版兼容编译器仍可使用原有显式参数流程。
-
-[场景 JSON](scenes.md)解释编写结构，
-[运行时与生成 API](runtime-api.md)解释应用集成，
-[控件库](../components/index.md)覆盖当前支持的全部控件。
-卡片中的 `example` 是编写片段，不是完整场景；使用 `example_path` 和文档路径读取完整示例与字段参考。
-PageFlow/Drawer 自动化前先从 `capabilities` 确认组件运动支持，再使用
-`component_get_motion`、`wait_component(name, 可选 value, max_frames)` 或
-`component_event`；成功等待必须满足 idle，指定 `value` 时还需匹配目标值，超时返回 JSON-RPC 错误。
-编译得到的 bounds 只是初始布局元数据，不能当作运行时命中证明。
+- **场景来源。** daemon 的 `compile/preview` 通过 `success`、`stale`、`inputIdentity` 和 `artifactIdentity` 标明本次输入与实际展示的 Bundle。编译失败时，画面可能仍显示上一次成功结果。预览使用同一次编译的 Bundle 和 API 文件。
+- **布局与文字。** 编译器支持 `scene_inspection` 时，可通过 `inspect: {"name":"title"}` 查找初始位置由哪个对象或样式控制。编译级 `GSPC-TEXT-CLIPPED` 会指出初始静态文字的裁切。daemon 的 `diagnostics/pull` 可在 `doctor/get` 声明支持时选择 `level: "compile"`。
+- **点击与切页。** 用坐标点击检查重叠控件，可通过 `callbacks: []` 表达空白区域不应触发回调。用 `wait_component` 等待 Drawer 或 PageFlow 停稳，切页后用 `wait_scene` 观察当前页面。键盘读取、截图对比与输入断言见[原生场景测试](../../../tools/sim_bridge/README.md#repeatable-application-checks)。
 
 ## 选择预览路径
 
-只检查场景布局、声明式动作和控件交互时，使用[模拟器预览与测试](../configuration/simulator-preview.md)
-中的独立模拟器流程。它适合快速查看场景，但不会运行应用自己的 C 任务和产品状态逻辑。
-
-> **仅适用于编码 Agent：** 常规自动化测试优先使用 headless 模式。如果用户希望打开
-> 模拟器并亲自操作，应另开一个模拟器，并通过 `--input-mode browser-exclusive` 将控制权
-> 交给浏览器。除非用户明确要求可视化观察 Agent 的测试或调试过程，否则不要暴露 Agent
-> 自动化/调试实例的 WebUI；该页面看似可交互，却可能因自动化独占输入而拒绝用户操作。
-
-如果验收依赖应用 C 回调、定时器、动态集合或实时状态，优先使用组件自带的
-`sim_bridge`。它能在 PC 上运行可移植的应用 C 代码，并把界面交给模拟器渲染。
-ESP-GSP 组件已安装到工程后（例如执行 `idf.py reconfigure`），已有 PC 工程可从应用根目录运行：
+在已安装 ESP-GSP 组件、且提供 `pc/CMakeLists.txt` 的应用根目录运行：
 
 ```sh
 python -m pip install -U esp-gsp-tools
 python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py --project pc
 ```
 
-可以先用组件中的 `examples/usage/hello_world/pc` 或
-`examples/usage/sim_bridge_media/pc` 熟悉流程；将示例路径作为 `--project` 参数即可。
-源码 checkout 可直接使用当前组件的 `tools/sim_bridge/run.py`。完整要求、工具版本选择、
-PC HAL/mock 以及支持的 API 子集见[sim_bridge 使用说明](../../../tools/sim_bridge/README.md)。
-
-自动化时可为 runner 添加 `--headless --api-port 8266 --backend-port 8684
---input-mode api-exclusive`。runner 会加载配套 API sidecar，并报告实际会话地址和
-观察到的工具版本。不同会话使用不同端口；收到 `backend_spawned` 后，等待应用
-达到所需状态，再捕获渲染结果。有限时长检查可用 `--duration`，由 runner 等待
-Backend 完成并清理模拟器。
-
-需要重复验收输入与状态时，可传入 `--scenario pc/check.json`。该模式自动选择无界面
-渲染和 API 独占输入，执行命名点击、拖动、标量断言、回调等待与截图，再输出构建目录下
-独立的 `report.json` 路径。断言失败时保留实际观察结果，并以非零状态退出。
-场景格式与执行时限见[sim_bridge 使用说明](../../../tools/sim_bridge/README.md)；
-使用旧版组件时先检查 `run.py --help`。整个检查期间，应用状态仍由真实 C Backend 修改。
-切页后，先使用当前工具支持的 `wait_scene` 步骤等待目标页面，再读取该页控件；
-它观察实际页面状态，不会主动切页。
-
-sim_bridge 用于验证应用逻辑，不等同于 ESP-IDF 任务调度、外设、面板时序或设备性能验证。
-它运行的 API 子集和单线程 Backend 契约也应纳入检查。仍需构建目标工程，并按需要上板验收。
-
-## 检查生成结果
-
-检查源 JSON 和应用代码变更，重新构建以更新生成头文件和 Bundle。确认对象命名、
-回调响应、资源所有权和同时活跃对象的容量。先在模拟器中预览布局与交互，再按
-[显示集成](display.md)检查开发板上的运行效果。
-
-Skill 读取所选组件的 Schema、头文件和示例，并按提问语言选择说明与文档。
+浏览器可以操作由应用 C 代码驱动的界面。新工程可先[运行 Hello World 示例](../getting-started.md#在电脑上运行示例)。
+要重放操作，在命令后加 `--scenario pc/check.json`。[开关测试示例](../../../tools/sim_bridge/README.md#repeatable-application-checks)先检查回调和开关状态，再等滑块到位后截图。各步结果记录在 `report.json` 中。
+面板方向、触控映射和刷新时序见[显示集成](display.md)。
 
 ## 验收组合更新
 

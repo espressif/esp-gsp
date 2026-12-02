@@ -72,6 +72,8 @@ set(gsp_srcs
     "src/ui/esp_gsp_chart.c"
     "src/ui/esp_gsp_widget.c"
     "src/ui/esp_gsp_anim.c"
+    "src/ui/esp_gsp_timeline.c"
+    "src/ui/esp_gsp_rig.c"
     "src/ui/esp_gsp_text.c"
     "src/ui/esp_gsp_dropdown.c"
     "src/ui/esp_gsp_canvas.c"
@@ -95,10 +97,19 @@ set(gsp_srcs
     "src/renderer/gsp_render_effect.c"
     "src/runtime/gsp_transform.c"
     "src/renderer/kernel_rgb565/gsp_kernel_rgb565.c"
-    "src/renderer/kernel_rgb888/gsp_kernel_rgb888.c"
     "src/renderer/kernel_argb8888/gsp_kernel_argb8888.c"
     "src/renderer/gsp_gradient_cache.c"
     "src/renderer/gsp_edge_alpha.c")
+# The same S3 release archive serves projects with and without DIRECT staging.
+if(CONFIG_IDF_TARGET_ESP32S3 AND (ESP_GSP_BUILD_PREBUILT OR CONFIG_ESP_GSP_S3_DIRECT_SCRATCH))
+    list(APPEND gsp_srcs "src/backend/esp_lcd/gsp_esp_lcd_s3_direct.c")
+    if(CONFIG_COMPILER_LTO_LINKTIME)
+        # Leave the frame-region alias visible to --wrap at the final link.
+        # GCC can otherwise fold it into the ordinary transaction during LTO.
+        set_property(SOURCE "${CMAKE_CURRENT_LIST_DIR}/src/present/gsp_present_transaction.c"
+            APPEND PROPERTY COMPILE_OPTIONS -fno-lto)
+    endif()
+endif()
 set(gsp_priv_include_dirs
     "priv_include"
     "src/ui"
@@ -136,7 +147,7 @@ endif()
 # and procedural effects follow the same link contract: each is reached only
 # through a weak provider, so a disabled source build leaves the member out
 # and a prebuilt consumer leaves it unrooted.
-set(gsp_optional_members PNG EAF REFERENCE_RENDERER VECTOR PROCEDURAL ANIM_DEFLATE ANIM_SPANS)
+set(gsp_optional_members PNG EAF REFERENCE_RENDERER VECTOR PROCEDURAL ANIM_DEFLATE ANIM_SPANS IMAGE_WARP)
 set(gsp_PNG_provider gsp_codec_png_provider)
 set(gsp_PNG_srcs "src/codec/gsp_codec_png.c")
 set(gsp_EAF_provider gsp_anim_eaf_provider)
@@ -147,6 +158,8 @@ set(gsp_ANIM_SPANS_provider gsp_anim_spans_provider)
 set(gsp_ANIM_SPANS_srcs "src/runtime/gsp_anim_spans.c")
 set(gsp_REFERENCE_RENDERER_provider gsp_reference_provider)
 set(gsp_REFERENCE_RENDERER_srcs "src/renderer/reference/gsp_reference.c")
+set(gsp_IMAGE_WARP_provider gsp_image_warp_draw)
+set(gsp_IMAGE_WARP_srcs "src/renderer/gsp_image_warp.c")
 set(gsp_VECTOR_provider gsp_vector_provider)
 set(gsp_VECTOR_srcs "src/renderer/gsp_vector.c")
 set(gsp_PROCEDURAL_provider gsp_procedural_provider)
@@ -170,10 +183,23 @@ foreach(member IN LISTS gsp_optional_members)
     endif()
 endforeach()
 
+set(gsp_rgb888_enabled ON)
+if(DEFINED CONFIG_ESP_GSP_ENABLE_RGB888
+        AND NOT CONFIG_ESP_GSP_ENABLE_RGB888
+        AND NOT ESP_GSP_BUILD_PREBUILT)
+    set(gsp_rgb888_enabled OFF)
+endif()
+if(gsp_rgb888_enabled)
+    list(APPEND gsp_srcs "src/renderer/kernel_rgb888/gsp_kernel_rgb888.c")
+endif()
+
 if(CONFIG_SOC_CPU_HAS_PIE)
     list(APPEND gsp_srcs
-        "src/renderer/kernel_rgb565/gsp_kernel_rgb565_pie.S"
-        "src/renderer/kernel_rgb888/gsp_kernel_rgb888_pie.S")
+        "src/renderer/kernel_rgb565/gsp_kernel_rgb565_pie.S")
+    if(gsp_rgb888_enabled)
+        list(APPEND gsp_srcs
+            "src/renderer/kernel_rgb888/gsp_kernel_rgb888_pie.S")
+    endif()
 endif()
 if(CONFIG_SOC_SIMD_INSTRUCTION_SUPPORTED AND CONFIG_IDF_TARGET_ARCH_XTENSA)
     list(APPEND gsp_srcs
@@ -189,6 +215,26 @@ set(GSP_PREBUILT_LIB
 if(NOT ESP_GSP_BUILD_PREBUILT AND CONFIG_ESP_GSP_PREBUILT_COMPONENT
         AND NOT EXISTS "${GSP_PREBUILT_LIB}")
     message(FATAL_ERROR "ESP-GSP prebuilt library is missing: ${GSP_PREBUILT_LIB}")
+endif()
+if(NOT ESP_GSP_BUILD_PREBUILT AND CONFIG_ESP_GSP_PREBUILT_COMPONENT
+        AND CONFIG_ESP_GSP_TEXT_STORAGE_PSRAM)
+    # Older archives never call the consumer allocator; accepting the option
+    # with one of those archives would silently retain DEFAULT placement.
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GSP_PREBUILT_LIB}")
+    execute_process(COMMAND "${CMAKE_NM}" --undefined-only "${GSP_PREBUILT_LIB}"
+        RESULT_VARIABLE gsp_text_nm_result OUTPUT_VARIABLE gsp_text_imports
+        ERROR_VARIABLE gsp_text_nm_error)
+    if(NOT gsp_text_nm_result EQUAL 0)
+        message(FATAL_ERROR "Cannot inspect ESP-GSP text allocation support: ${gsp_text_nm_error}")
+    endif()
+    foreach(symbol IN ITEMS gsp_text_storage_alloc gsp_text_storage_calloc)
+        if(NOT gsp_text_imports MATCHES "[ \t]${symbol}[\r\n]")
+            message(FATAL_ERROR
+                "ESP_GSP_TEXT_STORAGE_PSRAM requires an updated ESP-GSP archive "
+                "with consumer text allocation support (${symbol} is missing). "
+                "Rebuild/update the prebuilt component or disable this option.")
+        endif()
+    endforeach()
 endif()
 if(ESP_GSP_BUILD_PREBUILT)
     # Release archives must be self-contained: consumption-side packages do
@@ -242,6 +288,13 @@ idf_component_register(
     PRIV_REQUIRES ${gsp_priv_requires}
 )
 
+if(CONFIG_IDF_TARGET_ESP32S3 AND CONFIG_ESP_GSP_S3_DIRECT_SCRATCH)
+    # Redirect only scene transactions. Require the wrapper so an older archive
+    # cannot silently accept the consumer's setting.
+    target_link_libraries(${COMPONENT_LIB} INTERFACE
+        "-Wl,--wrap=gsp_present_render_frame_regions,--require-defined=__wrap_gsp_present_render_frame_regions")
+endif()
+
 if(ESP_GSP_BUILD_PREBUILT OR gsp_use_prebuilt)
     # Keep the public touch adapter outside the release core archive while
     # linking it directly into the final firmware. An INTERFACE source avoids
@@ -261,7 +314,7 @@ configure_file(
 add_library(esp_gsp_project_config OBJECT "${gsp_project_config_source}"
     "${CMAKE_CURRENT_LIST_DIR}/adapters/esp_idf/esp_gsp_idf_dma2d.c"
     "${CMAKE_CURRENT_LIST_DIR}/adapters/esp_idf/esp_gsp_idf_ppa.c")
-target_link_libraries(esp_gsp_project_config PRIVATE idf::esp_driver_dma idf::esp_mm)
+target_link_libraries(esp_gsp_project_config PRIVATE idf::esp_driver_dma idf::esp_mm idf::heap)
 if(CONFIG_SOC_PPA_SUPPORTED)
     idf_component_get_property(gsp_ppa_dir esp_driver_ppa COMPONENT_DIR)
     set(gsp_ppa_header "${gsp_ppa_dir}/src/ppa_priv.h")
@@ -348,6 +401,14 @@ foreach(member IN LISTS gsp_optional_members)
             "CONFIG_ESP_GSP_ENABLE_${member}=n")
     endif()
 endforeach()
+
+if(gsp_rgb888_enabled)
+    target_link_libraries(${COMPONENT_LIB} INTERFACE
+        "-Wl,-u,gsp_kernel_rgb888_provider")
+else()
+    message(STATUS "esp-gsp: RGB888 renderer kernel disabled by "
+        "CONFIG_ESP_GSP_ENABLE_RGB888=n")
+endif()
 
 # Manual disables remain capability ceilings in automatic mode. Static needs
 # that exceed them are diagnosed by GSPC before the firmware is linked.

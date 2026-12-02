@@ -19,8 +19,9 @@ ESP-GSP component version), independent of the GSPC version in
 `.gspc_version`. The manager downloads and caches the requested version
 automatically.
 
-Alternatively, set the `GSP_SIM_EXECUTABLE` environment variable to point
-to an existing simulator executable.
+For a manual installation, choose your platform from the
+[prebuilt downloads](compatibility.md#prebuilt-downloads), extract the simulator
+and set `GSP_SIM_EXECUTABLE` to the executable's path.
 
 Commands below use `gsp_sim_host` for the simulator executable. When
 invoking through the manager, substitute

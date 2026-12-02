@@ -1,21 +1,15 @@
 # 介绍
 
-ESP-GSP 用 JSON 场景及图片、字体资源构建 ESP-IDF 界面。GSPC 在固件运行前将它们
-编译为 Bundle，设备端负责绘制和处理输入。应用通过生成的 C 函数更新命名控件，
-BSP 负责配置显示和触控硬件。
+用 JSON 描述 ESP-IDF 界面，用 C 在设备运行时更新它。
 
-## 提供的能力
+## 一个进度条怎样显示到屏幕上
 
-| 能力 | 职责 |
-|---|---|
-| 声明式场景 | JSON 负责层级、布局、样式、静态资源和局部动作。 |
-| 编译式 Bundle | GSPC 校验输入，将场景与资源打包为带版本的 GSPB 数据。 |
-| 类型化集成 | 稳定名称产生 setter、getter、事件判断和组件适配接口。 |
-| 可移植渲染 | 同一核心通过 WebAssembly 在本地预览，通过 ESP-LCD 在设备渲染。 |
-
-在固定设计、预置素材与动态前景组合的场景中，预编译可以提高帧率，或降低相同帧率下的
-CPU 负载。框架对照见[性能数据统计](performance.md)，各芯片与显示配置的基准见
-[硬件性能统计](hardware-benchmark.md)。
+1. [Hello World 场景](../../../examples/usage/hello_world/scenes/hello_320.json) 定义了名为
+   `load` 的进度条。它的位置、大小和初始值都在场景中设置。
+2. 构建 ESP-IDF 工程时，GSPC 生成两份产物：Bundle 包含场景及其资源，C 头文件提供访问
+   `load` 的类型化接口。
+3. [应用定时器](../../../examples/usage/hello_world/main/hello_ui.c) 每 250 毫秒调用一次
+   `gsp_hello_load_set_value(ui, state->load)`。运行时重绘变化区域，再提交到 BSP 配置的显示目标。
 
 ## 职责边界
 
@@ -27,13 +21,13 @@ CPU 负载。框架对照见[性能数据统计](performance.md)，各芯片与�
 | 屏幕时序、旋转、缓冲区、触控映射 | BSP 与 ESP-LCD 显示目标 |
 | 渲染、输入分发、组件状态 | ESP-GSP 运行时 |
 
-UI 回调向应用任务发出请求；应用完成状态变更后，通过生成 setter 更新界面。
+触摸控件需要把事件交给应用处理时，在场景中声明 `callback`。应用处理完事件后，可调用生成的接口更新显示值。
 
 ## 选择数据接口
 
 - 相机、视频等持续更新的像素使用 Canvas。
 - PNG、JPEG 等编码图片的替换使用运行时图片 API。
 - 大型数据集合使用 List、Grid、Wheel 或 Message List，通过可见项复用控制内存。
-- 网络、存储、认证和业务状态由应用任务处理。
 
 继续阅读[安装与集成](../getting-started.md)，或浏览[控件库](../components/index.md)。
+实测帧率和 CPU 占用见[框架性能对比](performance.md)和[各芯片与屏幕的基准数据](hardware-benchmark.md)。

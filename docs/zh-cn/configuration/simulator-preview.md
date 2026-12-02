@@ -24,7 +24,13 @@ python -m gsp.execute --version '<ESP-GSP version>' sim --capabilities
 
 ## 交互式浏览器预览
 
-不限制帧数启动模拟器以保持预览运行：
+在工程根目录用配套的 GSPC 打包[快速开始中的场景](../getting-started.md#编写第一个场景)。如果工程已生成 UI 资源包，可以跳过打包，在后续命令中用实际路径替换 `app.gspb`。
+
+```sh
+gspc pack scenes/main.json --deployable -o app.gspb
+```
+
+如果通过工具链管理器调用 GSPC，将 `gspc` 换成 `python -m gsp.execute --version '<GSPC version>' gspc`，版本号取自 `.gspc_version`。然后启动预览，帧数设为 0 可持续运行。
 
 ```sh
 gsp_sim_host --bundle app.gspb --frames 0
@@ -87,8 +93,9 @@ python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py \
 ```
 
 Windows 使用开发者终端和 `C:/path/to/tool.exe` 路径。原生构建不要求激活 ESP-IDF
-环境，也不需要编译器或模拟器的实现源码。宿主需支持 `--ready-file` 且报告
-`dynamic_backend_abi_version: 1`；旧版模拟器不能使用默认动态库流程。
+环境，也不需要编译器或模拟器的实现源码。启动器在两种模式下都通过 `--ready-file`
+确认宿主就绪。宿主支持动态 Backend ABI 1 和动态库加载时，启动器使用 Backend 动态库。
+宿主报告 `dynamic_backend_loader_supported: false` 时，启动器会自动使用 Socket Backend。
 
 接入自己的 C UI 代码时，按[bridge CMake 示例](../../../tools/sim_bridge/README.md#add-your-own-application)
 创建 `pc/` 工程，再使用 `--project pc`。启动器自动调用 `python -m gsp.execute`：

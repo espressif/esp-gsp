@@ -67,6 +67,17 @@ idf.py -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.product' build
 覆盖 `SDKCONFIG_DEFAULTS` 后，如仍需标准默认值，必须显式保留
 `sdkconfig.defaults`。
 
+## 保留型文字存储
+
+启用 PSRAM 后，可设置 `CONFIG_ESP_GSP_TEXT_STORAGE_PSRAM=y`，让动态文字槽表、
+扩容后的 glyph run 及为这些槽准备的静态 Dropdown 标签优先分配到 PSRAM。
+选项默认关闭，通过消费工程配置桥同时支持源码和更新后的预编译组件；开启时若库
+尚不支持该策略，构建会要求更新组件，或关闭该选项。
+
+原有 inline 容量和初始化预留时机不变。PSRAM 不足时仍回退默认分配器，因此它不是
+内部 SRAM 硬上限。List 行、动态 Dropdown 选项包、cursor/keyboard 字符串和命令副本
+保持各自的分配方式。建议 SRAM 紧张的产品测量文字更新延迟后再开启，不视为提帧优化。
+
 ## 验证新的 Defaults
 
 使用隔离的构建目录和配置文件，避免旧 `sdkconfig` 掩盖新默认值：
@@ -138,6 +149,7 @@ List/Grid 的 Slot 数量与总数据量无关。增加记录数不会增加可�
 | `CONFIG_ESP_GSP_ENABLE_REFERENCE_RENDERER` | 移除参考光栅器。它只在内核渲染器报告能力缺口时接管（例如 ARGB8888 场景中的图片绘制）。需要它的帧、过渡或快照返回 `GSP_ERR_UNSUPPORTED`，并只记录一次日志。GSPC 生成的 RGB565 和 RGB888 场景不需要它；关闭前应在目标板上验证所有场景 |
 | `CONFIG_ESP_GSP_ENABLE_VECTOR` | 矢量轮廓渲染器离开固件；动态字体不需要时，FreeType 轮廓光栅器也一并移除。含矢量资源的 Bundle 在加载时返回 `GSP_ERR_UNSUPPORTED`，渲染任务也不再为矢量预留额外栈空间。位图图片和字体不受影响 |
 | `CONFIG_ESP_GSP_ENABLE_PROCEDURAL` | 加载动画、粒子、轮播、翻转卡片、流光等 `DRAW_PROCEDURAL` 程序化效果离开固件。使用这些效果的场景在加载时返回 `GSP_ERR_UNSUPPORTED`（`esp_gsp_deployable_bundle_open()` 返回 `ESP_GSP_ERR_NOT_SUPPORTED`）。不含程序化命令的场景不受影响 |
+| `CONFIG_ESP_GSP_ENABLE_RGB888` | 移除 24-bit RGB888 C 及 PIE SIMD 渲染内核（纯 RGB565 产品在 ESP32-P4 上可省约 20 KiB Flash）。若尝试渲染 RGB888 表面则返回 `GSP_ERR_UNSUPPORTED`；RGB565 渲染不受影响 |
 
 编译期 span 动画没有独立 Kconfig 开关。应用裁剪会从已注册的包推导 `anim_spans`；
 之后加载编译清单之外的资源包时，应声明该动态能力。若 span 帧还使用分组压缩，

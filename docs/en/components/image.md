@@ -64,7 +64,7 @@ These signatures come from the actual compiler output for this JSON.
 | `border_color` | `color` | — | — | — | border stroke color |
 | `border_width` | `int` | — | 0…65535 | — | border stroke width (needs border_color) |
 | `image` | `path` | — | — | yes | image, animated image, video (optional FFmpeg), or compiled SVG file path |
-| `fit` | `enum` | — | default stretch; `stretch`, `fill`, `contain`, `cover` | — | image fit mode |
+| `fit` | `enum` | — | default stretch; `stretch`, `fill`, `contain`, `cover`, `native` | — | image fit mode (native draws 1:1 native pixels centered in the box with tight rotated dirty bounds) |
 | `position_x` | `number` | — | default 0.5; 0.0…1.0 | — | image fit horizontal alignment |
 | `position_y` | `number` | — | default 0.5; 0.0…1.0 | — | image fit vertical alignment |
 
@@ -95,6 +95,9 @@ These signatures come from the actual compiler output for this JSON.
 | `margin_bottom` | `int` | — | 0…4096 | — | auto-layout trailing margin on the y axis |
 | `align_main` | `enum` | — | `start`, `center`, `end`, `space_between` | — | auto-layout main-axis placement |
 | `align_cross` | `enum` | — | `start`, `center`, `end`, `stretch` | — | auto-layout cross-axis placement |
+| `dynamic_reflow` | `bool` | — | default `false` | — | promote direct named layout children to runtime-positioned and emit gsp_&lt;stem&gt;_&lt;name&gt;_reflow[_ex]() and _scroll_attach/_scroll_reflow() |
+| `scrollable` | `bool` | — | default `false` | — | enable built-in drag-scroll helpers on dynamic_reflow containers (implies clip_children: true) |
+| `scroll` | `enum` | — | default none; `none`, `vertical`, `horizontal`, `auto` | — | shorthand to enable built-in drag-scroll on dynamic_reflow containers (implies clip_children: true) |
 | `hidden` | `bool` | — | default `false` | yes | start hidden (show via actions or set_visible) |
 | `fg_color` | `color` | — | — | — | foreground color (text/knob/line/mark per type) |
 | `opacity` | `int` | — | default 255; 0…255 | scene: —; template: — | 0-255 blend opacity |
@@ -114,10 +117,12 @@ These signatures come from the actual compiler output for this JSON.
 | `outline_opacity` | `int` | — | default 255; 0…255 | — | outside outline opacity |
 | `outline_pad` | `int` | — | default 0; 0…4096 | — | gap between the element and its outline |
 | `border_side` | `enum` | — | default all; `all`, `none`, `top`, `bottom`, `left`, `right`, `horizontal`, `vertical` | — | inside border selection; partial sides require static rectangular geometry |
+| `morph` | `int` | — | -100…100 | — | Interpolation progress in percent (0..100 for SVG morph_to; -100..100 for bidirectional raster warp_grid) |
+| `warp_grid` | `point_list` | — | — | — | Four or nine [dx, dy] pixel offsets (-128..127) in row-major order; use {points: [...]} for signed runtime control, or {preset: turn_x\|turn_y\|bend_x\|breathe, strength: -100..100}. turn_x also accepts tilt (-32..32) |
+| `alpha_mask` | `path` | — | — | — | Static PNG alpha channel in image-local space, matching source pixel dimensions |
 | `animation_codec` | `enum` | — | `lossless`, `jpeg`, `hardware_jpeg` | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | — | `content`, `canvas` | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | — | — | — | SVG end shape with matching paths and paints |
-| `morph` | `int` | — | 0…100 | — | SVG shape interpolation progress (percent); generates a runtime setter |
 | `svg_element` | `string` | — | — | — | SVG element id; imports its painted bounds as an independent image |
 | `tint` | `color` | — | — | — | SVG silhouette color; generates a runtime color setter |
 | `video_start_ms` | `int` | — | 0…4294967295 | — | video clip start in milliseconds |
@@ -155,12 +160,17 @@ These signatures come from the actual compiler output for this JSON.
 | `disabled_opacity` | `int` | — | default 112; 0…255 | — | disabled-state overlay opacity |
 | `bind` | `identifier` | — | — | — | public state name; generates GSP_BIND_&lt;NAME&gt; |
 | `bind_target` | `enum` | — | `visible`, `value`, `color`, `text`, `resource`, `data` | — | explicit bind state family |
+| `dynamic` | `string_list` | — | — | — | runtime-mutable properties (e.g. text, color, visible, resource, x, y, w, h, opacity) |
 | `callback` | `identifier` | — | — | — | app callback name; generates scene-qualified event helpers |
 | `events` | `action_list` | — | — | — | input bindings: [{event, action, ...}] |
 | `template` | `identifier` | — | — | — | declare this subtree as a render template |
 | `max_instances` | `int` | — | 1…65535 | — | maximum simultaneously live template instances; included in the automatic pool requirement |
 | `dynamic_color` | `bool` | — | — | — | template member exposes a per-instance color slot |
 | `dynamic_image` | `bool` | — | — | — | template image exposes a per-instance resource slot |
+| `trim_transparent` | `bool` | — | default `false` | — | compile-time auto-trim fully transparent borders on raster sprites (paired with fit=native) |
+| `rotation_precision` | `enum` | — | default deg; `deg`, `deci_deg` | — | rotation angle unit: integer degrees (deg) or tenths of a degree (deci_deg) |
+| `rotation_filter` | `enum` | — | default nearest; `nearest`, `edge_aa`, `bilinear` | — | texture sampling for raster rotation and warp (nearest, edge_aa for fast anti-aliased outlines with crisp opaque interiors, or bilinear) |
+| `smooth_rotation` | `bool` | — | default `false` | — | shorthand for rotation_precision=deci_deg and rotation_filter=bilinear |
 | `canvas` | `enum` | — | `draw`, `push` | — | Canvas producer: draw callback or borrowed frames; creates an independent resource view |
 | `svg_mode` | `enum` | — | `vector`, `raster` | — | SVG import: vector curves (default) or explicitly baked static pixels at fixed w/h |
 | `image_opacity` | `int` | — | default 255; 0…255 | scene: SVG; template: — | image-only opacity 0..255; scene SVG supports direct bounded runtime control, fixed rasters may bake alpha at compile time |

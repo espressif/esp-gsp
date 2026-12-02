@@ -326,10 +326,9 @@ esp_gsp_err_t esp_gsp_get_toggle(esp_gsp_handle_t gsp, uint16_t bind, bool *out_
 
 <details><summary>完整接口契约（英文）</summary>
 
-Logical state of a toggle's value bind (the knob tweens 0..100;
->= 50 reads as ON so a mid-animation read reports the target
-side). Checkbox/radio store plain 0/1 — read those with
-esp_gsp_get_value.
+Logical state of a toggle's value bind. Taps publish their target before
+the knob animation starts. esp_gsp_get_value reads its current 0..100
+position. Checkbox/radio use plain 0/1 values.
 
 </details>
 
@@ -1122,9 +1121,10 @@ ESP_GSP_FADE_THROUGH_BLACK to dim the old scene fully to black
 before revealing the new scene. Strip displays can render
 fade-through-black incrementally without full-screen snapshots;
 cross-fade still requires both scene snapshots. If no visual path
-is available, the scene still switches safely. Safe from any task;
-also invoked
-automatically by `goto` actions and swipe navigation.
+is available, the scene still switches safely. Returns
+ESP_GSP_ERR_NOT_FOUND if scene_id is outside the loaded Bundle.
+An invalid transition returns ESP_GSP_ERR_INVALID_ARG.
+Safe from any task.
 
 </details>
 
@@ -1143,8 +1143,9 @@ esp_gsp_err_t esp_gsp_set_swipe_enabled(esp_gsp_handle_t gsp, bool enabled);
 
 Enables or disables horizontal swipe scene navigation at runtime.
 Multi-scene bundles enable swipes by default (`disable_swipe=false`
-in esp_gsp_config_t); this mirrors that flag. The default classifier locks
-only when horizontal travel clearly dominates vertical travel. Release
+in esp_gsp_config_t). When the UI task observes the disabled state, it
+cancels any scene swipe that has not yet committed. The default classifier
+locks only when horizontal travel clearly dominates vertical travel. Release
 commits after a one-fifth-screen pull, or after a shorter deliberate fling;
 tiny fast movements remain below the fling-distance guard. Safe from any
 task.
@@ -2726,7 +2727,11 @@ void *esp_gsp_timer_create(esp_gsp_handle_t gsp, uint32_t period_ms, esp_gsp_tim
 <details><summary>完整接口契约（英文）</summary>
 
 Periodic callback in render-task context (lv_timer equivalent).
-Returns a handle usable with esp_gsp_timer_delete; NULL on error.
+Returns a handle usable with esp_gsp_timer_delete, or NULL on failure.
+Check the return value. Capacity defaults to ESP_GSP_MAX_TIMERS in Kconfig
+and can be overridden with ESP_GSP_FIELD_MAX_TIMERS before start.
+A full timer table logs the effective capacity once until registration
+succeeds again.
 ESP-IDF schedules the first callback one period after registration using
 its monotonic clock and wakes an idle service. Callback execution can still
 be delayed by rendering or other task work; this is not a real-time deadline.
@@ -2981,6 +2986,398 @@ of the firmware.
 
 </details>
 
+### `esp_gsp_timeline_play()`
+
+按名称启动时间线，可选择循环播放。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_play(esp_gsp_handle_t gsp, const char *name, bool loop);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Controls a named component-property timeline compiled into the active scene.
+Commands are applied on the render task and expire when the scene changes.
+Calls may be made from any task except an ISR. The name is consumed on submit.
+Play restarts at 0 ms (applying compiled alternate flags if authored). Zero-
+duration poses complete once their optional blend finishes. Seek
+clamps to the clip duration and holds the sampled pose. Pause holds the
+current pose, resume continues from it (reclaiming any yielded tracks), and
+stop discards the playhead while retaining the last pose. Resume restarts an
+idle or completed clip once. Starting or seeking a clip displaces playing
+clips with overlapping tracks (or masks only overlapping tracks when
+options->mask_conflicts is true) and cancels conflicting single-property
+animations. Direct application writes or single-property animations to a
+property driven by a playing timeline yield only that track so disjoint parts
+keep animating.
+
+</details>
+
+### `esp_gsp_timeline_play_ex()`
+
+按名称启动时间线，设置方向、速度和轨道冲突策略。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_play_ex(esp_gsp_handle_t gsp, const char *name, const esp_gsp_timeline_play_options_t *options);
+```
+
+### `esp_gsp_timeline_seek()`
+
+按毫秒采样指定时间线并保持该姿态。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_seek(esp_gsp_handle_t gsp, const char *name, uint32_t position_ms);
+```
+
+### `esp_gsp_timeline_pause()`
+
+暂停指定时间线，保留当前姿态和播放位置。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_pause(esp_gsp_handle_t gsp, const char *name);
+```
+
+### `esp_gsp_timeline_resume()`
+
+从保存的位置恢复指定时间线。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_resume(esp_gsp_handle_t gsp, const char *name);
+```
+
+### `esp_gsp_timeline_stop()`
+
+停止指定时间线，释放播放状态并保留画面。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_stop(esp_gsp_handle_t gsp, const char *name);
+```
+
+### `esp_gsp_timeline_play_key()`
+
+使用生成的时间线键启动播放，可选择循环。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_play_key(esp_gsp_handle_t gsp, gsp_timeline_key_t key, bool loop);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Key-addressed variants used by generated scene *_actions.h wrappers.
+
+</details>
+
+### `esp_gsp_timeline_play_key_ex()`
+
+使用时间线键和播放选项启动时间线。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_play_key_ex(esp_gsp_handle_t gsp, gsp_timeline_key_t key, const esp_gsp_timeline_play_options_t *options);
+```
+
+### `esp_gsp_timeline_seek_key()`
+
+使用时间线键采样指定毫秒位置并保持姿态。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_seek_key(esp_gsp_handle_t gsp, gsp_timeline_key_t key, uint32_t position_ms);
+```
+
+### `esp_gsp_timeline_pause_key()`
+
+暂停时间线键指定的播放。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_pause_key(esp_gsp_handle_t gsp, gsp_timeline_key_t key);
+```
+
+### `esp_gsp_timeline_resume_key()`
+
+继续时间线键指定的播放。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_resume_key(esp_gsp_handle_t gsp, gsp_timeline_key_t key);
+```
+
+### `esp_gsp_timeline_stop_key()`
+
+停止时间线键指定的播放并保留画面。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_stop_key(esp_gsp_handle_t gsp, gsp_timeline_key_t key);
+```
+
+### `esp_gsp_timeline_pause_all()`
+
+暂停当前场景的全部时间线。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_pause_all(esp_gsp_handle_t gsp);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Pause or stop all timelines in the active scene.
+
+</details>
+
+### `esp_gsp_timeline_stop_all()`
+
+停止当前场景的全部时间线。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_stop_all(esp_gsp_handle_t gsp);
+```
+
+### `esp_gsp_timeline_get_state()`
+
+按名称查询已提交的时间线播放状态。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_get_state(esp_gsp_handle_t gsp, const char *name, esp_gsp_timeline_state_info_t *out_state);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Query the committed playback state of a timeline in the active scene.
+Like component getters, call from the render task or a caller-serialized
+portable app.
+
+</details>
+
+### `esp_gsp_timeline_get_state_key()`
+
+按时间线键查询已提交的播放状态。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_timeline_get_state_key(esp_gsp_handle_t gsp, gsp_timeline_key_t key, esp_gsp_timeline_state_info_t *out_state);
+```
+
+### `esp_gsp_on_timeline_event()`
+
+注册或清除时间线事件回调，回调在渲染任务中执行。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_on_timeline_event(esp_gsp_handle_t gsp, esp_gsp_timeline_event_cb_t cb, void *user_ctx);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Subscribe to timeline lifecycle events (started, looped, completed, paused,
+stopped, displaced). Registration is serialized like setters; NULL
+unsubscribes. Notifications are coalesced per clip per UI step and dispatched
+on the render task after stepping. Callbacks may start or stop timelines but
+must not block, flush or destroy the app. Scene exit discards pending events.
+
+</details>
+
+### `esp_gsp_rig_get_joint_world()`
+
+读取关节的世界坐标与角度，角度单位为 0.1 度。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_rig_get_joint_world(esp_gsp_handle_t gsp, gsp_component_key_t joint_key, int32_t *out_x, int32_t *out_y, int32_t *out_angle_deci);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Query the current world-space pivot position and angle (in tenths of
+a degree) of a compiled 2D rig joint in the active scene.
+Like component getters, call from the render task or a caller-serialized
+portable app.
+
+</details>
+
+### `esp_gsp_rig_solve_ik_2bone()`
+
+解算两段关节并原子提交局部角度。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_rig_solve_ik_2bone(esp_gsp_handle_t gsp, gsp_component_key_t upper_joint, gsp_component_key_t lower_joint, int16_t end_x, int16_t end_y, int32_t target_x, int32_t target_y, int8_t bend_sign, int32_t *out_upper_deci, int32_t *out_lower_deci);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Solve 2-bone analytical inverse kinematics (e.g. shoulder + elbow) so that
+the local tip (end_x, end_y) on `lower_joint` reaches (`target_x`, `target_y`).
+`bend_sign` (+1 or -1) selects the bend direction. Joint limits are clamped
+and updated atomically.
+
+When `out_upper_deci` and `out_lower_deci` are both NULL, this call is
+serialized through the command queue like other setters and may be called
+safely from any task. When either output pointer is non-NULL, call only from
+the render task or a caller-serialized portable app.
+
+</details>
+
+### `esp_gsp_deci_degrees()`
+
+将角度四舍五入为十分之一度，供关节和旋转接口使用。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `int32_t`
+
+```c
+static inline int32_t esp_gsp_deci_degrees(double degrees);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Round a finite angle in the authored range to tenths of a degree.
+Use for rig joints and images with deci_deg rotation precision.
+Images with deg precision take whole degrees directly.
+
+</details>
+
+### `esp_gsp_rig_ik_config_init()`
+
+通过末端偏移、目标位置和弯曲方向创建双关节 IK 配置。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `esp_gsp_rig_ik_config_t`
+
+```c
+static inline esp_gsp_rig_ik_config_t esp_gsp_rig_ik_config_init(int16_t end_x, int16_t end_y, int32_t target_x, int32_t target_y, int8_t bend);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Initialize a stateful 2-bone IK configuration with smooth defaults
+(180 ms weight cross-fade, 6 Hz / 0.96 target-space spring, full weight).
+
+</details>
+
+### `esp_gsp_rig_set_ik_2bone()`
+
+设置两段关节的目标、弯曲方向、平滑和混合权重。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_rig_set_ik_2bone(esp_gsp_handle_t gsp, gsp_component_key_t upper_joint, gsp_component_key_t lower_joint, const esp_gsp_rig_ik_config_t *config);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Smoothly drive a 2-bone IK chain toward target_x/target_y using target-space
+spring smoothing and weight cross-fade against active timelines.
+Thread-safe: serialized through the command queue like other setters.
+
+</details>
+
+### `esp_gsp_rig_release_ik_2bone()`
+
+释放指定关节对的持续逆运动学控制。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_rig_release_ik_2bone(esp_gsp_handle_t gsp, gsp_component_key_t upper_joint, gsp_component_key_t lower_joint, uint16_t blend_ms);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Smoothly release a stateful 2-bone IK chain back to timelines/rest pose over
+`blend_ms` milliseconds. Thread-safe from any task.
+
+</details>
+
+### `esp_gsp_rig_set_look_at()`
+
+设置当前场景关注的目标方向与混合时间。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_rig_set_look_at(esp_gsp_handle_t gsp, int32_t target_x, int32_t target_y, uint32_t weight_q16, uint16_t blend_ms);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Set or update the scene's shared Look-At target point for compiled rig `aim`
+constraints (e.g. head/torso/eye tracking) with smooth weight blending.
+`weight_q16` is 0..65536 (0 defaults to 65536). Thread-safe from any task.
+
+</details>
+
+### `esp_gsp_rig_clear_look_at()`
+
+在指定时间内淡出当前场景的注视控制。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_rig_clear_look_at(esp_gsp_handle_t gsp, uint16_t blend_ms);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Smoothly fade out the active Look-At target over `blend_ms` milliseconds.
+Thread-safe from any task.
+
+</details>
+
 ### `esp_gsp_animate()`
 
 执行动画。
@@ -3130,7 +3527,8 @@ esp_gsp_err_t esp_gsp_widget_animate(esp_gsp_handle_t gsp, esp_gsp_widget_t widg
 
 <details><summary>完整接口契约（英文）</summary>
 
-Same, driving a widget's first VALUE slot.
+Animates a widget's first VALUE slot. Endpoints are percentages 0..100.
+Pass ESP_GSP_ANIM_CURRENT as `from` to start from its committed value.
 
 </details>
 
@@ -3181,6 +3579,7 @@ shared presenter transfer/present fences to retire.
 Decoded image caches are released while the scene and source ownership are
 retained. Resume prepares the current scene again before rendering; a paused
 UI is not a prepared image-cache snapshot for direct renderer calls.
+On ESP_ERR_TIMEOUT the original UI remains active and *out_pause is NULL.
 ESP_ERR_NOT_FINISHED means pause rollback could not restore the original
 app: *out_pause contains a valid token for retry with resume_paused(). This
 does not certify quiescence; do not hand the display to another producer.
@@ -4175,6 +4574,12 @@ void gsp_app_destroy(gsp_app_t *app);
 ```c
 gsp_err_t gsp_app_apply(gsp_app_t *app, const gsp_app_command_t *command);
 ```
+
+<details><summary>完整接口契约（英文）</summary>
+
+A goto command returns GSP_ERR_NOT_FOUND for an unloaded scene ID.
+
+</details>
 
 ### `gsp_app_step()`
 
