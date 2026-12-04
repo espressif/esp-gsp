@@ -1,6 +1,6 @@
 # ESP-GSP
 
-[English](README.md) | 简体中文
+[English](README.md) | 简体中文 | [在线文档](https://docs.espressif.com/projects/esp-gsp/master/zh-cn/index.html)
 
 ESP-GSP（Espressif Graphics Scene Processor）是乐鑫为 ESP-IDF 打造的预编译 UI
 框架。GSPC 把 JSON 场景和资源编译成 Bundle，同时生成 C 头文件。应用通过头文件中的
@@ -38,7 +38,7 @@ JSON + 资源 -> GSPC ─┬─ Bundle (.gspb) -> 运行时 -> 显示屏
 
 <!-- gsp-version:registry-example -->
 ```sh
-idf.py create-project-from-example "espressif/esp-gsp=1.11.0:usage/hello_world"
+idf.py create-project-from-example "espressif/esp-gsp=1.12.0:usage/hello_world"
 cd hello_world
 python -m pip install -U esp-gsp-tools
 ```
@@ -60,7 +60,7 @@ python -m pip install -U esp-gsp-tools
 
 <!-- gsp-version:dependency-command -->
 ```sh
-idf.py add-dependency "espressif/esp-gsp^1.11.0"
+idf.py add-dependency "espressif/esp-gsp^1.12.0"
 python -m pip install -U esp-gsp-tools
 ```
 <!-- /gsp-version:dependency-command -->
@@ -139,8 +139,8 @@ gsp_add_bundle(${COMPONENT_LIB})
 - 用 GSPC 构建界面结构。需要动态界面时使用属性和模板，需要展示应用数据时使用集合
   控件，编码图片使用运行时媒体接口，连续像素流使用 Canvas。
 - 双指缩放需要应用自行处理：从双触点手势中计算缩放比例，再更新目标控件或 Canvas。
-- 从右到左（RTL）书写和复杂文字排版，可以预先把文字做成图片素材，或通过 Canvas
-  接入应用自己的文字引擎。
+- 静态标签可直接使用[从右到左的文字](docs/zh-cn/guide/scenes.md#从右到左的文字)。
+  运行时更新的文字可按需启用双向排布。
 
 ## 许可证
 

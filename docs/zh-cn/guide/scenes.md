@@ -378,6 +378,15 @@ return gsp_main_stack_scroll_attach(gsp, &scroll);
 应用需要更新多行文字时，设置 `text_wrap: true` 可启用逐行对齐，也可为最后可见行配置省略号。
 具体字段和示例见[标签](../components/label.md)。
 
+### 从右到左的文字
+
+在场景或[翻译表](workflow.md#编译期多语言i18n)中按正常录入顺序填写阿拉伯语或希伯来语。
+GSPC 在编译时排布静态文字，并处理阿拉伯语连写及 Lam-Alef 连字。请选择覆盖排布结果所需字形的字体。
+
+应用更新文字时，可包含 `esp_gsp_bidi.h`，在设置文字前调用
+`esp_gsp_bidi_set_text_auto(true)`。需要单独转换某个字符串时，可关闭自动排布并调用
+`esp_gsp_bidi_visual_utf8()`。
+
 ## 图片
 
 `image` 控件的 `image_opacity`（0–255，默认 255）只影响图片像素，不改变控件

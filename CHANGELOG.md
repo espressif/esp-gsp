@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.12.0
+
+Use with Studio 0.15.0, GSPC 0.13.0 and simulator 1.12.0. Configuration ABI remains 4.
+Extended PNG color types and embedded EAF4 require GRB 1.10 support.
+
+- Reduce redraw work and accelerate eligible ARGB8888 drawing on ESP32-P4. Refresh the S3/P4 benchmarks.
+- Retain UI state through Light-sleep and display rebuilds. Use event-driven idle and retryable shutdown.
+- Share streamed font catalogs. Play standalone EAF4 and bound EAF4 import memory. Protect displayed frames from EAF4 and JPEG decode errors.
+- Opt into PNG, PNG8 or alpha trimming and check decoder requirements at build time.
+- Compile localized scenes and wrap supported RTL text.
+- Verify bundles, draft LVGL migrations and reload simulator scenes. DeepSeek Harness is optional.
+
 ## 1.11.0
 
 Use with GSPC 0.12.0, simulator 1.11.0 and Studio 0.14.0. Configuration ABI remains 4.

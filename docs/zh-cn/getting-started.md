@@ -9,7 +9,7 @@ CMake 3.20+ 和本机 C11 编译器。从 Component Registry 创建示例：
 
 <!-- gsp-version:registry-example -->
 ```sh
-idf.py create-project-from-example "espressif/esp-gsp=1.11.0:usage/hello_world"
+idf.py create-project-from-example "espressif/esp-gsp=1.12.0:usage/hello_world"
 cd hello_world
 python -m pip install -U esp-gsp-tools
 ```
@@ -42,7 +42,7 @@ python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py --project p
 <!-- gsp-version:dependency-command -->
 ```sh
 cd /path/to/your/esp-idf-project
-idf.py add-dependency "espressif/esp-gsp^1.11.0"
+idf.py add-dependency "espressif/esp-gsp^1.12.0"
 ```
 <!-- /gsp-version:dependency-command -->
 
@@ -51,7 +51,7 @@ idf.py add-dependency "espressif/esp-gsp^1.11.0"
 <!-- gsp-version:dependency-manifest -->
 ```yaml
 dependencies:
-  espressif/esp-gsp: "^1.11.0"
+  espressif/esp-gsp: "^1.12.0"
 ```
 <!-- /gsp-version:dependency-manifest -->
 
@@ -61,7 +61,7 @@ dependencies:
 ```yaml
 dependencies:
   espressif/esp-gsp:
-    version: "^1.11.0"
+    version: "^1.12.0"
     override_path: /absolute/path/to/esp-gsp
 ```
 <!-- /gsp-version:local-override -->
@@ -203,7 +203,7 @@ idf.py build
 
 <!-- gsp-version:compiler-pin -->
 ```sh
-echo '0.12.0' > .gspc_version
+echo '0.13.0' > .gspc_version
 idf.py build
 ```
 <!-- /gsp-version:compiler-pin -->

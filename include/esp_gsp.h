@@ -1465,6 +1465,19 @@ esp_gsp_err_t esp_gsp_widget_set_position(esp_gsp_handle_t gsp,
 esp_gsp_err_t esp_gsp_play(esp_gsp_handle_t gsp, const void *eaf,
                            size_t size, bool once);
 
+/** Queue streaming playback of a file from a mounted filesystem into the
+ * current scene's first image placeholder. Use a static placeholder with
+ * the intended dimensions and a compatible color and alpha profile. Requires
+ * the EAF player.
+ *
+ * The path is copied. ESP_GSP_OK means the request was accepted. The render
+ * task opens and attaches the file. Keep the file and mount valid during
+ * playback. Switching scenes, replacing playback, or stopping the UI releases
+ * the player. With once=true, playback closes the file and keeps the last frame.
+ */
+esp_gsp_err_t esp_gsp_play_file(esp_gsp_handle_t gsp, const char *path,
+                                bool once);
+
 /** Stable 32-bit FNV-1a key of a compiled timeline name. Generated scene
  *  *_actions.h headers publish GSP_<SCENE>_TIMELINE_KEY_* constants for typed calls. */
 typedef uint32_t gsp_timeline_key_t;

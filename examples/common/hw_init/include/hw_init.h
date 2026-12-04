@@ -112,6 +112,10 @@ esp_err_t hw_lcd_init(
 esp_err_t hw_lcd_init_mipi(
     esp_display_present_target_config_t *out_target_config,
     uint8_t bits_per_pixel);
+
+/** Release the example's panel, DPI, DBI, DSI bus and PHY regulator in order.
+ * Stop and detach the presenter first. Partial cleanup can be retried. */
+esp_err_t hw_lcd_deinit_mipi(void);
 #endif
 
 /**

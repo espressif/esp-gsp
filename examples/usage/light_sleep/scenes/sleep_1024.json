@@ -1,0 +1,41 @@
+{
+  "screen": "sleep",
+  "w": 1024,
+  "h": 600,
+  "screen_bg": "#142033",
+  "font": "../fonts/DejaVuSans.ttf",
+  "objects": [
+    {
+      "type": "label",
+      "x": 288, "y": 107, "w": 448, "h": 56,
+      "text": "GSP Light-sleep", "font_size": 42, "text_align": "center",
+      "fg_color": "#F8FAFC"
+    },
+    {
+      "type": "label",
+      "x": 288, "y": 190, "w": 448, "h": 42,
+      "name": "resumes", "bind": "resumes", "bind_target": "text",
+      "font_charset": "0123456789", "text": "UI resumes: 0",
+      "font_size": 28, "text_align": "center", "fg_color": "#93C5FD"
+    },
+    {
+      "type": "toggle",
+      "name": "state_demo",
+      "x": 454, "y": 266, "w": 116, "h": 62,
+      "checked": false,
+      "bg_color": "#334155", "fg_color": "#34D399", "knob_color": "#F8FAFC"
+    },
+    {
+      "type": "label",
+      "x": 288, "y": 361, "w": 448, "h": 36,
+      "text": "Switch state survives standby", "font_size": 22,
+      "text_align": "center", "fg_color": "#CBD5E1"
+    },
+    {
+      "type": "label",
+      "x": 288, "y": 411, "w": 448, "h": 36,
+      "text": "The UI resumes on a timer", "font_size": 22,
+      "text_align": "center", "fg_color": "#94A3B8"
+    }
+  ]
+}

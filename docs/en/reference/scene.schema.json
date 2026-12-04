@@ -324,9 +324,9 @@
     "authoring",
     "canvas_resource_views"
   ],
-  "compiler_version": "0.12.0",
+  "compiler_version": "0.13.0",
   "protocol_version": 1,
-  "registry_hash": "crc32:77a99ddc",
+  "registry_hash": "crc32:bd5005f5",
   "schema_version": 2,
   "widgets": {
     "arc": {
@@ -362,10 +362,12 @@
         "animation_codec": {
           "choices": [
             "lossless",
+            "eaf4",
+            "eaf4_bounded",
             "jpeg",
             "hardware_jpeg"
           ],
-          "doc": "animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding",
+          "doc": "animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding",
           "type": "enum"
         },
         "bg_color": {
@@ -435,6 +437,7 @@
             "size",
             "store",
             "qoi",
+            "png",
             "rle16",
             "rle16_a8",
             "rle32",
@@ -1160,10 +1163,12 @@
         "animation_codec": {
           "choices": [
             "lossless",
+            "eaf4",
+            "eaf4_bounded",
             "jpeg",
             "hardware_jpeg"
           ],
-          "doc": "animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding",
+          "doc": "animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding",
           "type": "enum"
         },
         "bg_color": {
@@ -1266,6 +1271,7 @@
             "size",
             "store",
             "qoi",
+            "png",
             "rle16",
             "rle16_a8",
             "rle32",
@@ -2449,10 +2455,12 @@
         "animation_codec": {
           "choices": [
             "lossless",
+            "eaf4",
+            "eaf4_bounded",
             "jpeg",
             "hardware_jpeg"
           ],
-          "doc": "animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding",
+          "doc": "animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding",
           "type": "enum"
         },
         "bg_color": {
@@ -2522,6 +2530,7 @@
             "size",
             "store",
             "qoi",
+            "png",
             "rle16",
             "rle16_a8",
             "rle32",
@@ -3222,10 +3231,12 @@
         "animation_codec": {
           "choices": [
             "lossless",
+            "eaf4",
+            "eaf4_bounded",
             "jpeg",
             "hardware_jpeg"
           ],
-          "doc": "animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding",
+          "doc": "animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding",
           "type": "enum"
         },
         "bg_color": {
@@ -3301,6 +3312,7 @@
             "size",
             "store",
             "qoi",
+            "png",
             "rle16",
             "rle16_a8",
             "rle32",
@@ -3970,10 +3982,12 @@
         "animation_codec": {
           "choices": [
             "lossless",
+            "eaf4",
+            "eaf4_bounded",
             "jpeg",
             "hardware_jpeg"
           ],
-          "doc": "animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding",
+          "doc": "animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding",
           "type": "enum"
         },
         "bg_color": {
@@ -4043,6 +4057,7 @@
             "size",
             "store",
             "qoi",
+            "png",
             "rle16",
             "rle16_a8",
             "rle32",
@@ -4755,10 +4770,12 @@
         "animation_codec": {
           "choices": [
             "lossless",
+            "eaf4",
+            "eaf4_bounded",
             "jpeg",
             "hardware_jpeg"
           ],
-          "doc": "animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding",
+          "doc": "animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding",
           "type": "enum"
         },
         "bg_color": {
@@ -4855,6 +4872,7 @@
             "size",
             "store",
             "qoi",
+            "png",
             "rle16",
             "rle16_a8",
             "rle32",
@@ -5523,10 +5541,12 @@
         "animation_codec": {
           "choices": [
             "lossless",
+            "eaf4",
+            "eaf4_bounded",
             "jpeg",
             "hardware_jpeg"
           ],
-          "doc": "animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding",
+          "doc": "animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding",
           "type": "enum"
         },
         "bg_color": {
@@ -5618,6 +5638,7 @@
             "size",
             "store",
             "qoi",
+            "png",
             "rle16",
             "rle16_a8",
             "rle32",
@@ -7132,10 +7153,12 @@
         "animation_codec": {
           "choices": [
             "lossless",
+            "eaf4",
+            "eaf4_bounded",
             "jpeg",
             "hardware_jpeg"
           ],
-          "doc": "animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding",
+          "doc": "animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding",
           "type": "enum"
         },
         "bg_color": {
@@ -7210,6 +7233,7 @@
             "size",
             "store",
             "qoi",
+            "png",
             "rle16",
             "rle16_a8",
             "rle32",
@@ -7915,10 +7939,12 @@
         "animation_codec": {
           "choices": [
             "lossless",
+            "eaf4",
+            "eaf4_bounded",
             "jpeg",
             "hardware_jpeg"
           ],
-          "doc": "animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding",
+          "doc": "animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding",
           "type": "enum"
         },
         "bg_color": {
@@ -8018,6 +8044,7 @@
             "size",
             "store",
             "qoi",
+            "png",
             "rle16",
             "rle16_a8",
             "rle32",
@@ -8962,10 +8989,12 @@
         "animation_codec": {
           "choices": [
             "lossless",
+            "eaf4",
+            "eaf4_bounded",
             "jpeg",
             "hardware_jpeg"
           ],
-          "doc": "animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding",
+          "doc": "animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding",
           "type": "enum"
         },
         "bg_color": {
@@ -9057,6 +9086,7 @@
             "size",
             "store",
             "qoi",
+            "png",
             "rle16",
             "rle16_a8",
             "rle32",
@@ -9731,10 +9761,12 @@
         "animation_codec": {
           "choices": [
             "lossless",
+            "eaf4",
+            "eaf4_bounded",
             "jpeg",
             "hardware_jpeg"
           ],
-          "doc": "animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding",
+          "doc": "animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding",
           "type": "enum"
         },
         "bg_color": {
@@ -9836,6 +9868,7 @@
             "size",
             "store",
             "qoi",
+            "png",
             "rle16",
             "rle16_a8",
             "rle32",
@@ -10504,10 +10537,12 @@
         "animation_codec": {
           "choices": [
             "lossless",
+            "eaf4",
+            "eaf4_bounded",
             "jpeg",
             "hardware_jpeg"
           ],
-          "doc": "animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding",
+          "doc": "animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding",
           "type": "enum"
         },
         "bg_color": {
@@ -10577,6 +10612,7 @@
             "size",
             "store",
             "qoi",
+            "png",
             "rle16",
             "rle16_a8",
             "rle32",
@@ -11675,10 +11711,12 @@
         "animation_codec": {
           "choices": [
             "lossless",
+            "eaf4",
+            "eaf4_bounded",
             "jpeg",
             "hardware_jpeg"
           ],
-          "doc": "animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding",
+          "doc": "animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding",
           "type": "enum"
         },
         "bg_color": {
@@ -11748,6 +11786,7 @@
             "size",
             "store",
             "qoi",
+            "png",
             "rle16",
             "rle16_a8",
             "rle32",
@@ -12430,10 +12469,12 @@
         "animation_codec": {
           "choices": [
             "lossless",
+            "eaf4",
+            "eaf4_bounded",
             "jpeg",
             "hardware_jpeg"
           ],
-          "doc": "animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding",
+          "doc": "animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding",
           "type": "enum"
         },
         "axis": {
@@ -12541,6 +12582,7 @@
             "size",
             "store",
             "qoi",
+            "png",
             "rle16",
             "rle16_a8",
             "rle32",
@@ -13274,10 +13316,12 @@
         "animation_codec": {
           "choices": [
             "lossless",
+            "eaf4",
+            "eaf4_bounded",
             "jpeg",
             "hardware_jpeg"
           ],
-          "doc": "animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding",
+          "doc": "animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding",
           "type": "enum"
         },
         "bg_color": {
@@ -13347,6 +13391,7 @@
             "size",
             "store",
             "qoi",
+            "png",
             "rle16",
             "rle16_a8",
             "rle32",
@@ -14039,10 +14084,12 @@
         "animation_codec": {
           "choices": [
             "lossless",
+            "eaf4",
+            "eaf4_bounded",
             "jpeg",
             "hardware_jpeg"
           ],
-          "doc": "animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding",
+          "doc": "animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding",
           "type": "enum"
         },
         "bg_color": {
@@ -14118,6 +14165,7 @@
             "size",
             "store",
             "qoi",
+            "png",
             "rle16",
             "rle16_a8",
             "rle32",
@@ -14787,10 +14835,12 @@
         "animation_codec": {
           "choices": [
             "lossless",
+            "eaf4",
+            "eaf4_bounded",
             "jpeg",
             "hardware_jpeg"
           ],
-          "doc": "animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding",
+          "doc": "animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding",
           "type": "enum"
         },
         "bg_color": {
@@ -14882,6 +14932,7 @@
             "size",
             "store",
             "qoi",
+            "png",
             "rle16",
             "rle16_a8",
             "rle32",
@@ -15550,10 +15601,12 @@
         "animation_codec": {
           "choices": [
             "lossless",
+            "eaf4",
+            "eaf4_bounded",
             "jpeg",
             "hardware_jpeg"
           ],
-          "doc": "animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding",
+          "doc": "animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding",
           "type": "enum"
         },
         "bg_color": {
@@ -15623,6 +15676,7 @@
             "size",
             "store",
             "qoi",
+            "png",
             "rle16",
             "rle16_a8",
             "rle32",
@@ -16315,10 +16369,12 @@
         "animation_codec": {
           "choices": [
             "lossless",
+            "eaf4",
+            "eaf4_bounded",
             "jpeg",
             "hardware_jpeg"
           ],
-          "doc": "animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding",
+          "doc": "animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding",
           "type": "enum"
         },
         "bg_color": {
@@ -16388,6 +16444,7 @@
             "size",
             "store",
             "qoi",
+            "png",
             "rle16",
             "rle16_a8",
             "rle32",
@@ -17109,10 +17166,12 @@
         "animation_codec": {
           "choices": [
             "lossless",
+            "eaf4",
+            "eaf4_bounded",
             "jpeg",
             "hardware_jpeg"
           ],
-          "doc": "animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding",
+          "doc": "animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding",
           "type": "enum"
         },
         "bg_color": {
@@ -17182,6 +17241,7 @@
             "size",
             "store",
             "qoi",
+            "png",
             "rle16",
             "rle16_a8",
             "rle32",
@@ -17864,10 +17924,12 @@
         "animation_codec": {
           "choices": [
             "lossless",
+            "eaf4",
+            "eaf4_bounded",
             "jpeg",
             "hardware_jpeg"
           ],
-          "doc": "animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding",
+          "doc": "animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding",
           "type": "enum"
         },
         "axis": {
@@ -17975,6 +18037,7 @@
             "size",
             "store",
             "qoi",
+            "png",
             "rle16",
             "rle16_a8",
             "rle32",
@@ -19032,10 +19095,12 @@
         "animation_codec": {
           "choices": [
             "lossless",
+            "eaf4",
+            "eaf4_bounded",
             "jpeg",
             "hardware_jpeg"
           ],
-          "doc": "animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding",
+          "doc": "animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding",
           "type": "enum"
         },
         "bg_color": {
@@ -19112,6 +19177,7 @@
             "size",
             "store",
             "qoi",
+            "png",
             "rle16",
             "rle16_a8",
             "rle32",
@@ -19805,10 +19871,12 @@
         "animation_codec": {
           "choices": [
             "lossless",
+            "eaf4",
+            "eaf4_bounded",
             "jpeg",
             "hardware_jpeg"
           ],
-          "doc": "animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding",
+          "doc": "animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding",
           "type": "enum"
         },
         "bg_color": {
@@ -19878,6 +19946,7 @@
             "size",
             "store",
             "qoi",
+            "png",
             "rle16",
             "rle16_a8",
             "rle32",

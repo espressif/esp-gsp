@@ -9,7 +9,10 @@ integration for the affected flow.
 ## Establish enough source context
 
 Read the page's creation, update, event and teardown paths, following wrappers
-and business callers where they affect behavior. Identify the selected LVGL from
+and business callers where they affect behavior.
+`gspc migrate-scan <project-path> --format json` can inventory LVGL APIs,
+images, fonts and callbacks. Add `--emit-skeleton <dir>` for draft scenes.
+Identify the selected LVGL from
 actual headers/version macros, dependency locks and build metadata; aliases and
 dependency ranges alone do not establish a version. Inspect configuration,
 local patches, style defaults and decoders where relevant. The user need not
@@ -70,7 +73,5 @@ Report changed sources, build/preview entry points, preserved behavior and gaps;
 use a short behavior-to-result checklist for complex flows. Distinguish unverified
 implementation from unsupported/deferred work at the requested scope.
 
-The source checkout's `examples/usage/design_reference/README.md` (or `README_zh.md`)
-provides an optional example and LVGL baseline runner; its theme, runner version
-and fixture structure are not customer requirements. Maintainer qualification
-is described in `dev_docs/agent_ui_evaluation.md`.
+Compare representative workflows using the same assets, display area, and
+interaction sequence, and record the build and board configurations used.

@@ -1655,6 +1655,52 @@ Call from an application task: open performs blocking file IO. On failure
 
 </details>
 
+### `esp_gsp_font_file_open_stream()`
+
+以按需流式读取方式打开动态字体或预编译字体目录包，仅常驻有限缓存。
+
+- **头文件:** `include/esp_gsp_font_file.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_font_file_open_stream(const char *path, size_t io_cache_bytes, esp_gsp_font_file_t **out_font);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Opens a TTF/OTF/TTC or a GSPB font catalog for on-demand streaming IO
+instead of loading the full file into RAM.
+- For TTF/OTF/TTC: FreeType reads outline data through a buffered file stream
+sized to io_cache_bytes (0 selects the 8 KiB default).
+- For GSPB font catalogs: verifies package CRC incrementally, keeps only
+compact glyph/cmap tables in RAM, and loads glyph bitmaps on demand into a
+bounded LRU cache sized to io_cache_bytes (0 selects the 64 KiB default).
+UIs can share a catalog handle. Each render context reserves scratch
+equal to its largest glyph bitmap (one byte per pixel).
+Keep the filesystem mounted and the file unmodified until every UI borrowing
+this handle has stopped and esp_gsp_font_file_close() has returned.
+
+</details>
+
+### `esp_gsp_font_file_get_stats()`
+
+查询已打开字体句柄的常驻内存、缓存大小与按需读取统计。
+
+- **头文件:** `include/esp_gsp_font_file.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_font_file_get_stats(const esp_gsp_font_file_t *font, esp_gsp_font_file_stats_t *out_stats);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Queries file size, handle residency, and streaming cache counters.
+Streamed catalog counters can be read while UIs are active. The snapshot
+excludes render-context scratch. Call from an application task.
+
+</details>
+
 ### `esp_gsp_font_file_apply()`
 
 将已加载字体应用到启动前的 UI 配置，保留另一类字体来源。
@@ -1694,6 +1740,91 @@ void esp_gsp_font_file_close(esp_gsp_font_file_t *font);
 Frees a loaded font after all borrowing UIs have stopped, or startup failed.
 NULL is accepted. Configurations that borrowed it must not be reused without
 applying another font or clearing the corresponding font source fields.
+
+</details>
+
+### `esp_gsp_bidi_contains_rtl()`
+
+快速扫描 UTF-8 字符串是否包含希伯来语、阿拉伯语等从右到左字符。
+
+- **头文件:** `include/esp_gsp_bidi.h`
+- **返回类型:** `bool`
+
+```c
+bool esp_gsp_bidi_contains_rtl(const char *utf8);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Fast UTF-8 scan reporting whether `utf8` contains any RTL character
+(Hebrew, Arabic, Syriac, Thaana, or Arabic Presentation Forms).
+Pure ASCII and LTR strings return false without allocation.
+
+</details>
+
+### `esp_gsp_bidi_detect_dir()`
+
+按首个强方向字符检测 UTF-8 段落的主阅读方向（LTR 或 RTL）。
+
+- **头文件:** `include/esp_gsp_bidi.h`
+- **返回类型:** `esp_gsp_bidi_dir_t`
+
+```c
+esp_gsp_bidi_dir_t esp_gsp_bidi_detect_dir(const char *utf8);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Detects the paragraph base direction of `utf8` using the first strong
+directional codepoint (UAX #9 P2/P3). Returns ESP_GSP_BIDI_DIR_LTR when
+`utf8` is NULL or has no strong RTL character before a strong LTR one.
+
+</details>
+
+### `esp_gsp_bidi_visual_utf8()`
+
+零堆分配执行阿拉伯语上下文连写、轻量双向视觉重排与括号镜像，输出视觉序 UTF-8。
+
+- **头文件:** `include/esp_gsp_bidi.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_bidi_visual_utf8(const char *utf8, esp_gsp_bidi_dir_t base_dir, char *out_utf8, size_t out_capacity, size_t *out_len);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Converts logical-order UTF-8 text into visual-order UTF-8 ready for
+direct rendering with esp_gsp_set_text() or gsp_text_shape().
+Performs zero-allocation Arabic contextual joining (isolated/initial/medial/
+final, mandatory Lam-Alef ligatures, Persian/Urdu extensions, transparent
+combining marks), lightweight UAX #9 bidirectional run reordering so embedded
+numbers and Latin runs stay left-to-right inside RTL paragraphs, and paired
+bracket mirroring on RTL runs. Each newline-delimited line is reordered
+independently using the paragraph base direction.
+Returns ESP_GSP_ERR_INVALID_SIZE if `out_capacity` cannot hold the full
+NUL-terminated result (the output remains valid NUL-terminated UTF-8).
+
+</details>
+
+### `esp_gsp_bidi_set_text_auto()`
+
+启停运行时动态文本整形器的 RTL/BiDi 自动视觉重排；未调用时该模块可完全裁剪。
+
+- **头文件:** `include/esp_gsp_bidi.h`
+- **返回类型:** `void`
+
+```c
+void esp_gsp_bidi_set_text_auto(bool enable);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Enables or disables automatic BiDi/Arabic visual reordering inside the
+runtime dynamic text shaper. Applications that never call any
+esp_gsp_bidi_* function do not pull the BiDi module into the final link
+(0 bytes Flash/RAM overhead). When enabled, pure ASCII/LTR strings still
+bypass reordering on a zero-copy fast path.
 
 </details>
 
@@ -2986,6 +3117,31 @@ of the firmware.
 
 </details>
 
+### `esp_gsp_play_file()`
+
+从已挂载文件系统按帧播放 EAF4 动画。
+
+- **头文件:** `include/esp_gsp.h`
+- **返回类型:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_play_file(esp_gsp_handle_t gsp, const char *path, bool once);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Queue streaming playback of a file from a mounted filesystem into the
+current scene's first image placeholder. Use a static placeholder with
+the intended dimensions and a compatible color and alpha profile. Requires
+the EAF player.
+
+The path is copied. ESP_GSP_OK means the request was accepted. The render
+task opens and attaches the file. Keep the file and mount valid during
+playback. Switching scenes, replacing playback, or stopping the UI releases
+the player. With once=true, playback closes the file and keeps the last frame.
+
+</details>
+
 ### `esp_gsp_timeline_play()`
 
 按名称启动时间线，可选择循环播放。
@@ -3558,6 +3714,28 @@ static inline esp_gsp_esp_lcd_config_t esp_gsp_esp_lcd_config_init(void);
 static inline esp_gsp_esp_lcd_session_result_t esp_gsp_esp_lcd_session_result_init(void);
 ```
 
+### `esp_gsp_esp_lcd_set_event_driven_idle()`
+
+启用静态界面的事件和期限等待。
+
+- **头文件:** `include/esp_gsp_esp_lcd.h`
+- **返回类型:** `esp_err_t`
+
+```c
+esp_err_t esp_gsp_esp_lcd_set_event_driven_idle(esp_gsp_handle_t gsp, bool enable);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Let a quiet ESP-LCD runtime wait for events or its next deadline.
+
+Disabled by default. Polling touch, in-flight work and render recovery
+keep their service cadence. This configures GSP's waits only. The app
+owns ESP-IDF power management and hardware wakeup configuration. Call
+from the same application task that serializes display lifecycle changes.
+
+</details>
+
 ### `esp_gsp_esp_lcd_pause()`
 
 静默活动 UI，并等待共享显示提交完成。
@@ -3606,6 +3784,119 @@ app running on a retained hub session. The pause token is consumed on
 success and the first resumed frame is forced to redraw in full.
 On failure the token retains the original app for another resume attempt;
 do not free its borrowed resources or discard the token.
+
+</details>
+
+### `esp_gsp_esp_lcd_resume_paused_prepared()`
+
+恢复暂停的 UI，并在首帧前运行准备回调。
+
+- **头文件:** `include/esp_gsp_esp_lcd.h`
+- **返回类型:** `esp_err_t`
+
+```c
+esp_err_t esp_gsp_esp_lcd_resume_paused_prepared(esp_gsp_esp_lcd_pause_t *pause, esp_gsp_esp_lcd_prepare_cb_t prepare, void *prepare_ctx, esp_gsp_handle_t *out_gsp);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Like resume_paused(), with a render-task callback before the first redraw.
+
+The callback may run even if the first frame fails. It must be safe to call
+again on retry, and its context must remain valid until recovery completes.
+
+</details>
+
+### `esp_gsp_esp_lcd_prepare_sleep()`
+
+暂停 UI 并完成应用待机所需的渲染、显示和解码收尾。
+
+- **头文件:** `include/esp_gsp_esp_lcd.h`
+- **返回类型:** `esp_err_t`
+
+```c
+esp_err_t esp_gsp_esp_lcd_prepare_sleep(esp_gsp_handle_t gsp, uint32_t timeout_ms, esp_gsp_esp_lcd_pause_t **out_pause);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Prepare a retained UI for application-managed standby. This pauses the UI,
+then parks its decoder, drains accelerator work and cancels active
+gestures. The application must quiesce its own producers and services.
+
+Call from the application lifecycle task and suspend application producers
+until resume succeeds. Only ESP_OK certifies that the UI is ready for
+standby. ESP_ERR_NOT_FINISHED with a token requires a resume retry.
+Other failures leave the original UI active and clear *out_pause.
+
+Board power and wakeup remain the caller's responsibility. Posting and
+acknowledging the render pause, presenter fences and decoder parking
+share timeout_ms. Dispatching the final callback, accelerator
+synchronization and rollback may extend the call.
+
+</details>
+
+### `esp_gsp_esp_lcd_detach_paused()`
+
+从暂停的 UI 解绑显示与触摸硬件。
+
+- **头文件:** `include/esp_gsp_esp_lcd.h`
+- **返回类型:** `esp_err_t`
+
+```c
+esp_err_t esp_gsp_esp_lcd_detach_paused(esp_gsp_esp_lcd_pause_t *pause, uint32_t timeout_ms);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Detach LCD and touch hardware from a paused UI. On success the BSP may
+release the panel and touch handles. A borrowed presenter remains owned
+by its caller, which must stop and delete it before removing its hardware.
+
+Outstanding frame receipts are cancelled on detach. If teardown starts
+but fails, retain the token and hardware and retry detach. Rebind before
+resuming a detached UI. Serialize these operations from one task.
+
+timeout_ms budgets the decode and presenter fence waits. Driver teardown
+may extend the call.
+
+</details>
+
+### `esp_gsp_esp_lcd_rebind_paused()`
+
+为暂停的 UI 绑定已初始化的硬件。
+
+- **头文件:** `include/esp_gsp_esp_lcd.h`
+- **返回类型:** `esp_err_t`
+
+```c
+esp_err_t esp_gsp_esp_lcd_rebind_paused(esp_gsp_esp_lcd_pause_t *pause, const esp_gsp_esp_lcd_config_t *config);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Bind newly initialized hardware to a detached UI. Uses the display,
+presenter, touch and alignment fields of config. The resident task and UI
+configuration come from the original start. The caller retains ownership
+of supplied handles and must keep them valid through resume and use.
+
+</details>
+
+### `esp_gsp_esp_lcd_stop_paused()`
+
+停止暂停中的独立 UI，成功时消费暂停令牌。
+
+- **头文件:** `include/esp_gsp_esp_lcd.h`
+- **返回类型:** `esp_err_t`
+
+```c
+esp_err_t esp_gsp_esp_lcd_stop_paused(esp_gsp_esp_lcd_pause_t *pause);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Stop a standalone paused UI. Success consumes the token. A temporary
+app must be resumed before handing back to its hub.
 
 </details>
 
@@ -4943,6 +5234,23 @@ esp_err_t gsp_esp_touch_start(gsp_esp_touch_t *touch, gsp_esp_touch_wake_from_is
 ```c
 void gsp_esp_touch_stop(gsp_esp_touch_t *touch);
 ```
+
+### `gsp_esp_touch_detach()`
+
+等待触摸中断退出并解除注册，失败时保留绑定以便重试。
+
+- **头文件:** `include/gsp/platform/esp_gsp_idf_touch.h`
+- **返回类型:** `esp_err_t`
+
+```c
+esp_err_t gsp_esp_touch_detach(gsp_esp_touch_t *touch);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+Wait for any owned touch interrupt before giving its handle back to the BSP.
+
+</details>
 
 ### `gsp_esp_touch_poll_frame()`
 

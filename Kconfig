@@ -299,9 +299,9 @@ config ESP_GSP_ENABLE_PNG
     bool "Link the PNG decoder"
     default y
     help
-        Build-time link capability, not a runtime switch. GSPC never emits
-        PNG resources, so this decoder serves only images an application
-        publishes at run time.
+        Build-time link capability, not a runtime switch. GSPC does not emit
+        PNG by default; keep this enabled for runtime PNG submissions, explicit
+        codec: "png" assets, or bundles built with IMAGE_PNG / --image-png.
 
         Disabling keeps the decoder out of the firmware image, for a source
         checkout and for the prebuilt component alike. A runtime PNG
@@ -314,12 +314,13 @@ config ESP_GSP_ENABLE_EAF
     default y
     help
         Build-time link capability, not a runtime switch. Keep it enabled to
-        play EAF files passed to esp_gsp_play().
+        play EAF files passed to esp_gsp_play() or bundles explicitly opting
+        into EAF4 (animation_codec: "eaf4" / ANIMATION_EAF4).
 
         Disabling keeps the EAF player and its decoder out of the firmware
         image; esp_gsp_play() then returns ESP_GSP_ERR_NOT_SUPPORTED.
-        Animations compiled by GSPC into the bundle do not use this player
-        and are unaffected.
+        Native compiled animations (including .eaf files statically transcoded
+        at build time) do not use this player and remain unaffected.
 
 config ESP_GSP_ENABLE_REFERENCE_RENDERER
     bool "Link the reference rasterizer fallback"
@@ -677,10 +678,10 @@ config ESP_GSP_ANIM_MAX_FRAME_BYTES
     default 16777216
     range 1024 67108864
     help
-        Compiled playback bounds its canvas plus optional group workspace.
-        An oversized compiled player is skipped with a warning. EAF bounds each
-        frame and block scratch separately; double buffering can use more
-        memory in total.
+        Lossless compiled playback bounds its canvas plus optional group
+        workspace. JPEG and EAF playback bound each frame separately and can
+        use an additional buffer for safe publication. An oversized player
+        is skipped.
 
 config ESP_GSP_ANIM_INTERNAL_FRAME_MAX_BYTES
     int "Maximum animation frame preferred in SRAM"

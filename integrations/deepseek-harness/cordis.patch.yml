@@ -1,0 +1,3 @@
+- insert:
+    - id: esp-gsp
+      name: '@espressif/gsp-deepseek-harness'

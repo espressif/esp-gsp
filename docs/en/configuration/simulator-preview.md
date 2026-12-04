@@ -29,23 +29,29 @@ invoking through the manager, substitute
 
 ## Interactive browser preview
 
-From the project root, pack the [Getting Started scene](../getting-started.md#3-add-a-scene)
-with your project's GSPC. If you already built the UI bundle, skip this step
-and use its path in place of `app.gspb`.
+### One-command preview with live reload (recommended)
+
+Preview any scene JSON directly with the packaged `sim_bridge/run.py` helper — no manual packing or ESP-IDF build required:
+
+```sh
+python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py \
+  --scenes scenes/main.json --watch
+```
+
+Whenever `scenes/main.json` or its referenced images, fonts or components change, the preview rebuilds and reloads on the same browser URL. If an edit fails validation, the diagnostic prints to the terminal while the previous preview stays open. Pass `--i18n i18n.json --locale ar` to live-preview localized and RTL layouts (edits to translation files also trigger `--watch` reloads), or pass `--headless --dump final.png` for a single-command screenshot.
+
+### Manual pack and launch
+
+You can also pack the [Getting Started scene](../getting-started.md#3-add-a-scene) and run `gsp_sim_host` directly:
 
 ```sh
 gspc pack scenes/main.json --deployable -o app.gspb
-```
-
-If the tool manager supplies GSPC, replace `gspc` with
-`python -m gsp.execute --version '<GSPC version>' gspc`, using the compiler
-version in `.gspc_version`. Start the preview with no frame limit.
-
-```sh
 gsp_sim_host --bundle app.gspb --frames 0
 ```
 
-The host prints the preview URL to stderr. Open it manually in a browser to see:
+For offline environments, place matching `gspc` and `gsp_sim_host` binaries in one directory and set `GSP_TOOLS_DIR`; both CMake builds and `sim_bridge/run.py` pick them up automatically.
+
+The host prints the preview URL to stderr. Open it in a browser to see:
 
 - a live canvas rendering the simulated display;
 - mouse click and drag mapped to pointer input;

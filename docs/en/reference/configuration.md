@@ -308,6 +308,9 @@ gsp_add_bundle(<component-target>
     [FONT_CODEC a8|a8_rle]
     [DYNAMIC_FONT <font.ttf>]
     [COMPONENTS_DIR <directory>]
+    [I18N <catalog.json|dir> LOCALE <locale>
+     [FALLBACK_LOCALE <locale>] [I18N_STRICT]]
+    [IMAGE_PNG] [IMAGE_PNG8] [IMAGE_ALPHA_TRIM] [DEFLATE_ZOPFLI] [ANIMATION_EAF4]
     [SYMBOL <c_identifier>]
     [PROFILE <expert-profile.yaml>]
     [DEPLOYABLE])
@@ -323,8 +326,24 @@ override.
 `BUNDLE_MAX_BYTES` limits the final GSPB size. `STATIC_BAKE_MAX_BYTES` limits
 the native tile payload per scene. For either limit, `0` means unlimited.
 `FONT_CODEC a8_rle` enables lossless font compression when it saves enough
-space. The default is `a8`. The new arguments require a compiler with
-`cli_resource_overrides` support. Use a matching runtime for GFB 1.3 fonts.
+space. The default is `a8`. `IMAGE_PNG` allows auto and size static image
+selection to emit lossless PNG (auto-selecting Grayscale, Indexed PLTE+tRNS,
+Grayscale+Alpha, RGB, or RGBA). `IMAGE_PNG8` uses a 256-color RGBA quantized
+candidate for policies that allow lossy encoding. Size and decode time depend
+on the source image. `DEFLATE_ZOPFLI` enables offline compression for
+automatic PNG candidates and grouped animation compression.
+`ANIMATION_EAF4` includes EAF4 in size-policy animation selection.
+
+Use `IMAGE_ALPHA_TRIM`, `--image-alpha-trim`, or profile `image_alpha_trim: true`
+for fixed 1:1 raster sprites. The compiler trims transparent borders with at least
+15% area savings and keeps the authored hit box. Transformed, replaceable and
+RGB565-dithered images retain their original bounds. Compare the bundle and the
+decoded working set with `gspc image-audit` and `gspc bundle-info`.
+
+`I18N` and `LOCALE` (with optional `FALLBACK_LOCALE` and `I18N_STRICT`) resolve
+`$i18n:<key>` strings at build time and automatically track translation edits.
+The media switches above require GSPC 0.13.0. The other resource overrides require `cli_resource_overrides`
+support. Use a matching runtime for GFB 1.3 fonts.
 
 `COMPONENTS_DIR` loads shared project component definitions from a directory
 relative to the calling `CMakeLists.txt`. It is optional; inline definitions

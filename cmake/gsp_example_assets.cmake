@@ -33,32 +33,13 @@ function(gsp_example_assets_prepare component_root out_target)
         return()
     endif()
 
-    set(asset_subtree "")
+    set(asset_subtree "${ESP_GSP_EXAMPLE_ASSETS_SUBTREE}")
     set(asset_widgets "")
     set(asset_fonts "${ESP_GSP_EXAMPLE_ASSETS_FONTS}")
     set(asset_destination "${component_root}/examples")
     set(asset_sentinel
         "${component_root}/examples/scenarios/coffee_machine/scenes/assets/coffee_brew.png")
-    if(DEFINED ESP_GSP_EXAMPLE_ASSETS_SUBTREE AND
-            NOT "${ESP_GSP_EXAMPLE_ASSETS_SUBTREE}" STREQUAL "")
-        if(NOT DEFINED ESP_GSP_EXAMPLE_ASSETS_SENTINEL OR
-                "${ESP_GSP_EXAMPLE_ASSETS_SENTINEL}" STREQUAL "")
-            message(FATAL_ERROR
-                "ESP_GSP_EXAMPLE_ASSETS_SENTINEL is required with "
-                "ESP_GSP_EXAMPLE_ASSETS_SUBTREE")
-        endif()
-        # Release examples are detached from the component root. Their
-        # CMakeLists.txt declares the archive subtree and local sentinel so
-        # the same pinned archive can restore only that example in place.
-        set(asset_subtree "${ESP_GSP_EXAMPLE_ASSETS_SUBTREE}")
-        if(DEFINED ESP_GSP_EXAMPLE_ASSETS_WIDGETS)
-            set(asset_widgets "${ESP_GSP_EXAMPLE_ASSETS_WIDGETS}")
-        endif()
-        if("${asset_subtree}" STREQUAL "performance/benchmark" OR
-                "${asset_subtree}" STREQUAL "usage/effects")
-            list(APPEND asset_widgets image carousel)
-            list(REMOVE_DUPLICATES asset_widgets)
-        endif()
+    if(NOT "${asset_subtree}" STREQUAL "" OR asset_fonts)
         if(DEFINED ESP_GSP_EXAMPLE_ASSETS_DESTINATION AND
                 NOT "${ESP_GSP_EXAMPLE_ASSETS_DESTINATION}" STREQUAL "")
             get_filename_component(asset_destination
@@ -69,8 +50,27 @@ function(gsp_example_assets_prepare component_root out_target)
         else()
             set(asset_destination "${CMAKE_CURRENT_SOURCE_DIR}")
         endif()
+    endif()
+    if(NOT "${asset_subtree}" STREQUAL "")
+        if(NOT DEFINED ESP_GSP_EXAMPLE_ASSETS_SENTINEL OR
+                "${ESP_GSP_EXAMPLE_ASSETS_SENTINEL}" STREQUAL "")
+            message(FATAL_ERROR
+                "ESP_GSP_EXAMPLE_ASSETS_SENTINEL is required with "
+                "ESP_GSP_EXAMPLE_ASSETS_SUBTREE")
+        endif()
+        # Release examples are detached from the component root. Their
+        # CMakeLists.txt declares the archive subtree and local sentinel so
+        # the same pinned archive can restore only that example in place.
+        if(DEFINED ESP_GSP_EXAMPLE_ASSETS_WIDGETS)
+            set(asset_widgets "${ESP_GSP_EXAMPLE_ASSETS_WIDGETS}")
+        endif()
+        if("${asset_subtree}" STREQUAL "performance/benchmark" OR
+                "${asset_subtree}" STREQUAL "usage/effects")
+            list(APPEND asset_widgets image carousel)
+            list(REMOVE_DUPLICATES asset_widgets)
+        endif()
         set(asset_sentinel "${asset_destination}/${ESP_GSP_EXAMPLE_ASSETS_SENTINEL}")
-    else()
+    elseif(NOT asset_fonts)
         # Only source-checkout scenario examples need the whole archive.
         # Published scenarios pass a subtree and local sentinel above.
         file(RELATIVE_PATH project_relative "${component_root}"
@@ -91,8 +91,13 @@ function(gsp_example_assets_prepare component_root out_target)
         if(EXISTS "${shared_font}")
             file(MAKE_DIRECTORY "${asset_destination}/fonts")
             configure_file("${shared_font}" "${asset_destination}/fonts/${font}" COPYONLY)
+        elseif("${asset_subtree}" STREQUAL "")
+            message(FATAL_ERROR "Bundled example font is missing: ${shared_font}")
         endif()
     endforeach()
+    if(asset_fonts AND "${asset_subtree}" STREQUAL "")
+        return()
+    endif()
 
     set(force_fetch OFF)
     if(DEFINED ESP_GSP_EXAMPLE_ASSETS_FETCH AND ESP_GSP_EXAMPLE_ASSETS_FETCH)

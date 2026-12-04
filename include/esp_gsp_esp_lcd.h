@@ -133,6 +133,16 @@ typedef void (*esp_gsp_esp_lcd_prepare_cb_t)(esp_gsp_handle_t gsp,
         void *user_ctx);
 
 /**
+ * Let a quiet ESP-LCD runtime wait for events or its next deadline.
+ *
+ * Disabled by default. Polling touch, in-flight work and render recovery
+ * keep their service cadence. This configures GSP's waits only. The app
+ * owns ESP-IDF power management and hardware wakeup configuration. Call
+ * from the same application task that serializes display lifecycle changes.
+ */
+esp_err_t esp_gsp_esp_lcd_set_event_driven_idle(esp_gsp_handle_t gsp, bool enable);
+
+/**
  * Quiesce the active GSP render task without destroying its UI state.
  *
  * On success no new GSP frame can be submitted until
@@ -163,6 +173,62 @@ esp_err_t esp_gsp_esp_lcd_pause(
 esp_err_t esp_gsp_esp_lcd_resume_paused(
     esp_gsp_esp_lcd_pause_t *pause,
     esp_gsp_handle_t *out_gsp);
+
+/**
+ * Like resume_paused(), with a render-task callback before the first redraw.
+ *
+ * The callback may run even if the first frame fails. It must be safe to call
+ * again on retry, and its context must remain valid until recovery completes.
+ */
+esp_err_t esp_gsp_esp_lcd_resume_paused_prepared(
+    esp_gsp_esp_lcd_pause_t *pause, esp_gsp_esp_lcd_prepare_cb_t prepare,
+    void *prepare_ctx, esp_gsp_handle_t *out_gsp);
+
+/**
+ * Prepare a retained UI for application-managed standby. This pauses the UI,
+ * then parks its decoder, drains accelerator work and cancels active
+ * gestures. The application must quiesce its own producers and services.
+ *
+ * Call from the application lifecycle task and suspend application producers
+ * until resume succeeds. Only ESP_OK certifies that the UI is ready for
+ * standby. ESP_ERR_NOT_FINISHED with a token requires a resume retry.
+ * Other failures leave the original UI active and clear *out_pause.
+ *
+ * Board power and wakeup remain the caller's responsibility. Posting and
+ * acknowledging the render pause, presenter fences and decoder parking
+ * share timeout_ms. Dispatching the final callback, accelerator
+ * synchronization and rollback may extend the call.
+ */
+esp_err_t esp_gsp_esp_lcd_prepare_sleep(
+    esp_gsp_handle_t gsp, uint32_t timeout_ms, esp_gsp_esp_lcd_pause_t **out_pause);
+
+/**
+ * Detach LCD and touch hardware from a paused UI. On success the BSP may
+ * release the panel and touch handles. A borrowed presenter remains owned
+ * by its caller, which must stop and delete it before removing its hardware.
+ *
+ * Outstanding frame receipts are cancelled on detach. If teardown starts
+ * but fails, retain the token and hardware and retry detach. Rebind before
+ * resuming a detached UI. Serialize these operations from one task.
+ *
+ * timeout_ms budgets the decode and presenter fence waits. Driver teardown
+ * may extend the call.
+ */
+esp_err_t esp_gsp_esp_lcd_detach_paused(
+    esp_gsp_esp_lcd_pause_t *pause, uint32_t timeout_ms);
+
+/**
+ * Bind newly initialized hardware to a detached UI. Uses the display,
+ * presenter, touch and alignment fields of config. The resident task and UI
+ * configuration come from the original start. The caller retains ownership
+ * of supplied handles and must keep them valid through resume and use.
+ */
+esp_err_t esp_gsp_esp_lcd_rebind_paused(
+    esp_gsp_esp_lcd_pause_t *pause, const esp_gsp_esp_lcd_config_t *config);
+
+/** Stop a standalone paused UI. Success consumes the token. A temporary
+ * app must be resumed before handing back to its hub. */
+esp_err_t esp_gsp_esp_lcd_stop_paused(esp_gsp_esp_lcd_pause_t *pause);
 
 /**
  * Pause a UI while retaining its scenes and component state. Its render task

@@ -9,10 +9,19 @@ WASM 预览、属性检查、结构化编辑和 Agent 协作功能。
 
 | ESP-GSP / 模拟器 | GSPC | Studio |
 | --- | --- | --- |
+| 1.12.0 | 0.13.0 | 0.15.0 |
 | 1.11.0 | 0.12.0 | 0.14.0 |
 | 1.10.4 | 0.11.3 | 0.13.0 |
 
-下方链接将在 **Studio 0.14.0** 发布后可用。旧版下载请查看对应版本的 GSP 文档。
+### Studio 0.15.0
+
+- [Windows x64 安装包](https://dl.espressif.com/AE/gsp/gsp-editor/ESP-GSP%20Studio-0.15.0-win-x64.exe)
+- [Linux x64 AppImage](https://dl.espressif.com/AE/gsp/gsp-editor/ESP-GSP%20Studio-0.15.0-linux-x86_64.AppImage)
+- [Linux x64 DEB](https://dl.espressif.com/AE/gsp/gsp-editor/ESP-GSP%20Studio-0.15.0-linux-amd64.deb)
+- [协作脚本包](https://dl.espressif.com/AE/gsp/gsp-editor/ESP-GSP%20Studio-0.15.0-scripts.zip)
+- [SHA-256 校验清单](https://dl.espressif.com/AE/gsp/gsp-editor/SHA256SUMS-0.15.0.txt)
+
+### Studio 0.14.0
 
 - Windows x64 - <https://dl.espressif.com/AE/gsp/gsp-editor/ESP-GSP%20Studio-0.14.0-win-x64.exe>
 - Linux x64 AppImage - <https://dl.espressif.com/AE/gsp/gsp-editor/ESP-GSP%20Studio-0.14.0-linux-x86_64.AppImage>
@@ -22,14 +31,16 @@ WASM 预览、属性检查、结构化编辑和 Agent 协作功能。
 
 ## 打开工程
 
-使用 **打开工程目录** 打开任意 GSP 工程目录。打开时仅发现源文件和构建信息，
+在 Studio 0.15.0 欢迎页选择 **试用示例**，即可编辑和仿真一个小面板。用 **另存为项目…** 保存可继续编辑的副本。
+
+使用 **打开工程** 打开 GSP 工程目录。打开时仅发现源文件和构建信息，
 不会创建文件、复制资源或迁移源码。目录中可以包含 `.gsp-editor/` 下的编辑器
 元数据，也可以没有。
 
 场景 JSON 始终可直接由 GSPC 编译。资源路径相对于原始场景文件。编辑器元数据
 完全位于 `.gsp-editor/` 中，删除后不影响原生源文件。
 
-在 Studio 0.14.0 中打开 GSP 1.11.0 的 `examples/usage/motion/` 目录即可试用动效编辑。
+在配套的 Studio 中打开 GSP 的 `examples/usage/motion/` 目录即可试用动效编辑。
 已有 `.gspb` 场景包时，可以直接用[独立模拟器](../configuration/simulator-preview.md)运行。
 
 ## 功能概览

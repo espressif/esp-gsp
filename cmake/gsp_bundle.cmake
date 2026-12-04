@@ -15,6 +15,9 @@ include("${CMAKE_CURRENT_LIST_DIR}/gsp_features.cmake")
 #                [DYNAMIC_FONT <font.ttf>]
 #                [PROFILE <expert-override.yaml>]
 #                [COMPONENTS_DIR <directory>]
+#                [I18N <catalog.json|dir> LOCALE <code_str>
+#                 [FALLBACK_LOCALE <code_str>] [I18N_STRICT]]
+#                [IMAGE_PNG] [IMAGE_PNG8] [IMAGE_ALPHA_TRIM] [DEFLATE_ZOPFLI] [ANIMATION_EAF4]
 #                [DEPLOYABLE]
 #                [SYMBOL <name>])
 #
@@ -123,10 +126,8 @@ function(_esp_gsp_apply_animation_deflate_constraint out_var)
 endfunction()
 
 # CONFIG_ESP_GSP_ENABLE_JPEG=n removes the decoder from the firmware, so the
-# derived target profile must stop advertising JPEG. gspc then keeps
-# `codec: auto` on a lossless encoding and reports GSPC-RS-CAPABILITY for an
-# explicitly authored JPEG instead of emitting a resource this firmware could
-# not decode.
+# derived target profile must stop advertising JPEG. gspc keeps the other
+# encoding choices and reports GSPC-RS-CAPABILITY for explicitly authored JPEG.
 function(_esp_gsp_jpeg_profile_args out_var decoded_cache_available)
     set(jpeg_profile_args "")
     _esp_gsp_jpeg_enabled(jpeg_enabled)
@@ -151,13 +152,13 @@ function(gsp_add_bundle target)
         message(FATAL_ERROR "gsp_add_bundle: register bundles before the deferred runtime specialization step")
     endif()
     cmake_parse_arguments(
-        ARG "DEPLOYABLE"
-        "PROFILE;SYMBOL;PIXEL_FORMAT;IMAGE_CACHE_BYTES;BUNDLE_MAX_BYTES;STATIC_BAKE_MAX_BYTES;FONT_CODEC;DYNAMIC_FONT;COMPONENTS_DIR"
+        ARG "DEPLOYABLE;I18N_STRICT;IMAGE_PNG;IMAGE_PNG8;IMAGE_ALPHA_TRIM;DEFLATE_ZOPFLI;ANIMATION_EAF4"
+        "PROFILE;SYMBOL;PIXEL_FORMAT;IMAGE_CACHE_BYTES;BUNDLE_MAX_BYTES;STATIC_BAKE_MAX_BYTES;FONT_CODEC;DYNAMIC_FONT;COMPONENTS_DIR;I18N;LOCALE;FALLBACK_LOCALE"
         "SCENES" ${ARGN})
     if(ARG_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR "gsp_add_bundle: unknown arguments: ${ARG_UNPARSED_ARGUMENTS}")
     endif()
-    foreach(gsp_missing_kw IN ITEMS COMPONENTS_DIR FONT_CODEC BUNDLE_MAX_BYTES STATIC_BAKE_MAX_BYTES)
+    foreach(gsp_missing_kw IN ITEMS COMPONENTS_DIR FONT_CODEC BUNDLE_MAX_BYTES STATIC_BAKE_MAX_BYTES I18N LOCALE FALLBACK_LOCALE)
         if("${gsp_missing_kw}" IN_LIST ARG_KEYWORDS_MISSING_VALUES)
             message(FATAL_ERROR "gsp_add_bundle: missing values for: ${gsp_missing_kw}")
         endif()
@@ -426,6 +427,68 @@ function(gsp_add_bundle target)
         endif()
         list(APPEND bundle_override_args --static-bake-max-bytes "${ARG_STATIC_BAKE_MAX_BYTES}")
     endif()
+    if(ARG_IMAGE_PNG OR ARG_IMAGE_PNG8 OR ARG_IMAGE_ALPHA_TRIM OR ARG_DEFLATE_ZOPFLI OR ARG_ANIMATION_EAF4)
+        get_property(gsp_media_options GLOBAL PROPERTY ESP_GSPC_MEDIA_OPTIONS)
+        if(NOT gsp_media_options)
+            message(FATAL_ERROR "gsp_add_bundle: media compression or trimming requires GSPC 0.13.0 or later")
+        endif()
+    endif()
+    if(ARG_IMAGE_ALPHA_TRIM)
+        list(APPEND bundle_override_args --image-alpha-trim)
+    endif()
+    if(ARG_IMAGE_PNG)
+        if(DEFINED CONFIG_ESP_GSP_ENABLE_PNG AND NOT CONFIG_ESP_GSP_ENABLE_PNG)
+            message(FATAL_ERROR
+                "gsp_add_bundle: IMAGE_PNG conflicts with CONFIG_ESP_GSP_ENABLE_PNG=n")
+        endif()
+        list(APPEND bundle_override_args --image-png)
+    endif()
+    if(ARG_IMAGE_PNG8)
+        if(DEFINED CONFIG_ESP_GSP_ENABLE_PNG AND NOT CONFIG_ESP_GSP_ENABLE_PNG)
+            message(FATAL_ERROR
+                "gsp_add_bundle: IMAGE_PNG8 conflicts with CONFIG_ESP_GSP_ENABLE_PNG=n")
+        endif()
+        list(APPEND bundle_override_args --image-png8)
+    endif()
+    if(ARG_DEFLATE_ZOPFLI)
+        list(APPEND bundle_override_args --deflate-zopfli)
+    endif()
+    if(ARG_ANIMATION_EAF4)
+        if(DEFINED CONFIG_ESP_GSP_ENABLE_EAF AND NOT CONFIG_ESP_GSP_ENABLE_EAF)
+            message(FATAL_ERROR
+                "gsp_add_bundle: ANIMATION_EAF4 conflicts with CONFIG_ESP_GSP_ENABLE_EAF=n")
+        endif()
+        list(APPEND bundle_override_args --animation-eaf4)
+    endif()
+
+    set(i18n_args "")
+    set(i18n_deps "")
+    if(ARG_I18N OR ARG_LOCALE OR ARG_FALLBACK_LOCALE OR ARG_I18N_STRICT)
+        get_property(gsp_localization GLOBAL PROPERTY ESP_GSPC_LOCALIZATION)
+        if(NOT gsp_localization)
+            message(FATAL_ERROR "gsp_add_bundle: I18N requires GSPC 0.13.0 or later")
+        endif()
+        if(NOT ARG_I18N OR NOT ARG_LOCALE)
+            message(FATAL_ERROR "gsp_add_bundle: I18N and LOCALE must be supplied together")
+        endif()
+        get_filename_component(i18n_abs "${ARG_I18N}" ABSOLUTE
+            BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+        if(NOT EXISTS "${i18n_abs}")
+            message(FATAL_ERROR "gsp_add_bundle: I18N path does not exist: ${i18n_abs}")
+        endif()
+        list(APPEND i18n_args --i18n "${i18n_abs}" --locale "${ARG_LOCALE}")
+        if(ARG_FALLBACK_LOCALE)
+            list(APPEND i18n_args --fallback-locale "${ARG_FALLBACK_LOCALE}")
+        endif()
+        if(ARG_I18N_STRICT)
+            list(APPEND i18n_args --i18n-strict)
+        endif()
+        if(IS_DIRECTORY "${i18n_abs}")
+            file(GLOB i18n_deps CONFIGURE_DEPENDS "${i18n_abs}/*.json")
+        else()
+            set(i18n_deps "${i18n_abs}")
+        endif()
+    endif()
 
     # A component's ordinary assets inherit the same target/profile decisions.
     get_target_property(previous_profile ${target} ESP_GSP_ASSET_PROFILE_ARGS)
@@ -442,13 +505,15 @@ function(gsp_add_bundle target)
         BYPRODUCTS ${scene_api_byproducts}
         COMMAND ${CMAKE_COMMAND} -E env "GSPC_RESOURCE_SUMMARY=pretty"
                 ${gspc_command} compile ${scene_paths}
-                ${component_args} ${profile_args} ${bundle_override_args} -o "${bundle_path}"
+                ${component_args} ${profile_args} ${bundle_override_args} ${i18n_args}
+                -o "${bundle_path}"
                 --gen-dir "${gen_dir}" --depfile "${bundle_depfile}"
                 --api-header "${api_header}" --symbol "${ARG_SYMBOL}"
                 ${deployable_args}
                 ${dynamic_font_api_args} ${bundle_config_args}
                 ${slot_limit_args}
         DEPENDS ${scene_paths} ${component_deps} ${profile_deps} ${dynamic_font_deps}
+                ${i18n_deps}
                 ${gsp_example_assets_target}
                 ${gspc_dependencies} ${gspc_source_deps}
         DEPFILE "${bundle_depfile}"

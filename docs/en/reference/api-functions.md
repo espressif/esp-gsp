@@ -1139,6 +1139,28 @@ Loads a TTF/OTF/TTC or a GSPB font catalog from a mounted filesystem. max_bytes 
 esp_gsp_err_t esp_gsp_font_file_open(const char *path, size_t max_bytes, esp_gsp_font_file_t **out_font);
 ```
 
+### `esp_gsp_font_file_open_stream()`
+
+Opens a TTF/OTF/TTC or a GSPB font catalog for on-demand streaming IO instead of loading the full file into RAM. - For TTF/OTF/TTC: FreeType reads outline data through a buffered file stream sized to io_cache_bytes (0 selects the 8 KiB default). - For GSPB font catalogs: verifies package CRC incrementally, keeps only compact glyph/cmap tables in RAM, and loads glyph bitmaps on demand into a bounded LRU cache sized to io_cache_bytes (0 selects the 64 KiB default). UIs can share a catalog handle. Each render context reserves scratch equal to its largest glyph bitmap (one byte per pixel). Keep the filesystem mounted and the file unmodified until every UI borrowing this handle has stopped and esp_gsp_font_file_close() has returned.
+
+- **Header:** `include/esp_gsp_font_file.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_font_file_open_stream(const char *path, size_t io_cache_bytes, esp_gsp_font_file_t **out_font);
+```
+
+### `esp_gsp_font_file_get_stats()`
+
+Queries file size, handle residency, and streaming cache counters. Streamed catalog counters can be read while UIs are active. The snapshot excludes render-context scratch. Call from an application task.
+
+- **Header:** `include/esp_gsp_font_file.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_font_file_get_stats(const esp_gsp_font_file_t *font, esp_gsp_font_file_stats_t *out_stats);
+```
+
 ### `esp_gsp_font_file_apply()`
 
 Applies a loaded font to an initialized configuration before UI startup. Sets ttf/ttf_size for a dynamic font, or font_catalog for a linked catalog; the other font source is preserved. No ownership is transferred. Keep the handle alive until every UI using this configuration has stopped successfully. A catalog resolves missing GFB assets by ID, not missing codepoints. Embedded GFBs take priority; dynamic fonts supply glyphs absent from the resolved GFB. Changing this configuration does not replace a font in a running UI.
@@ -1159,6 +1181,50 @@ Frees a loaded font after all borrowing UIs have stopped, or startup failed. NUL
 
 ```c
 void esp_gsp_font_file_close(esp_gsp_font_file_t *font);
+```
+
+### `esp_gsp_bidi_contains_rtl()`
+
+Fast UTF-8 scan reporting whether `utf8` contains any RTL character (Hebrew, Arabic, Syriac, Thaana, or Arabic Presentation Forms). Pure ASCII and LTR strings return false without allocation.
+
+- **Header:** `include/esp_gsp_bidi.h`
+- **Return type:** `bool`
+
+```c
+bool esp_gsp_bidi_contains_rtl(const char *utf8);
+```
+
+### `esp_gsp_bidi_detect_dir()`
+
+Detects the paragraph base direction of `utf8` using the first strong directional codepoint (UAX #9 P2/P3). Returns ESP_GSP_BIDI_DIR_LTR when `utf8` is NULL or has no strong RTL character before a strong LTR one.
+
+- **Header:** `include/esp_gsp_bidi.h`
+- **Return type:** `esp_gsp_bidi_dir_t`
+
+```c
+esp_gsp_bidi_dir_t esp_gsp_bidi_detect_dir(const char *utf8);
+```
+
+### `esp_gsp_bidi_visual_utf8()`
+
+Converts logical-order UTF-8 text into visual-order UTF-8 ready for direct rendering with esp_gsp_set_text() or gsp_text_shape(). Performs zero-allocation Arabic contextual joining (isolated/initial/medial/ final, mandatory Lam-Alef ligatures, Persian/Urdu extensions, transparent combining marks), lightweight UAX #9 bidirectional run reordering so embedded numbers and Latin runs stay left-to-right inside RTL paragraphs, and paired bracket mirroring on RTL runs. Each newline-delimited line is reordered independently using the paragraph base direction. Returns ESP_GSP_ERR_INVALID_SIZE if `out_capacity` cannot hold the full NUL-terminated result (the output remains valid NUL-terminated UTF-8).
+
+- **Header:** `include/esp_gsp_bidi.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_bidi_visual_utf8(const char *utf8, esp_gsp_bidi_dir_t base_dir, char *out_utf8, size_t out_capacity, size_t *out_len);
+```
+
+### `esp_gsp_bidi_set_text_auto()`
+
+Enables or disables automatic BiDi/Arabic visual reordering inside the runtime dynamic text shaper. Applications that never call any esp_gsp_bidi_* function do not pull the BiDi module into the final link (0 bytes Flash/RAM overhead). When enabled, pure ASCII/LTR strings still bypass reordering on a zero-copy fast path.
+
+- **Header:** `include/esp_gsp_bidi.h`
+- **Return type:** `void`
+
+```c
+void esp_gsp_bidi_set_text_auto(bool enable);
 ```
 
 ## Events, input and overlays
@@ -2007,6 +2073,24 @@ Plays an EAF frame animation into a profile-native RGB565/RGB888 placeholder ima
 esp_gsp_err_t esp_gsp_play(esp_gsp_handle_t gsp, const void *eaf, size_t size, bool once);
 ```
 
+### `esp_gsp_play_file()`
+
+Queue streaming playback of a file from a mounted filesystem into the current scene's first image placeholder. Use a static placeholder with the intended dimensions and a compatible color and alpha profile. Requires the EAF player.
+
+- **Header:** `include/esp_gsp.h`
+- **Return type:** `esp_gsp_err_t`
+
+```c
+esp_gsp_err_t esp_gsp_play_file(esp_gsp_handle_t gsp, const char *path, bool once);
+```
+
+**Contract details**
+
+The path is copied. ESP_GSP_OK means the request was accepted. The render
+task opens and attaches the file. Keep the file and mount valid during
+playback. Switching scenes, replacing playback, or stopping the UI releases
+the player. With once=true, playback closes the file and keeps the last frame.
+
 ### `esp_gsp_timeline_play()`
 
 Controls a named component-property timeline compiled into the active scene. Commands are applied on the render task and expire when the scene changes. Calls may be made from any task except an ISR. The name is consumed on submit. Play restarts at 0 ms (applying compiled alternate flags if authored). Zero- duration poses complete once their optional blend finishes. Seek clamps to the clip duration and holds the sampled pose. Pause holds the current pose, resume continues from it (reclaiming any yielded tracks), and stop discards the playhead while retaining the last pose. Resume restarts an idle or completed clip once. Starting or seeking a clip displaces playing clips with overlapping tracks (or masks only overlapping tracks when options->mask_conflicts is true) and cancels conflicting single-property animations. Direct application writes or single-property animations to a property driven by a playing timeline yield only that track so disjoint parts keep animating.
@@ -2425,6 +2509,24 @@ Use the esp lcd session result init operation.
 static inline esp_gsp_esp_lcd_session_result_t esp_gsp_esp_lcd_session_result_init(void);
 ```
 
+### `esp_gsp_esp_lcd_set_event_driven_idle()`
+
+Let a quiet ESP-LCD runtime wait for events or its next deadline.
+
+- **Header:** `include/esp_gsp_esp_lcd.h`
+- **Return type:** `esp_err_t`
+
+```c
+esp_err_t esp_gsp_esp_lcd_set_event_driven_idle(esp_gsp_handle_t gsp, bool enable);
+```
+
+**Contract details**
+
+Disabled by default. Polling touch, in-flight work and render recovery
+keep their service cadence. This configures GSP's waits only. The app
+owns ESP-IDF power management and hardware wakeup configuration. Call
+from the same application task that serializes display lifecycle changes.
+
 ### `esp_gsp_esp_lcd_pause()`
 
 Quiesce the active GSP render task without destroying its UI state.
@@ -2460,6 +2562,87 @@ Resume the exact UI paused by esp_gsp_esp_lcd_pause(), including a temporary app
 
 ```c
 esp_err_t esp_gsp_esp_lcd_resume_paused(esp_gsp_esp_lcd_pause_t *pause, esp_gsp_handle_t *out_gsp);
+```
+
+### `esp_gsp_esp_lcd_resume_paused_prepared()`
+
+Like resume_paused(), with a render-task callback before the first redraw.
+
+- **Header:** `include/esp_gsp_esp_lcd.h`
+- **Return type:** `esp_err_t`
+
+```c
+esp_err_t esp_gsp_esp_lcd_resume_paused_prepared(esp_gsp_esp_lcd_pause_t *pause, esp_gsp_esp_lcd_prepare_cb_t prepare, void *prepare_ctx, esp_gsp_handle_t *out_gsp);
+```
+
+**Contract details**
+
+The callback may run even if the first frame fails. It must be safe to call
+again on retry, and its context must remain valid until recovery completes.
+
+### `esp_gsp_esp_lcd_prepare_sleep()`
+
+Prepare a retained UI for application-managed standby. This pauses the UI, then parks its decoder, drains accelerator work and cancels active gestures. The application must quiesce its own producers and services.
+
+- **Header:** `include/esp_gsp_esp_lcd.h`
+- **Return type:** `esp_err_t`
+
+```c
+esp_err_t esp_gsp_esp_lcd_prepare_sleep(esp_gsp_handle_t gsp, uint32_t timeout_ms, esp_gsp_esp_lcd_pause_t **out_pause);
+```
+
+**Contract details**
+
+Call from the application lifecycle task and suspend application producers
+until resume succeeds. Only ESP_OK certifies that the UI is ready for
+standby. ESP_ERR_NOT_FINISHED with a token requires a resume retry.
+Other failures leave the original UI active and clear *out_pause.
+
+Board power and wakeup remain the caller's responsibility. Posting and
+acknowledging the render pause, presenter fences and decoder parking
+share timeout_ms. Dispatching the final callback, accelerator
+synchronization and rollback may extend the call.
+
+### `esp_gsp_esp_lcd_detach_paused()`
+
+Detach LCD and touch hardware from a paused UI. On success the BSP may release the panel and touch handles. A borrowed presenter remains owned by its caller, which must stop and delete it before removing its hardware.
+
+- **Header:** `include/esp_gsp_esp_lcd.h`
+- **Return type:** `esp_err_t`
+
+```c
+esp_err_t esp_gsp_esp_lcd_detach_paused(esp_gsp_esp_lcd_pause_t *pause, uint32_t timeout_ms);
+```
+
+**Contract details**
+
+Outstanding frame receipts are cancelled on detach. If teardown starts
+but fails, retain the token and hardware and retry detach. Rebind before
+resuming a detached UI. Serialize these operations from one task.
+
+timeout_ms budgets the decode and presenter fence waits. Driver teardown
+may extend the call.
+
+### `esp_gsp_esp_lcd_rebind_paused()`
+
+Bind newly initialized hardware to a detached UI. Uses the display, presenter, touch and alignment fields of config. The resident task and UI configuration come from the original start. The caller retains ownership of supplied handles and must keep them valid through resume and use.
+
+- **Header:** `include/esp_gsp_esp_lcd.h`
+- **Return type:** `esp_err_t`
+
+```c
+esp_err_t esp_gsp_esp_lcd_rebind_paused(esp_gsp_esp_lcd_pause_t *pause, const esp_gsp_esp_lcd_config_t *config);
+```
+
+### `esp_gsp_esp_lcd_stop_paused()`
+
+Stop a standalone paused UI. Success consumes the token. A temporary app must be resumed before handing back to its hub.
+
+- **Header:** `include/esp_gsp_esp_lcd.h`
+- **Return type:** `esp_err_t`
+
+```c
+esp_err_t esp_gsp_esp_lcd_stop_paused(esp_gsp_esp_lcd_pause_t *pause);
 ```
 
 ### `esp_gsp_esp_lcd_suspend()`
@@ -3381,6 +3564,17 @@ Stop esp touch.
 
 ```c
 void gsp_esp_touch_stop(gsp_esp_touch_t *touch);
+```
+
+### `gsp_esp_touch_detach()`
+
+Wait for any owned touch interrupt before giving its handle back to the BSP.
+
+- **Header:** `include/gsp/platform/esp_gsp_idf_touch.h`
+- **Return type:** `esp_err_t`
+
+```c
+esp_err_t gsp_esp_touch_detach(gsp_esp_touch_t *touch);
 ```
 
 ### `gsp_esp_touch_poll_frame()`

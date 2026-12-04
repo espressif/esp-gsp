@@ -140,9 +140,16 @@ JPEG+A8. `size` and explicit `jpeg` accept unaligned dimensions but may need
 MCU scratch storage at decode time. `size` includes that scratch estimate with
 the decoded image when checking its candidate budget; other allocations still
 affect the actual memory peak. JPEG+A8 has lossy colour and lossless alpha.
-Compiled `size` resources do not use PNG: the decoder needs a
-full-image inflate buffer and cannot decode a region. Comparing only encoded
-bytes would understate device peak RAM. PNG remains available for runtime input.
+PNG is an opt-in candidate for compiled `auto` and `size` images under the
+target's decoded-image cache budget. Enable it with `IMAGE_PNG` (`--image-png`).
+When the policy permits lossy encoding, `IMAGE_PNG8` (`--image-png8`) uses
+the quantized PNG candidate. Compare builds with `IMAGE_PNG` and
+`IMAGE_PNG8` for your assets. Smooth gradients can encode smaller with
+`IMAGE_PNG`. `DEFLATE_ZOPFLI` (`--deflate-zopfli`) can shrink automatically
+selected PNG payloads, while explicit `codec: "png"` uses the standard encoder. For
+`size` with `store_scale < 1`, an eligible JPEG smaller than QOI is selected
+before PNG is evaluated. The decoder inflates the whole PNG image, so check
+encoded size, first decode time and peak decode memory.
 The compiler and diagnostics also accept the existing names `store` (`raw`),
 `qoi` (`lossless`), `default` (`auto`), and explicit `rle16` (opaque RGB565),
 `rle16_a8` (alpha RGB565), and `rle32` (RGB888). An incompatible explicit RLE
@@ -489,8 +496,8 @@ and `CONFIG_ESP_GSP_FREETYPE_GLYPH_MAX_PX`; instance overrides also affect this 
 Glyphs larger than the cache slot use one reusable heap workspace and are rasterized
 again on repeated use; the cache dimension is not a maximum renderable font size.
 FreeType working memory and this workspace are additional to the cache. Size these
-from the actual character set and workload. See [font loading](external-assets.md#fonts-on-sd)
-for CFF support, startup diagnostics and the font-buffer lifetime.
+from the actual character set and workload. See [fonts on SD](external-assets.md#fonts-on-sd)
+for streaming fonts with bounded caches, CFF support and the font-file lifetime.
 
 ## Dynamic text and scalar state
 
@@ -505,6 +512,7 @@ The exact helper depends on the element type and dynamic property. Inspect the
 generated header after every scene-interface change. When several scalar
 properties must become visible atomically, use the public component batch API
 instead of depending on the order of separate asynchronous setters.
+See [right-to-left text](scenes.md#right-to-left-text) for runtime BiDi.
 
 ## Image buffer memory
 
@@ -681,11 +689,11 @@ JPEG has no alpha samples; use JPEG+A8 when the replacement carries a separate
 lossless alpha plane. RGBA and RGB+tRNS PNGs replace an opaque placeholder only
 when every pixel is opaque. Author a transparent placeholder when the replacement
 needs transparency.
-Runtime PNG supports non-interlaced 8-bit RGB/RGBA, including RGB `tRNS` color keys.
-Keys are compared before native color quantization and produce alpha 0 or 255;
-unused high key bits are masked as required by the PNG specification;
-the same opaque-placeholder rule applies. Palette, grayscale, 16-bit and interlaced
-PNG remain unsupported at runtime; the compiler can convert supported source files.
+Runtime PNG supports non-interlaced 8-bit grayscale, indexed, RGB, grayscale
+with alpha, and RGBA. Color keys are compared before native color quantization
+and produce alpha 0 or 255. Indexed PNG can carry per-entry alpha. Replacement
+images follow the placeholder's opacity rules. GSPC can convert supported source
+files with other bit depths or interlacing.
 
 ## Canvas producers
 
@@ -973,7 +981,7 @@ truncating them. Reports count patch work for each replayed hold entry.
 
 Rebuild external asset packages together with generated headers when long holds add entries.
 
-JPEG mode decodes and redraws complete frames. It trades resource space for access to hardware decoding; sparse UI animations may still benefit more from QOI patches. `animation_frame_budget_bytes` limits compiled-animation canvases and optional group workspaces, not encoded Flash size; inspect resource reports for encoded size. Reports distinguish `anim_qoi`, `anim_jpeg`, `anim_jpeg_a8`, and `anim_spans`.
+JPEG mode decodes and redraws complete frames. It trades resource space for hardware decoding, while sparse UI animations may benefit more from QOI patches. `animation_frame_budget_bytes` limits compiled animation canvases and workspaces, including the second JPEG canvas and the embedded EAF4 decode and pixel repacking workspace. Resource reports list encoded Flash size and distinguish `anim_qoi`, `anim_jpeg`, `anim_jpeg_a8`, and `anim_spans`.
 
 `animation_max_players` is a separate per-scene Profile limit for independent
 compiled animation resources. It defaults to 4 and can be raised in the YAML
@@ -1153,8 +1161,9 @@ configuration error; declare the required non-JPEG codecs or keep JPEG enabled.
 Standalone builds should pass the same flag. CMake checks compiler support
 during configuration and explains how to update an incompatible compiler.
 
-- For still images, `codec: auto` selects a lossless encoding. An explicit
-  `codec: "jpeg"` produces `GSPC-RS-CAPABILITY`; this also covers its derived
+- For still images, `codec: auto` can use the remaining supported encodings.
+  `IMAGE_PNG8` still follows the profile's `image_auto_allow_lossy` policy.
+  An explicit `codec: "jpeg"` produces `GSPC-RS-CAPABILITY`; this also covers its derived
   `jpeg_a8` output for transparent images.
 - For animations, use `animation_codec: "lossless"`. An explicit
   `animation_codec: "jpeg"` produces the same diagnostic; changing `codec`
@@ -1213,3 +1222,56 @@ For a static RGB565 or RGB888 image, set `warp_grid: {"preset":"turn_x","strengt
 Choose `nearest`, `edge_aa`, or `bilinear` for `rotation_filter`. Bilinear sampling is suited to fine lines and facial details. Edge filtering preserves crisp opaque interiors. An image-local `alpha_mask` always samples continuous coverage.
 
 Use a generated `set_progress(ui, percent)` helper to map a gesture or an audio envelope to the entire clip. A looping blink can set `loop_delay_ms: [2200, 4500]` or use a fixed duration in milliseconds. Declaring `ik_chains` generates named `reach` and `release` helpers. A rig with aim or look-at constraints also gets `rig_look_at`. For a two-link arm, give the forearm a nonzero offset from its parent and set `end` to the wrist relative to the forearm pivot. [Motion example](../../../examples/usage/motion/README.md)
+
+## Static EAF transcoding and size optimization
+
+Compile existing Classic EAF/AAF (v1–v3) or EAF4 source assets into native ESP-GSP animations when packaging them in a Bundle.
+
+- Reference `.eaf` / `.aaf` files directly in `scene.json` (`image`) or `assets.json`; `gspc` decodes them at build time and emits native `anim_spans` / `anim_qoi` / `anim_deflate` / `anim_jpeg`, allowing firmware to set `CONFIG_ESP_GSP_ENABLE_EAF=n`.
+- Use `gspc eaf-convert` for standalone conversion, size audits, or lossless PNG frame export:
+
+```sh
+gspc eaf-convert emote.eaf --policy size --pixel-format rgb565 -o emote_native.gspb
+gspc eaf-convert emote.eaf --export-frames frames_out/
+```
+
+EAF4 source import checks declared frame sizes before inflating and retains
+up to 256 MiB of decoded RGBA frames per file. Split longer clips or reduce
+their dimensions if they exceed the limit.
+
+For animations packaged in a Bundle, enable `ANIMATION_EAF4` (`--animation-eaf4`)
+with the `size` policy to include EAF4 in the comparison of encoded sizes.
+Check decoder Flash, playback time and working memory on the target board.
+
+### Play a standalone EAF4 file from storage
+
+Use standalone files to update animation assets independently of the Bundle
+or to keep the full compressed file out of RAM. Playback still needs a frame
+canvas, decoder workspace and storage reads. Validate the exported file before
+copying it to the device.
+
+For clips already in RAM or mapped Flash, use `esp_gsp_play()`. Keep the
+borrowed data valid until the UI processes replacement playback or shuts down.
+
+```sh
+gspc eaf4-export intro.gif -o intro.eaf4 --pixel-format rgb565
+gspc asset-info intro.eaf4 --validate
+```
+
+Match the scene's RGB565 or RGB888 profile. Use the logical placeholder size
+and opacity printed by the exporter. `asset-info` reports the stored dimensions,
+which may include padding. Use `--width` and `--height` to resize the animation
+before encoding.
+
+Mount the filesystem, keep `CONFIG_ESP_GSP_ENABLE_EAF` enabled, and call
+`esp_gsp_play_file(ui, "/sdcard/intro.eaf4", true)` to play into the current scene's
+first image placeholder. If you specialize the runtime with an explicit dynamic
+feature list, include `eaf` in `gsp_specialize_runtime(DYNAMIC_FEATURES ...)`.
+
+Start playback after the intended scene becomes current, for example after
+the scene-changed event. `ESP_GSP_OK` confirms that the request was queued.
+The render task opens the file and decodes the first frame.
+Keep the file and mount valid until single playback completes or the UI
+finishes processing the scene switch, replacement, or shutdown. Single
+playback keeps the last frame after closing the file. Use matching GSP 1.12.0
+and GSPC 0.13.0 for bundles that contain EAF4 or the new PNG color types.

@@ -406,6 +406,18 @@ bindings remain available.
 For text updated by the application, set `text_wrap: true` to align each line or
 show an ellipsis on the last visible line. See [Label](../components/label.md) for the layout options.
 
+### Right-to-left text
+
+Write Arabic or Hebrew labels in logical order in the scene or
+[translation catalog](workflow.md#compile-time-multi-language-i18n).
+GSPC lays out static text at build time and applies Arabic contextual
+joining, including Lam-Alef ligatures. Use a font that covers the resulting
+glyphs.
+
+For text updated by the application, include `esp_gsp_bidi.h` and call
+`esp_gsp_bidi_set_text_auto(true)` before setting text. To prepare individual
+strings, use `esp_gsp_bidi_visual_utf8()` with automatic reordering disabled.
+
 ## Images
 
 The `image` widget's `image_opacity` (0–255, default 255) affects image pixels

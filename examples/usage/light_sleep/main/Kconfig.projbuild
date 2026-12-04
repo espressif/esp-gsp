@@ -1,0 +1,18 @@
+menu "GSP Light-sleep example"
+
+    config GSP_SLEEP_EXAMPLE_IDLE_MS
+        int "Touch inactivity before standby (ms)"
+        range 1000 60000
+        default 5000
+        help
+            How long the example keeps the UI active after the last touch sample.
+
+    config GSP_SLEEP_EXAMPLE_STANDBY_MS
+        int "Timed standby duration (ms)"
+        range 1000 60000
+        default 3000
+        help
+            The application resumes the UI when its FreeRTOS wait times out.
+            ESP-IDF can enter Light-sleep while the application is waiting.
+
+endmenu

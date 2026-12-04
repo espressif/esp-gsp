@@ -9,7 +9,9 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -18,7 +20,7 @@ import webbrowser
 
 # Importing the sibling helper must not add cache files to managed_components.
 sys.dont_write_bytecode = True
-from build import add_build_arguments, build_project, executable, validate_backend_manifest
+from build import ROOT, add_build_arguments, build_project, executable, validate_backend_manifest
 from rpc_client import connect
 import scenario
 
@@ -31,14 +33,199 @@ def component_version(component: Path) -> str:
     return match.group(1)
 
 
+def tools_dir_binary(tool_names: tuple[str, ...]) -> Path | None:
+    """Resolve an offline tool binary from GSP_TOOLS_DIR (or GSP_TOOLS_DIR/bin)."""
+    raw = os.environ.get("GSP_TOOLS_DIR")
+    if not raw:
+        return None
+    base = Path(raw).expanduser().resolve()
+    suffixes = (".exe", "") if os.name == "nt" else ("",)
+    for folder in (base, base / "bin"):
+        for name in tool_names:
+            for suffix in suffixes:
+                candidate = folder / (name + suffix)
+                if candidate.is_file():
+                    return candidate
+    raise RuntimeError(
+        f"GSP_TOOLS_DIR ({base}) does not contain any of {', '.join(tool_names)}"
+    )
+
+
 def simulator_command(override: str | None, version: str | None, component: Path) -> list[str]:
     if override:
         return [executable(override, "sim")]
     if not version:
+        offline = tools_dir_binary(("gsp_sim_host", "sim"))
+        if offline is not None:
+            return [str(offline)]
         version = component_version(component)
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.+-]+)?", version):
         raise RuntimeError("Simulator version must be an exact version, e.g. 1.1.0")
     return [sys.executable, "-m", "gsp.execute", "--version", version, "sim"]
+
+
+def gspc_command(override: str | None, component: Path, project_root: Path | None = None) -> list[str]:
+    """Resolve gspc using the same priority as cmake/gsp_toolchain.cmake."""
+    if override:
+        return [executable(override, "gspc")]
+    offline = tools_dir_binary(("gspc",))
+    roots = [project_root, Path.cwd(), component]
+    version_file = next((r / ".gspc_version" for r in roots if r and (r / ".gspc_version").is_file()), None)
+    if version_file is None:
+        if offline is not None:
+            return [str(offline)]
+        source_dev = component / "ci" / "gspc-dev"
+        if source_dev.is_file() and (component / "tools" / "gspc" / "Cargo.toml").is_file():
+            release_bin = component / "tools" / "gspc" / "target" / "release" / (
+                "gspc.exe" if os.name == "nt" else "gspc"
+            )
+            if release_bin.is_file():
+                return [str(release_bin)]
+            return [str(source_dev)]
+        raise RuntimeError(
+            "Cannot locate gspc: pass --gspc / GSPC_EXECUTABLE, or run inside a packaged "
+            "component with .gspc_version and esp-gsp-tools installed."
+        )
+    version = version_file.read_text(encoding="utf-8").strip()
+    if not version:
+        raise RuntimeError(f"Empty compiler version pin: {version_file}")
+    if offline is not None:
+        try:
+            probe = subprocess.run([str(offline), "--version"], capture_output=True, text=True, check=False)
+        except OSError as error:
+            raise RuntimeError(f"Cannot run GSP_TOOLS_DIR compiler {offline}: {error}") from error
+        reported = probe.stdout.strip()
+        if probe.returncode != 0 or reported != f"gspc {version}":
+            raise RuntimeError(
+                f"GSP_TOOLS_DIR compiler {offline} reported {reported!r} (exit {probe.returncode}); "
+                f"expected 'gspc {version}' from {version_file}."
+            )
+        return [str(offline)]
+    on_path = shutil.which("gspc")
+    if on_path:
+        probe = subprocess.run([on_path, "--version"], capture_output=True, text=True, check=False)
+        if probe.returncode == 0 and probe.stdout.strip() == f"gspc {version}":
+            return [str(Path(on_path).resolve())]
+    return [sys.executable, "-m", "gsp.execute", "--version", version, "gspc"]
+
+
+def parse_depfile(path: Path) -> set[Path]:
+    """Parse Makefile depfile written by `gspc pack --depfile` into tracked asset paths."""
+    if not path.is_file():
+        return set()
+    raw = path.read_text(encoding="utf-8", errors="replace").replace("\\\r\n", " ").replace("\\\n", " ")
+    _, _, deps = raw.partition(": ")
+    paths: set[Path] = set()
+    token: list[str] = []
+    escaped = False
+    for ch in deps:
+        if escaped:
+            token.append(ch)
+            escaped = False
+        elif ch == "\\":
+            escaped = True
+        elif ch.isspace():
+            if token:
+                paths.add(Path("".join(token)))
+                token.clear()
+        else:
+            token.append(ch)
+    if token:
+        paths.add(Path("".join(token)))
+    return paths
+
+
+def pick_free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+def file_signature(paths: set[Path]) -> dict[Path, tuple[int, int] | None]:
+    sig: dict[Path, tuple[int, int] | None] = {}
+    for p in sorted(paths):
+        try:
+            st = p.stat()
+            sig[p] = (st.st_mtime_ns, st.st_size)
+        except OSError:
+            sig[p] = None
+    return sig
+
+
+def scene_host_command(host: list[str], bundle: Path, api_json: Path | None,
+                       args: argparse.Namespace, ready: Path | None,
+                       *, visual_port: int | None = None) -> list[str]:
+    """Build a standalone sim_host invocation for direct scene preview (no C backend)."""
+    frames = str(args.frames) if args.headless else "0"
+    command = [*host, "--bundle", str(bundle), "--frames", frames]
+    if ready is not None:
+        command += ["--ready-file", str(ready)]
+    if not args.headless:
+        port = visual_port if visual_port is not None else getattr(args, "visual_port", None)
+        if port is not None:
+            command += ["--visual-listen", f"127.0.0.1:{port}"]
+    else:
+        command.append("--headless")
+        if getattr(args, "dump", None) is not None:
+            dump_path = Path(args.dump).resolve()
+            command += ["--dump", str(dump_path), "--dump-format", "png"]
+    api_port = getattr(args, "api_port", None)
+    if api_port is not None:
+        command += ["--api-listen", f"tcp://127.0.0.1:{api_port}"]
+    if getattr(args, "input_mode", None) is not None:
+        command += ["--input-mode", args.input_mode]
+    if api_json is not None and api_json.is_file():
+        command += ["--api-json", str(api_json)]
+    font = dynamic_font_path(getattr(args, "dynamic_font", None))
+    if font is not None:
+        command += ["--dynamic-font", str(font)]
+    catalog = font_asset_path(getattr(args, "font_catalog", None), "Font catalog")
+    if catalog is not None:
+        command += ["--font-catalog", str(catalog)]
+    return command
+
+
+def pack_preview_scenes(gspc: list[str], scenes: list[Path], out_dir: Path,
+                        args: argparse.Namespace) -> tuple[Path, Path | None, set[Path]]:
+    bundle = out_dir / "preview.gspb"
+    depfile = out_dir / "preview.d"
+    api_header = out_dir / "preview_gsp.h"
+    cmd = [*gspc, "pack", *(str(s) for s in scenes), "--deployable",
+           "-o", str(bundle), "--depfile", str(depfile),
+           "--api-header", str(api_header), "--symbol", "preview"]
+    if getattr(args, "components_dir", None):
+        cmd += ["--components-dir", str(Path(args.components_dir).resolve())]
+    if getattr(args, "profile", None):
+        cmd += ["--profile", str(Path(args.profile).resolve())]
+    else:
+        cmd += ["--pixel-format", getattr(args, "pixel_format", "rgb565")]
+    if getattr(args, "i18n", None):
+        i18n_path = Path(args.i18n).resolve()
+        locale = getattr(args, "locale", None)
+        if not locale:
+            raise RuntimeError("--i18n requires --locale")
+        cmd += ["--i18n", str(i18n_path), "--locale", str(locale)]
+        if getattr(args, "fallback_locale", None):
+            cmd += ["--fallback-locale", str(args.fallback_locale)]
+        if getattr(args, "i18n_strict", False):
+            cmd += ["--i18n-strict"]
+    result = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout).strip()
+        raise RuntimeError(f"gspc pack failed ({result.returncode}):\n{detail}")
+    tracked = {s.resolve() for s in scenes} | parse_depfile(depfile)
+    if getattr(args, "components_dir", None):
+        cdir = Path(args.components_dir).resolve()
+        if cdir.is_dir():
+            tracked |= {p.resolve() for p in cdir.rglob("*.json") if p.is_file()}
+    if getattr(args, "i18n", None):
+        i18n_path = Path(args.i18n).resolve()
+        if i18n_path.is_dir():
+            tracked |= {p.resolve() for p in i18n_path.glob("*.json") if p.is_file()}
+        elif i18n_path.is_file():
+            tracked.add(i18n_path)
+    api_json = out_dir / "preview_gsp.api.json"
+    return bundle, (api_json if api_json.is_file() else None), tracked
 
 
 def dynamic_font_path(value: str | Path | None) -> Path | None:
@@ -151,7 +338,8 @@ def owns_simulator(parent_pid: int, pid: int) -> bool:
     return False
 
 
-def wait_ready(proc: subprocess.Popen, path: Path, timeout: float, *, managed: bool = False) -> dict:
+def wait_ready(proc: subprocess.Popen, path: Path, timeout: float, *,
+               managed: bool = False, require_backend: bool = True) -> dict:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if proc.poll() is not None:
@@ -170,9 +358,10 @@ def wait_ready(proc: subprocess.Popen, path: Path, timeout: float, *, managed: b
                          info.get("dynamic_backend_abi_version") == 1 and
                          isinstance(info.get("backend_library"), str) and
                          bool(info["backend_library"]))
+        backend_ok = (socket_ready or library_ready) if require_backend else True
         if (info.get("version") != 1 or info.get("bridge_version") != 1 or
                 type(info.get("pid")) is not int or info["pid"] <= 0 or
-                (not managed and info["pid"] != proc.pid) or not (socket_ready or library_ready)):
+                (not managed and info["pid"] != proc.pid) or not backend_ok):
             raise RuntimeError("Incompatible sim_host readiness metadata")
         # gsp.execute waits for a child simulator, so its PID is not the PID in
         # ready.json. On POSIX both must belong to the session we just created.
@@ -432,8 +621,150 @@ def run_backend(args: argparse.Namespace, manifest: dict, *, prepared=None) -> i
             stop(sim, tree=True, child_pid=info.get("pid"))
 
 
+def run_scene_preview(args: argparse.Namespace) -> int:
+    """Pack scene JSONs and run sim_host directly, optionally watching for edits."""
+    validate_session(args)
+    scenes = [Path(s).resolve() for s in args.scenes]
+    for s in scenes:
+        if not s.is_file():
+            raise RuntimeError(f"Scene file not found: {s}")
+    if args.watch and args.headless:
+        raise RuntimeError("--watch cannot be used with --headless")
+    if args.dump is not None and not args.headless:
+        raise RuntimeError("--dump requires --headless")
+    component = Path(args.component_dir or ROOT).resolve()
+    gspc = gspc_command(args.gspc, component, scenes[0].parent)
+    host, contract, _ = prepare_simulator(args, component)
+    label = ", ".join(s.name for s in scenes)
+    print(f"Preview target: {label}", flush=True)
+    print("Tool contract: " + json.dumps(contract, sort_keys=True), flush=True)
+
+    visual_port = None
+    if not args.headless:
+        if args.visual_port not in (None, 0):
+            visual_port = args.visual_port
+        elif args.watch:
+            visual_port = pick_free_port()
+
+    with tempfile.TemporaryDirectory(prefix="gsp-scene-preview-") as temporary:
+        temp_root = Path(temporary)
+        def compile_stage() -> tuple[Path, Path | None, set[Path], float]:
+            stage = Path(tempfile.mkdtemp(prefix="stage-", dir=temp_root))
+            t0 = time.monotonic()
+            try:
+                bundle, api_json, tracked = pack_preview_scenes(gspc, scenes, stage, args)
+            except BaseException:
+                shutil.rmtree(stage)
+                raise
+            return bundle, api_json, tracked, (time.monotonic() - t0) * 1000.0
+
+        bundle, api_json, tracked, compile_ms = compile_stage()
+        if args.headless:
+            command = scene_host_command(host, bundle, api_json, args, None)
+            proc = start(command)
+            try:
+                rc = proc.wait(timeout=args.startup_timeout)
+            finally:
+                stop(proc, tree=True)
+            if rc == 0 and args.dump is not None:
+                print(f"Saved screenshot: {Path(args.dump).resolve()}", flush=True)
+            return rc
+
+        sim: subprocess.Popen | None = None
+        info: dict = {}
+        browser_opened = False
+
+        def launch(cur_bundle: Path, cur_api: Path | None) -> tuple[subprocess.Popen, dict]:
+            ready = cur_bundle.parent / "ready.json"
+            ready.unlink(missing_ok=True)
+            command = scene_host_command(
+                host, cur_bundle, cur_api, args, ready, visual_port=visual_port
+            )
+            proc = start(command)
+            try:
+                meta = wait_ready(
+                    proc, ready, args.startup_timeout,
+                    managed=not args.host, require_backend=False,
+                )
+            except BaseException:
+                stop(proc, tree=True)
+                raise
+            return proc, meta
+
+        try:
+            sim, info = launch(bundle, api_json)
+            url = info.get("browser", "")
+            print(f"Preview ready ({compile_ms:.0f} ms): {url} [{label}]", flush=True)
+            if url and not args.no_browser and not browser_opened:
+                webbrowser.open(url)
+                browser_opened = True
+
+            if not args.watch:
+                deadline = time.monotonic() + args.duration if args.duration else None
+                while sim.poll() is None and (deadline is None or time.monotonic() < deadline):
+                    time.sleep(0.05)
+                return 0 if sim.poll() is None else sim.returncode
+
+            print(f"Watching {len(tracked)} file(s) for changes (Ctrl-C to stop)...", flush=True)
+            last_sig = file_signature(tracked)
+            deadline = time.monotonic() + args.duration if args.duration else None
+            while sim.poll() is None and (deadline is None or time.monotonic() < deadline):
+                time.sleep(0.3)
+                cur_sig = file_signature(tracked)
+                if cur_sig == last_sig:
+                    continue
+                last_sig = cur_sig
+                try:
+                    new_bundle, new_api, new_tracked, ms = compile_stage()
+                except RuntimeError as err:
+                    print(f"[watch] rebuild failed (keeping current preview active):\n{err}",
+                          file=sys.stderr, flush=True)
+                    continue
+                stop(sim, tree=True, child_pid=info.get("pid"))
+                sim = None
+                try:
+                    sim, info = launch(new_bundle, new_api)
+                except (RuntimeError, OSError) as err:
+                    shutil.rmtree(new_bundle.parent)
+                    print(f"[watch] preview launch failed (restoring last preview): {err}",
+                          file=sys.stderr, flush=True)
+                    sim, info = launch(bundle, api_json)
+                    continue
+                shutil.rmtree(bundle.parent)
+                bundle, api_json = new_bundle, new_api
+                tracked = new_tracked
+                last_sig = file_signature(tracked)
+                print(f"[watch] reloaded in {ms:.0f} ms -> {info.get('browser', url)} [{label}]",
+                      flush=True)
+            return 0 if sim is None or sim.poll() is None else sim.returncode
+        finally:
+            stop(sim, tree=True, child_pid=info.get("pid"))
+
+
 def add_run_arguments(parser: argparse.ArgumentParser) -> None:
-    add_build_arguments(parser)
+    add_build_arguments(parser, require_project=False)
+    parser.add_argument("--scenes", type=Path, nargs="+",
+                        help="Preview one or more scene JSON files directly without a CMake/C backend project")
+    parser.add_argument("--watch", action="store_true",
+                        help="Rebuild and live-reload the browser preview whenever watched scenes or assets change (requires --scenes)")
+    parser.add_argument("--profile", type=Path,
+                        help="Optional GSPC profile YAML for --scenes preview")
+    parser.add_argument("--pixel-format", choices=("rgb565", "rgb888"), default="rgb565",
+                        help="Pixel format for --scenes preview when --profile is omitted (default: rgb565)")
+    parser.add_argument("--components-dir", type=Path,
+                        help="Reusable components directory for --scenes preview")
+    parser.add_argument("--i18n", type=Path,
+                        help="Translation catalog JSON file or <locale>.json directory for --scenes preview")
+    parser.add_argument("--locale",
+                        help="Target locale for --i18n preview (e.g. en, zh-CN, ar)")
+    parser.add_argument("--fallback-locale",
+                        help="Fallback locale when a translation key is absent in --locale")
+    parser.add_argument("--i18n-strict", action="store_true",
+                        help="Treat missing translations as fatal errors during --scenes preview")
+    parser.add_argument("--dump", type=Path,
+                        help="Save final PNG screenshot in --scenes --headless mode")
+    parser.add_argument("--frames", type=int, default=3,
+                        help="Frame count for --scenes --headless mode (default: 3)")
     parser.add_argument("--host", default=os.environ.get("GSP_SIM_EXECUTABLE") or
                         os.environ.get("GSP_SIM_HOST_EXECUTABLE"))
     parser.add_argument("--sim-version", default=os.environ.get("GSP_SIM_VERSION"),
@@ -474,11 +805,23 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     add_run_arguments(parser)
     args = parser.parse_args()
+    if bool(args.project) == bool(args.scenes):
+        parser.error("specify either --project <dir> (C backend) or --scenes <scene.json...> (direct scene preview)")
+    if args.watch and not args.scenes:
+        parser.error("--watch requires --scenes")
+    if (args.i18n is not None) != (args.locale is not None):
+        parser.error("--i18n and --locale must be specified together")
+    if args.i18n is not None and not args.scenes:
+        parser.error("--i18n requires --scenes")
     if args.duration < 0 or args.startup_timeout <= 0:
         parser.error("duration must be nonnegative and startup-timeout must be positive")
     started = time.monotonic()
     manifest = prepared = None
     try:
+        if args.scenes:
+            args.dynamic_font = dynamic_font_path(args.dynamic_font)
+            args.font_catalog = font_asset_path(args.font_catalog, "Font catalog")
+            return run_scene_preview(args)
         # Do this before an often-expensive native build.  host_command()
         # repeats the normalization for callers that use run_backend() directly.
         prepare_scenario(args)

@@ -49,39 +49,37 @@ GSPC 会自动推导场景中声明的列表、文字、图片和模板实例需
 
 ## 低资源产品配置
 
-推荐优先保留自动目标平台推导，直接在 `gsp_add_bundle()` 中声明预算和可选字体压缩，
-无需复制芯片专用 Profile。这些参数可用于 ESP32-P4、S3、C3、C5 和 C6。
-以下数值仅供参考，图片缓存预算请按目标的可用堆设置。显式传入的参数会覆盖
-`PROFILE` YAML 文件中的对应值。可通过 `GSPC_EXECUTABLE` 选择本地构建的编译器。
-编译器与运行时的配套版本见[兼容性说明](../reference/compatibility.md)。
+优先保留自动目标平台推导，直接在 `gsp_add_bundle()` 中按需声明预算，无需复制芯片专用 Profile。
+以下是一套适合大多数 Flash 受限产品（如 ESP32-S3 / P4 / C3 / C5）的均衡起步配置：
 
 ```cmake
 gsp_add_bundle(${COMPONENT_LIB}
     SCENES "../scenes/home.json"
     IMAGE_CACHE_BYTES 262144
     BUNDLE_MAX_BYTES 1048576
-    STATIC_BAKE_MAX_BYTES 65536
-    FONT_CODEC a8_rle)
+    STATIC_BAKE_MAX_BYTES 131072)
 ```
 
-- `IMAGE_CACHE_BYTES` 同时将图片缓存上限同步给编译器与运行时，避免两处配置漂移。
-- `BUNDLE_MAX_BYTES`（Profile 中对应 `bundle_max_bytes`）限制最终生成的 GSPB，包括去重后的资源、目录和对齐。默认值为 `0`，表示不限。超限会以 `GSPC-RS-BUNDLE-BUDGET` 结束构建，并列出超出量、GFB／GRB／GSB 占用和最多三项最大的字体或图形资源。使用 `font-link` 外置字体时，该检查发生在外置前。App/OTA 分区余量仍需按最终 `.bin` 单独核对。
-- `STATIC_BAKE_MAX_BYTES`（Profile 中对应 `static_bake_max_bytes`）限制单场景静态烘焙 tile 载荷。
-- `FONT_CODEC a8_rle`（Profile 中对应 `font_codec: a8_rle`）为大字库启用无损压缩。GSPC 仅在单个字库节省至少 1 KiB 且约八分之一的图集载荷时采用 GFB 1.3；未达门槛的小字库自动回退为 GFB 1.2 A8 并保持原有 `asset_id`（不影响 `font-link` 外置去重）。压缩保留 A8 精度，运行时为每个已打开的场景按该场景的最大压缩字形分配一块工作区，上限 4 KiB。默认字体仍为 GFB 1.2 A8。
-- 若需离线构建或完全自定义专家 Profile，也可参考 `config/profiles/esp32p4_rgb565_low_resource.yaml`（复制时需一并保留其相对路径 `boards/esp32p4.capability.json`）。需进一步减小媒体载荷时，可用 `codec: "size"` 逐个素材评估体积、画质和解码成本。
-- 机器自发现与检查：用 `gspc compatibility` 查看 `font_a8_rle`、`bundle_byte_budget` 与 `cli_resource_overrides`；用 `gspc bundle-info app.gspb --format json` 查看 `storage` 分类占比、`largest_items` 及每个字体成员的 `font_encoding`、`font_size_px` 与 `glyph_count`。
+- `IMAGE_CACHE_BYTES`：同时设置编译期与运行时的解码图片缓存上限，避免两处配置漂移。
+- `BUNDLE_MAX_BYTES`（Profile 中为 `bundle_max_bytes`，默认 `0` 不限）：限制最终 `.gspb` 总大小，超限时直接列出占比最大的字体与图形项。
+- `STATIC_BAKE_MAX_BYTES`（Profile 中为 `static_bake_max_bytes`，默认 `0` 不限）：限制单场景静态烘焙 tile 体积。设为 `131072`（128 KiB）可在保留局部装饰加速的同时大幅压缩 Flash（典型多页应用可省 600 KiB 以上，且不影响画质）。
+- `FONT_CODEC a8_rle`（Profile 中为 `font_codec: a8_rle`）：为大字库（如多字号或大字符集中文静态字体）开启无损压缩；小字库和高频刷新的数值/列表字库建议保持默认 `a8`，以换取更低的渲染 CPU 占用。
+- 配合下方的 `gsp_specialize_runtime(DYNAMIC_FEATURES NONE)`，以及仅用 RGB565 屏时的 `CONFIG_ESP_GSP_ENABLE_RGB888=n`，可在不降低体验的前提下把整机固件体积压到最小。
 
-应用首次构建后，可以复用生成的编译上下文，在命令行检查场景修改和资源包预算。
+### 无需写入产物的快速校验与审计
+
+`gspc verify` 支持两种入口，均在内存中完成编译校验并返回结构化 JSON 报告：
 
 ```sh
+# 入口 1：复用已有 ESP-IDF 构建的完整编译上下文（用 gspc doctor . --build build 查找路径）
 gspc verify --context build/path/to/bundle_gsp.context.json --budget-flash 1048576
+
+# 入口 2：尚未构建固件时，直接校验场景、检查布局并查看生成的 C API 签名
+gspc verify scenes/main.json --platform-soc esp32s3 --psram --layout-check --include-api --budget-flash 1048576
 ```
 
-用 `gspc doctor <project> --build <build-dir>` 查找编译上下文。
-`verify` 在内存中重新编译已登记的场景。校验失败时命令返回非零退出码，
-仍可从标准输出的 JSON 读取 `status` 和 `diagnostics`。成功时报告分类存储占用、
-最大的资源项和运行时所需槽位。上下文缺失或与编译器不兼容时，重新构建对应目标来生成。
-可选的字节上限针对本次 GSPB，最终固件和独立交付的资源包应分别核对分区余量。
+- **排查图片体积与编码取舍**：运行 `gspc image-audit scenes/main.json --platform-soc esp32s3 --psram --format text`，对比每张图在 `store` / `auto` / `lossless` / `size` 下的 Flash 体积与解码 RAM 需求，同时检出缺失的图片引用。
+- **评估热推或 OTA 包兼容性**：运行 `gspc bundle-diff old.gspb new.gspb --format text`，对比体积变化、场景绑定及回调契约，自动区分 `identical`、`hot_swap_assets`、`restart_required` 与 `firmware_update_required`。
 
 ## 限制静态烘焙的存储成本
 

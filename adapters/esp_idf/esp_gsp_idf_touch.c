@@ -9,6 +9,11 @@
 #include <string.h>
 
 #include "esp_log.h"
+#ifdef ESP_PLATFORM
+#include "driver/gpio.h"
+#include "esp_ipc.h"
+#include "freertos/FreeRTOS.h"
+#endif
 
 static const char *TAG = "gsp_touch";
 
@@ -95,23 +100,68 @@ esp_err_t gsp_esp_touch_start(
     return ESP_OK;
 }
 
-void gsp_esp_touch_stop(gsp_esp_touch_t *touch)
+#if defined(ESP_PLATFORM) && configNUMBER_OF_CORES > 1 && defined(CONFIG_ESP_IPC_ENABLE)
+static void touch_irq_barrier(void *ctx)
+{
+    (void)ctx;
+}
+#endif
+
+static esp_err_t unregister_touch_irq(gsp_esp_touch_t *touch)
+{
+    esp_err_t ret = esp_lcd_touch_register_interrupt_callback(touch->handle, NULL);
+    if (ret == ESP_OK) {
+        touch->handle->config.user_data = touch->saved_user_data;
+        touch->wake_from_isr = NULL;
+        touch->wake_ctx = NULL;
+        touch->interrupt_registered = false;
+    }
+    return ret;
+}
+
+esp_err_t gsp_esp_touch_detach(gsp_esp_touch_t *touch)
 {
     if (touch == NULL || !touch->interrupt_registered) {
+        return ESP_OK;
+    }
+#ifdef ESP_PLATFORM
+#if configNUMBER_OF_CORES > 1 && !defined(CONFIG_ESP_IPC_ENABLE)
+    return ESP_ERR_NOT_SUPPORTED;
+#endif
+    esp_err_t disabled = gpio_intr_disable(touch->handle->config.int_gpio_num);
+    if (disabled != ESP_OK) {
+        return disabled;
+    }
+#if configNUMBER_OF_CORES > 1 && defined(CONFIG_ESP_IPC_ENABLE)
+    /* GPIO disable prevents new IRQs. The other core can still be inside the
+     * callback with a borrowed touch pointer. Its IPC task runs after that ISR. */
+    esp_err_t barrier = esp_ipc_call_blocking(1U - (unsigned)xPortGetCoreID(),
+                        touch_irq_barrier, NULL);
+    if (barrier != ESP_OK) {
+        return barrier;
+    }
+#endif
+#endif
+    return unregister_touch_irq(touch);
+}
+
+void gsp_esp_touch_stop(gsp_esp_touch_t *touch)
+{
+    esp_err_t ret = gsp_esp_touch_detach(touch);
+    if (ret == ESP_OK) {
         return;
     }
+    /* Startup rollback has no running session to return for retry. */
+    ESP_LOGE(TAG, "Touch interrupt detach failed during cleanup: %s", esp_err_to_name(ret));
     touch->wake_from_isr = NULL;
     touch->wake_ctx = NULL;
     touch->handle->config.user_data = NULL;
-    esp_err_t ret = esp_lcd_touch_register_interrupt_callback(
-                        touch->handle, NULL);
-    if (ret == ESP_OK) {
-        touch->handle->config.user_data = touch->saved_user_data;
-    } else {
+    ret = unregister_touch_irq(touch);
+    if (ret != ESP_OK) {
+        touch->interrupt_registered = false;
         ESP_LOGE(TAG, "Touch interrupt unregister failed: %s",
                  esp_err_to_name(ret));
     }
-    touch->interrupt_registered = false;
 }
 
 esp_err_t gsp_esp_touch_poll_frame(

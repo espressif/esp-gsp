@@ -235,6 +235,57 @@ give the display to another producer. Other pause failures do not transfer a
 token. A failed resume keeps the token and original app alive for retry;
 successful resume consumes it. Keep borrowed resources alive throughout.
 
+## ESP-IDF Light-sleep
+
+Call `esp_gsp_esp_lcd_set_event_driven_idle(ui, true)` after startup to let
+an idle UI wait for commands, input or its next deadline. Active animation,
+polling touch and display retries keep their service cadence. The application
+owns ESP-IDF power management and hardware wakeup sources.
+
+For application-managed standby, serialize the following operations from
+the application task.
+
+1. Quiesce application-owned producers and storage I/O, then call
+   `esp_gsp_esp_lcd_prepare_sleep()`. The token retains the scene and control
+   state while GSP drains its renderer, decoder, presenter and accelerator.
+2. To release a panel or touch controller, call `esp_gsp_esp_lcd_detach_paused()`
+   before the BSP tears down those handles. The owner of a borrowed presenter
+   stops and releases it.
+3. Restore any powered-down resource readers. Reinitialize the display and
+   call `esp_gsp_esp_lcd_rebind_paused()` if detached.
+   `esp_gsp_esp_lcd_resume_paused()` restores the same UI and forces
+   a full redraw. Use `esp_gsp_esp_lcd_resume_paused_prepared()` to register
+   a frame completion request before that redraw.
+
+`prepare_sleep()` certifies standby readiness on `ESP_OK`. On
+`ESP_ERR_NOT_FINISHED`, retain the token and retry resume. Send UI commands
+again after resume succeeds and consumes the token. A partial detach needs
+the same token and hardware for a detach retry. Detach cancels pending
+confirmations for the old display. A failed first redraw can repeat the
+prepared callback on retry, so register callbacks and timers idempotently.
+
+The application owns standby wake deadlines. Each overdue UI timer fires
+once after resume and then follows its normal period. The ESP32-P4 standby
+example was verified with `esp_display_present` 1.2.4. Use 1.2.4 or later to
+recover partial updates after a cancelled frame or rejected panel submission.
+
+- Configure the board's Light-sleep wake source separately from
+  `touch_wake_from_isr`, which notifies the application when an attached
+  touch controller interrupts. To consume the wake touch, clear the
+  controller report and wait for release before resuming the UI.
+  A detached or unpowered controller needs a wake path supplied by the BSP.
+- The ESP32-S3 ESP-IDF RGB panel driver holds a PM lock while the panel
+  exists. Detach GSP, delete the RGB panel in the BSP, and rebuild it on wake.
+  Turning off the backlight leaves the lock held.
+- Streamed fonts and EAF4 playback need the original mount and open files
+  to remain valid across standby. Close the streams before remounting.
+  A paused UI still borrows its streamed fonts. If the board powers off
+  their storage, use fonts loaded into memory or stop the UI before remounting.
+
+See the
+[Light-sleep example](../../../examples/usage/light_sleep/README.md) for retained
+QSPI and rebuilt MIPI-DSI displays.
+
 ## Suspend and temporary applications
 
 The ESP-LCD adapter can retain one hub UI and its LCD render task while a

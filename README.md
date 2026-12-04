@@ -1,6 +1,6 @@
 # ESP-GSP
 
-English | [简体中文](README_zh.md)
+English | [简体中文](README_zh.md) | [Online documentation](https://docs.espressif.com/projects/esp-gsp/master/index.html)
 
 ESP-GSP (Espressif Graphics Scene Processor) is an ahead-of-time compiled UI
 framework for ESP-IDF. It turns JSON scenes and assets into a Bundle
@@ -42,7 +42,7 @@ from the ESP Component Registry:
 
 <!-- gsp-version:registry-example -->
 ```sh
-idf.py create-project-from-example "espressif/esp-gsp=1.11.0:usage/hello_world"
+idf.py create-project-from-example "espressif/esp-gsp=1.12.0:usage/hello_world"
 cd hello_world
 python -m pip install -U esp-gsp-tools
 ```
@@ -66,7 +66,7 @@ From the ESP-IDF project root:
 
 <!-- gsp-version:dependency-command -->
 ```sh
-idf.py add-dependency "espressif/esp-gsp^1.11.0"
+idf.py add-dependency "espressif/esp-gsp^1.12.0"
 python -m pip install -U esp-gsp-tools
 ```
 <!-- /gsp-version:dependency-command -->
@@ -143,8 +143,8 @@ Simplified Chinese documentation sets. The repository also contains the
   and Canvas for continuous pixel producers.
 - Implement pinch scaling in application logic using the reported two-contact
   gesture, then update the target control or Canvas.
-- For right-to-left or complex scripts, prepare rendered text assets or use
-  Canvas with an application text engine.
+- Use [right-to-left text](docs/en/guide/scenes.md#right-to-left-text)
+  in static labels or enable BiDi for text updated at runtime.
 
 ## License
 

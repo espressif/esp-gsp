@@ -39,67 +39,49 @@ Build-time checks cover known resource requirements. Runtime allocation failures
 
 ## Resource-constrained products
 
-Prefer keeping automatic target-profile derivation and declaring budgets and
-optional font compression directly in `gsp_add_bundle()`. This works across
-ESP32-P4, S3, C3, C5 and C6 without copying a target-specific YAML profile.
-The values below are an example. Set the cache budget against the target's
-available heap. Explicit arguments override the corresponding values in a
-`PROFILE` YAML file. To select a locally built compiler, set
-`GSPC_EXECUTABLE`. Choose the compiler and runtime pair listed in the
-[compatibility table](../reference/compatibility.md).
+Keep automatic target-profile derivation and declare resource budgets directly
+in `gsp_add_bundle()`. The example below is a balanced starting point for
+Flash-constrained ESP32-S3, P4, C3 and C5 products:
 
 ```cmake
 gsp_add_bundle(${COMPONENT_LIB}
     SCENES "../scenes/home.json"
     IMAGE_CACHE_BYTES 262144
     BUNDLE_MAX_BYTES 1048576
-    STATIC_BAKE_MAX_BYTES 65536
-    FONT_CODEC a8_rle)
+    STATIC_BAKE_MAX_BYTES 131072)
 ```
 
-- `IMAGE_CACHE_BYTES` applies the same decoded image cache budget to both the
+- `IMAGE_CACHE_BYTES` applies the same decoded-image cache budget to both the
   compiler and runtime.
-- `BUNDLE_MAX_BYTES` (`bundle_max_bytes` in a profile) caps the final GSPB,
-  including deduplicated assets, tables and alignment. The default is `0`
-  (unlimited). Over-budget builds fail with `GSPC-RS-BUNDLE-BUDGET`,
-  reporting the overflow, GFB/GRB/GSB totals and up to three of the largest
-  fonts and graphics. When externalizing fonts with `font-link`, the check
-  runs before externalization. Verify App/OTA partition headroom against
-  the final `.bin` separately.
-- `STATIC_BAKE_MAX_BYTES` (`static_bake_max_bytes` in a profile) caps per-scene
-  native static-bake tile bytes.
-- `FONT_CODEC a8_rle` (`font_codec: a8_rle` in a profile) opts in to lossless
-  compression for large fonts. GSPC emits GFB 1.3 only when a font saves at
-  least 1 KiB and roughly one eighth of its atlas payload; smaller fonts fall
-  back to GFB 1.2 A8 and retain their base A8 `asset_id` so external
-  `font-link` catalogs still deduplicate them. Compression keeps A8 fidelity
-  and allocates per-scene decode scratch sized to the scene's largest
-  compressed glyph, capped at 4 KiB. The default remains GFB 1.2 A8.
-- For offline builds or expert overrides, `config/profiles/esp32p4_rgb565_low_resource.yaml`
-  remains available (keep its relative `boards/esp32p4.capability.json` path
-  when copying). To reduce media size further, evaluate `codec: "size"` per
-  asset against image quality and decode costs.
-- Machine discovery and inspection: check `font_a8_rle`, `bundle_byte_budget`
-  and `cli_resource_overrides` in `gspc compatibility`, and inspect `storage`
-  (`gfb_bytes`, `grb_bytes`, `gsb_bytes`, `largest_items`) plus each font
-  member's `font_encoding`, `font_size_px` and `glyph_count` in
-  `gspc bundle-info app.gspb --format json`.
+- `BUNDLE_MAX_BYTES` (`bundle_max_bytes` in a profile, default `0` unlimited)
+  caps the final `.gspb` size and lists the largest fonts and graphics on
+  overflow (`GSPC-RS-BUNDLE-BUDGET`).
+- `STATIC_BAKE_MAX_BYTES` (`static_bake_max_bytes` in a profile, default `0`
+  unlimited) caps per-scene static-bake tiles. `131072` (128 KiB) trims Flash
+  substantially on multi-page UIs with identical pixels.
+- `FONT_CODEC a8_rle` (`font_codec: a8_rle`) enables lossless compression for
+  large static fonts. Keep the default `a8` for small or high-frequency dynamic
+  fonts to avoid extra decode CPU.
+- Combine this with `gsp_specialize_runtime(DYNAMIC_FEATURES NONE)` below and
+  `CONFIG_ESP_GSP_ENABLE_RGB888=n` on RGB565-only panels to minimize firmware size.
 
-After building the application once, use the generated compile context to
-check source edits and inspect the bundle budget from the command line:
+### In-memory verification and asset auditing
+
+`gspc verify` supports two entry points and returns the same JSON report without
+writing build artifacts:
 
 ```sh
+# Entry 1: reuse an existing ESP-IDF build context (discover with `gspc doctor . --build build`)
 gspc verify --context build/path/to/bundle_gsp.context.json --budget-flash 1048576
+
+# Entry 2: verify scenes directly before building firmware, with layout checks and C API signatures
+gspc verify scenes/main.json --platform-soc esp32s3 --psram --layout-check --include-api --budget-flash 1048576
 ```
 
-Use `gspc doctor <project> --build <build-dir>` to locate the context.
-`verify` checks the registered scenes in memory. Read the JSON `status` and
-`diagnostics` on standard output even when the command exits nonzero. On
-success the report includes storage by asset type, the largest resources and
-runtime slot requirements. If the context is missing or incompatible with the
-compiler, rebuild the owning target to regenerate it. The optional byte limit
-applies to this GSPB. Check partition fit against the final firmware or any
-separately delivered resource bundles.
+- **Audit image trade-offs:** run `gspc image-audit scenes/main.json --platform-soc esp32s3 --psram --format text`
+  to compare `store` / `auto` / `lossless` / `size` Flash bytes and decode RAM per image and catch missing files.
+- **Check OTA / live-reload compatibility:** run `gspc bundle-diff old.gspb new.gspb --format text`
+  to compare size deltas, bindings and callbacks (`identical`, `hot_swap_assets`, `restart_required`, or `firmware_update_required`).
 
 ## Limit static baking storage
 

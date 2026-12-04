@@ -83,9 +83,12 @@ Canvas 回调不得阻塞；存储、网络、应用解码和停止操作都交�
 gspc doctor . --build build
 gspc cards slider
 gspc diagnose scenes/main.json --format json
+gspc verify scenes/main.json --platform-soc esp32s3 --psram --layout-check --include-api
+gspc image-audit scenes/main.json --platform-soc esp32s3 --psram --format text
+gspc bundle-diff old.gspb new.gspb --format text
 ```
 
-`cards` 返回控件字段和示例。如需按实际场景集合和构建参数校验，从 `doctor` 的结果中选择目标 Bundle 的上下文，再运行 `gspc diagnose --context <路径>`。
+`cards` 返回控件字段和示例；`verify` 可在不写出构建产物的前提下完成内存编译、布局检查、容量预算核对与 C API 查询（也支持 `--context <路径>` 复用已配置的 ESP-IDF 工程）；`image-audit` 给出逐图 Flash 与解码内存权衡；`bundle-diff` 评估热推或 OTA 兼容性。
 
 需要额外检查静态根对象及屏幕内接圆时，加上 `--layout-check --round-safe-area`。子对象和动态几何会标为跳过。图片提示比较编码大小和展开后的像素大小；采用 `store_scale` 建议前，应按最大显示尺寸检查画质。运行时峰值内存还取决于解码器和缓存配置。
 
@@ -171,7 +174,7 @@ Wheel 设置 `cyclic: true` 可在首尾项之间循环滚动；`snap_to_item: f
 CMake 会在下次构建时检测版本标记的新增、修改和删除，包括工程覆盖与组件默认版本
 之间的切换。
 
-离线构建可将配套编译器放入 PATH、设置 `GSPC_EXECUTABLE`，或提前联网填充管理器缓存。
+离线构建可将配套的 `gspc` 和 `gsp_sim_host` 放入同一目录并设置 `GSP_TOOLS_DIR`（同时支持 CMake 与模拟器预览，并严格校验版本匹配），也可把编译器放入 `PATH`、设置 `GSPC_EXECUTABLE`，或提前联网填充管理器缓存。
 失败时按提示中的 Python 安装命令或编译器路径处理。管理器版本与 GSPC 版本相互独立；
 升级管理器不能提供尚未发布的编译器产物。
 
@@ -303,3 +306,37 @@ gspc features app.gspb --sdkconfig build/config/sdkconfig.json --runtime png,jpe
 需要提供全部应用和外部素材包。`--runtime auto` 为默认值；需求明确时可选 `none`、
 `all` 或完整的逗号分隔列表。`--check` 只检查需求，不打印裁剪建议。
 此入口要求所选 GSPC 声明 `compiler_features.link_feature_report: 2`。
+
+## 编译期多语言（i18n）
+
+场景中的文本字段支持 `"$i18n:<key>"` 或 `"$i18n:<key>|<default>"` 引用，翻译词库可以是单个多语言 JSON 文件，或存放 `<locale>.json` 的目录（支持嵌套键扁平化，以及每个语言的 `_meta`：`font`、`font_size_delta`、`direction`、`name`）。
+
+- **按语言编译独立精简 Bundle**（每个语言仅打包对应字符子集，RTL 语言自动镜像默认对齐）：
+
+```sh
+gspc pack scenes/home.json -o bundle_ar.gspb --i18n i18n.json --locale ar --i18n-strict
+```
+
+在 ESP-IDF 工程中也可直接通过 `gsp_add_bundle()` 传入 `I18N` / `LOCALE` / `FALLBACK_LOCALE` / `I18N_STRICT`（修改翻译文件自动触发增量重编）。
+
+- **单固件零堆分配切换语言与静态审计**：
+
+```sh
+gspc i18n extract scenes/*.json -o i18n.json --merge i18n.json
+gspc i18n check --i18n i18n.json scenes/*.json --strict-overflow
+gspc i18n charset --i18n i18n.json --expand-arabic-forms -o charset.txt
+gspc i18n codegen --i18n i18n.json -o app_i18n.h --prefix app_i18n --pre-shape-rtl
+```
+
+`gspc i18n check` 核验缺译键、未用键、`printf`/`{...}` 格式占位符一致性以及真实字库像素宽溢出；`gspc i18n codegen --pre-shape-rtl` 生成驻留 Flash 的零堆分配 C 头文件，并在编译期完成 RTL 阿拉伯连写与视觉重排，适用于直接显示的文本。含格式占位符的译文使用逻辑顺序生成，先格式化，再调用运行时 BiDi。
+
+## LVGL 项目迁移扫描
+
+对现有 LVGL（v8/v9、SquareLine、EEZ Studio）C/C++ 工程运行只读扫描，统计 `Direct` / `Assisted` / `Custom` 映射占比、图片/字体/事件回调清单，并可选导出可通过 `gspc diagnose` 检查的初步场景骨架 JSON：
+
+```sh
+gspc migrate-scan path/to/lvgl_app --format markdown -o migration_report.md \
+  --emit-skeleton migrated_scenes/ --font /path/to/your-font.ttf
+```
+
+发布迁移后的界面前，替换占位图片、列表和网格模板以及图表数据。通过报告定位需要手动迁移的源 API 和回调。

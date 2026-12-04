@@ -1,0 +1,154 @@
+{
+  "gsp_commit": "02213fb5d7cafa1c0f63505aa1ef6d10a6198434",
+  "gspc_version": "0.13.0",
+  "protocol": 30,
+  "cases_per_boot": 58,
+  "boots_per_group": 2,
+  "gspc_sha256": "8fbaa5253a6c63b288df59ac39d563bf5d85f02ff4495c6a008e180992f78ace",
+  "idf_commit": "b6293eeb20948ff49e9fcaeac5d1d002c8510984",
+  "idf_build_fingerprint_sha256": "faf6e156bd05bb695a573daf1f6f981c4a4e3b9db2e69edf688223670c0a85f3",
+  "metric": "measured frame count / wall clock; optical FPS was not sampled",
+  "aggregate": [
+    {
+      "configuration": "ESP32-P4 DSI 400 MHz · 1024×600",
+      "mode": "full",
+      "fps": 53.64591348317275,
+      "cpu_percent": 39.58088785991751,
+      "fps_relative_range_percent": 0.021644994698902825,
+      "cpu_range_percentage_points": 0.01624122126990102
+    },
+    {
+      "configuration": "ESP32-P4 DSI 400 MHz · 1024×600",
+      "mode": "native",
+      "fps": 41.91735853911506,
+      "cpu_percent": 22.24241933685112,
+      "fps_relative_range_percent": 0.027413129937322357,
+      "cpu_range_percentage_points": 0.07771940302422209
+    },
+    {
+      "configuration": "ESP32-S3 RGB · 800×480",
+      "mode": "native",
+      "fps": 20.24500722417292,
+      "cpu_percent": 33.63959737427987,
+      "fps_relative_range_percent": 0.012787383960816232,
+      "cpu_range_percentage_points": 0.035321906454726104
+    }
+  ],
+  "firmware_runs": [
+    {
+      "configuration": "ESP32-P4 DSI 400 MHz · 1024×600",
+      "mode": "full",
+      "elf_sha256": "7815538b12ea9796b0a1069c18db822a74bd6e2487662135ee10fc1f3f594be9",
+      "app_sha256": "9ac880fb5fdb2e7c089f2850ce4f89fd561ddaa0a01da19face42610dc8e9880",
+      "log_sha256": "b2802cfb80620ebdacd0350e684cdbe979ad796c21723e0b3ece7573e2e50f56"
+    },
+    {
+      "configuration": "ESP32-P4 DSI 400 MHz · 1024×600",
+      "mode": "full",
+      "elf_sha256": "7815538b12ea9796b0a1069c18db822a74bd6e2487662135ee10fc1f3f594be9",
+      "app_sha256": "9ac880fb5fdb2e7c089f2850ce4f89fd561ddaa0a01da19face42610dc8e9880",
+      "log_sha256": "51b2623ad1ed555dd60b2997e2a2aa24d6f7a6ea56c2e2d858f439f858ec29e4"
+    },
+    {
+      "configuration": "ESP32-P4 DSI 400 MHz · 1024×600",
+      "mode": "native",
+      "elf_sha256": "0cb0fd6a095219f7756ae60bec935f78987c2adaaf4408a492d8e0f61af97cc6",
+      "app_sha256": "bd33454813902c3d4451f7fcf14a52b9419d011575226c12b8f5403561b8ea5b",
+      "log_sha256": "37b3396c30b8df5fcabd5c8c1ffd50b543c5343f9a4ae4b295b8109582c0a275"
+    },
+    {
+      "configuration": "ESP32-P4 DSI 400 MHz · 1024×600",
+      "mode": "native",
+      "elf_sha256": "0cb0fd6a095219f7756ae60bec935f78987c2adaaf4408a492d8e0f61af97cc6",
+      "app_sha256": "bd33454813902c3d4451f7fcf14a52b9419d011575226c12b8f5403561b8ea5b",
+      "log_sha256": "e4ee627fe95ffe5e51165e9936a27f6525f15045ebb5fee5c4c6761573d0d466"
+    },
+    {
+      "configuration": "ESP32-S3 RGB · 800×480",
+      "mode": "native",
+      "elf_sha256": "4baa1743098503b089a71ed8d80d5a71b8e63d3353f7c24a23fb840928ecff4e",
+      "app_sha256": "71eea93bd5fc29898fc8a343b2a13f070204d7f679720fc3c7290adbf9919b6f",
+      "log_sha256": "1446eac6a6edb0e34311b362b8403e6155ed47a42fa28db1eddf57fc084c856b"
+    },
+    {
+      "configuration": "ESP32-S3 RGB · 800×480",
+      "mode": "native",
+      "elf_sha256": "4baa1743098503b089a71ed8d80d5a71b8e63d3353f7c24a23fb840928ecff4e",
+      "app_sha256": "71eea93bd5fc29898fc8a343b2a13f070204d7f679720fc3c7290adbf9919b6f",
+      "log_sha256": "e59e810c8017f6fac75fb525870c5949d6c6da0cac31056b9346b130378642a9"
+    }
+  ],
+  "grid_ab": {
+    "configuration": "ESP32-S3 RGB · 800×480",
+    "case_id": "P_GRID",
+    "window_ms": 20000,
+    "boot_order": [
+      "1.12.0",
+      "1.11.0",
+      "1.11.0",
+      "1.12.0"
+    ],
+    "summary": {
+      "1.11.0": {
+        "fps": 14.316722613986677,
+        "cpu_percent": 25.777179928812423,
+        "drags": 12.0,
+        "dirty_regions": 14.0,
+        "output_pixels": 553350.0
+      },
+      "1.12.0": {
+        "fps": 15.66908691348037,
+        "cpu_percent": 27.445179055297505,
+        "drags": 12.0,
+        "dirty_regions": 13.5,
+        "output_pixels": 513856.0
+      }
+    },
+    "runs": [
+      {
+        "version": "1.12.0",
+        "app_sha256": "a6ef69cd37c9f772fdee8a55cf104b0683ed61d83668abf4c386e0cc3a8cf62b",
+        "elf_sha256": "ec0970bc48d9bab32fcc93995bbf37d41655351aa03a3e4b8e0a4c776bddb875",
+        "log_sha256": "7817087a57f0156168166b1f0cf498165e8c4e799cfa3ddb6c7a106736070d2b",
+        "fps": 16.94666913218207,
+        "cpu_percent": 29.09813076239865,
+        "drags": 12,
+        "dirty_regions": 17,
+        "output_pixels": 709590
+      },
+      {
+        "version": "1.11.0",
+        "app_sha256": "3f390c53e5fa2a59a98875da20bbab40fdeb0cbb843a40c6b7e2424b0fadd6c0",
+        "elf_sha256": "353f91a8b01a6af5bd1670e1a63e4f9f71b3df111f4e484f6f9464ad3ac75ed7",
+        "log_sha256": "2037662312777ac67a48504b37b19e3935ffea866a19661ae2ae861389eab0ee",
+        "fps": 14.588331523031304,
+        "cpu_percent": 26.068991217374784,
+        "drags": 12,
+        "dirty_regions": 14,
+        "output_pixels": 530348
+      },
+      {
+        "version": "1.11.0",
+        "app_sha256": "3f390c53e5fa2a59a98875da20bbab40fdeb0cbb843a40c6b7e2424b0fadd6c0",
+        "elf_sha256": "353f91a8b01a6af5bd1670e1a63e4f9f71b3df111f4e484f6f9464ad3ac75ed7",
+        "log_sha256": "21701b3fac1431b9a8fa01762831bbbb5d3359a5bac4ccb7b3538da97c7ebff7",
+        "fps": 14.04511370494205,
+        "cpu_percent": 25.48536864025006,
+        "drags": 12,
+        "dirty_regions": 14,
+        "output_pixels": 576352
+      },
+      {
+        "version": "1.12.0",
+        "app_sha256": "a6ef69cd37c9f772fdee8a55cf104b0683ed61d83668abf4c386e0cc3a8cf62b",
+        "elf_sha256": "ec0970bc48d9bab32fcc93995bbf37d41655351aa03a3e4b8e0a4c776bddb875",
+        "log_sha256": "523be4ce7ff1d1e28d71bc491fad7d7dd523d90dac1432118c33db018fff1373",
+        "fps": 14.391504694778671,
+        "cpu_percent": 25.79222734819636,
+        "drags": 12,
+        "dirty_regions": 10,
+        "output_pixels": 318122
+      }
+    ]
+  }
+}

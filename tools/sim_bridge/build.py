@@ -57,8 +57,9 @@ def executable(value: str | None, name: str) -> str:
     raise RuntimeError(f"Executable not found: {name}")
 
 
-def add_build_arguments(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--project", type=Path, required=True, help="CMake project containing gsp_add_backend")
+def add_build_arguments(parser: argparse.ArgumentParser, *, require_project: bool = True) -> None:
+    parser.add_argument("--project", type=Path, required=require_project,
+                        help="CMake project containing gsp_add_backend")
     parser.add_argument("--build-dir", type=Path)
     parser.add_argument("--target", help="gsp_add_backend target; inferred when there is only one")
     parser.add_argument("--config", default="Release", help="CMake build configuration")

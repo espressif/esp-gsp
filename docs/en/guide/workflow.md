@@ -139,11 +139,17 @@ Use the same GSPC as the application build. From the project root:
 gspc doctor . --build build
 gspc cards slider
 gspc diagnose scenes/main.json --format json
+gspc verify scenes/main.json --platform-soc esp32s3 --psram --layout-check --include-api
+gspc image-audit scenes/main.json --platform-soc esp32s3 --psram --format text
+gspc bundle-diff old.gspb new.gspb --format text
 ```
 
-`cards` returns the widget's fields and example. For a configured Bundle,
-pass its context from `doctor` to `gspc diagnose --context <path>` to check
-the actual scene set and build options. The
+`cards` returns widget fields and examples; `verify` compiles in memory with
+optional layout checks, Flash budget enforcement and C API output (and also
+accepts `--context <path>` for a configured ESP-IDF build); `image-audit`
+compares Flash vs. decode RAM per image; `bundle-diff` classifies OTA and
+live-reload compatibility. For targeted diagnosis on a configured Bundle, pass
+its context from `doctor` to `gspc diagnose --context <path>`. The
 [Agent-assisted UI guide](agent-assisted-ui.md) shows how to find a specific
 field, a complete example or a generated C setter.
 
@@ -237,7 +243,9 @@ the Cargo launcher. In native Windows builds, set `GSPC_EXECUTABLE` to the
 absolute path of a matching `gspc.exe` before configuring.
 
 Component packages use the project `.gspc_version`, or
-otherwise the package marker: first reuse an exact-version `gspc` on PATH,
+otherwise the package marker: first check `GSP_TOOLS_DIR` (if set, strictly
+requiring an exact version match for offline builds), then reuse an
+exact-version `gspc` on PATH,
 then use the manager's versioned cache/download. A mismatched PATH executable is
 reported and skipped; all selected compilers must pass format/ABI checks.
 
@@ -404,3 +412,39 @@ Supply every application and external asset package. `--runtime auto` is the
 default; use `none`, `all` or a complete comma-separated declaration when known.
 `--check` validates requirements without printing suggestions. Rebuild or select
 GSPC with `compiler_features.link_feature_report: 2` for this entry point.
+
+## Compile-time multi-language (i18n)
+
+Scene text fields accept `"$i18n:<key>"` or `"$i18n:<key>|<default>"` references resolved against a multi-locale JSON catalog or a directory of `<locale>.json` files (supporting nested key flattening and per-locale `_meta` overrides for `font`, `font_size_delta`, `direction`, and `name`).
+
+- **Per-locale minimal bundles** (each bundle bakes only the glyphs used by that locale and mirrors default alignment to `right` for RTL locales):
+
+```sh
+gspc pack scenes/home.json -o bundle_ar.gspb --i18n i18n.json --locale ar --i18n-strict
+```
+
+ESP-IDF projects can pass `I18N`, `LOCALE`, `FALLBACK_LOCALE`, and `I18N_STRICT` directly to `gsp_add_bundle()` with automatic rebuild tracking when translations change.
+
+- **Single-firmware language switching and static audits**:
+
+```sh
+gspc i18n extract scenes/*.json -o i18n.json --merge i18n.json
+gspc i18n check --i18n i18n.json scenes/*.json --strict-overflow
+gspc i18n charset --i18n i18n.json --expand-arabic-forms -o charset.txt
+gspc i18n codegen --i18n i18n.json -o app_i18n.h --prefix app_i18n --pre-shape-rtl
+```
+
+`gspc i18n check` audits missing keys, unused keys, `printf`/`{...}` placeholder parity, and rasterized pixel-width box overflows. `gspc i18n codegen --pre-shape-rtl` emits a Flash-resident, zero-allocation C header with pre-shaped RTL strings for display-only text. For strings with placeholders, generate logical-order strings, format the value, and then apply runtime BiDi.
+
+## LVGL project migration scan
+
+Analyze an existing LVGL (v8/v9, SquareLine, EEZ Studio) C/C++ project to classify APIs into `Direct`, `Assisted`, and `Custom` tiers, inventory images/fonts/event callbacks, and optionally emit preliminary ESP-GSP scene skeleton JSON files checked by `gspc diagnose`:
+
+```sh
+gspc migrate-scan path/to/lvgl_app --format markdown -o migration_report.md \
+  --emit-skeleton migrated_scenes/ --font /path/to/your-font.ttf
+```
+
+Replace placeholder images, list and grid templates, and chart points with your
+application data before shipping the migrated UI. Use the report to locate the
+source APIs and callbacks that require manual migration.

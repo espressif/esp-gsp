@@ -1,11 +1,11 @@
 {
   "archive": {
     "file": "libesp-gsp.a",
-    "sha256": "bc08eab6ad161c0e8088e9ae1d8ab98d616ec7680ef77ea75d9c5a296730da06"
+    "sha256": "bd425c87ceb5d1ea489de492a8ea363dfde83e86aee0db1c77e155fbe9b20739"
   },
   "build": {
     "assertions": "enabled",
-    "core_compile_units": 113,
+    "core_compile_units": 114,
     "fast_math": false,
     "lto_flag_source": "sdkconfig",
     "lto_flags": [
@@ -21,7 +21,7 @@
   },
   "component": {
     "name": "espressif/esp-gsp",
-    "version": "1.11.0"
+    "version": "1.12.0"
   },
   "esp_idf": {
     "commit": "fff9895c82d744c7237be8847347bdd1b07c6643",
@@ -30,7 +30,7 @@
   },
   "schema_version": 1,
   "source": {
-    "commit": "35014d4b0a840463c503468298a831e436f92732",
+    "commit": "6207c4c35d9a63538a69d8fcdac8310c90b2cf88",
     "dirty": false
   },
   "target": {

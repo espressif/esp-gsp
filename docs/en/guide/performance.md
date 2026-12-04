@@ -1,22 +1,22 @@
 # Performance statistics
 
-**GSP 1.10.3 and LVGL 9.6.0** run the same assets, layouts and requested updates on ESP32-S3 and ESP32-P4, comparing FPS, CPU use and resource costs. GSP prepares scenes and assets at build time to reduce repeated computation on the device.
+**GSP 1.12.0 and LVGL 9.6.0** run the same assets, layouts and requested updates on ESP32-S3 and ESP32-P4. Historical results are marked GSP 1.10.3.
 
-**Download data:** [Comparison CSV (75 records)](../../assets/performance/gsp-1.10.3-lvgl-9.6.0/comparison.csv) · [Resource CSV (19 records)](../../assets/performance/gsp-1.10.3-lvgl-9.6.0/resources.csv) · [More hardware configurations](hardware-benchmark.md)
+**Data** [Comparison CSV](../../assets/performance/gsp-1.12.0-lvgl-9.6.0/comparison.csv) · [Resource CSV](../../assets/performance/gsp-1.12.0-lvgl-9.6.0/resources.csv) · [Measurement record](../../assets/performance/gsp-1.12.0-lvgl-9.6.0/measurement.json) · [1.10.3 historical data](../../assets/performance/gsp-1.10.3-lvgl-9.6.0/comparison.csv) · [Historical resources](../../assets/performance/gsp-1.10.3-lvgl-9.6.0/resources.csv) · [More hardware configurations](hardware-benchmark.md)
 
 <details>
 <summary>What the CSV files contain</summary>
 
 | File | Contents |
 | --- | --- |
-| `comparison.csv` · 75 records | Median FPS / CPU for both frameworks with the observed range across two runs, plus a P4 reference configuration with LVGL PPA enabled. |
-| `resources.csv` · 19 records | Complete application Flash, static SRAM and runtime minimum free SRAM / PSRAM by suite, in bytes. |
+| `comparison.csv` · 75 records | FPS, CPU, P95 commit intervals and skipped update requests with observed boot ranges. Version-comparison results are included for the workloads retested across GSP versions. |
+| `resources.csv` · 23 records | Complete application Flash, static SRAM and minimum available SRAM / PSRAM by version. |
 
 </details>
 
 ## Results at a glance
 
-**How to read the tables:** all value pairs are GSP / LVGL. The Difference column compares GSP with LVGL: it shows the FPS ratio when GSP is more than 5% faster, and the relative CPU change otherwise. CPU is averaged across all cores, so about 50% on a dual-core chip means one core is fully busy. Non-animation updates request 60 Hz; light workloads reach about 42 FPS on S3 with this display configuration. The overview covers only the configurations measured here.
+**How to read the tables** Values are GSP / LVGL. The Difference column shows the FPS ratio for differences above 5% and the relative CPU change otherwise. CPU is averaged across cores, so 50% is one fully busy core on a dual-core chip. Non-animation updates request 60 Hz.
 
 <div class="gsp-statistics">
 
@@ -26,21 +26,21 @@
 | GSP more than 5% faster | 27 | 3 |
 | Similar FPS (within ±5%) | 15 | 11 |
 | LVGL more than 5% faster | 0 | 0 |
-| GSP CPU reduction at similar FPS | 42.4% | 67.0% |
-| FPS ratio, ten core scenarios | 1.74× | 1.42× |
+| GSP CPU reduction at similar FPS | 50.6% | 70.2% |
+| FPS ratio, ten core scenarios | 1.90× | 1.42× |
 
 </div>
 
-- **Less CPU for fixed decoration:** with 32 fixed translucent layers, FPS is similar and CPU drops by 75% (S3) / 85% (P4).
-- **Smoother image scrolling:** on P4, scrolling 16 / 64 PNG crops holds about 58 FPS, compared with 30 / 4.4 FPS for LVGL.
-- **Lists and animation:** on S3, the 1024-row list runs at 1.39× and four Cube views at 2.45×; on P4, a single Cube plays at similar FPS with 79% less CPU.
+- **Fixed decoration and live updates.** At similar FPS, GSP CPU changes by −69% on the S3 HMI and −56% on the P4 instrument scene relative to LVGL.
+- **Image scrolling.** On P4, the 16-crop scene submits at 58.17 / 30.44 FPS and the 64-crop scene at 58.17 / 4.41 FPS.
+- **Lists and animation.** The S3 1024-row list runs at 41.97 / 11.72 FPS and four Cube views at 11.80 / 6.15 FPS.
 
 <details>
 <summary>How the overview is calculated</summary>
 
-- **Comparable results:** all main-configuration FPS scenarios, excluding static idle, interaction replays, frame-preparation throughput and the PPA reference. FPS ratios from 0.95 to 1.05 count as similar.
+- **Comparable results.** The overview includes the 1.12.0 main-profile retests. Idle, interaction, frame preparation and the PPA reference are reported separately. Ratios from 0.95 to 1.05 count as similar.
 - **CPU reduction:** `1 − geometric mean(GSP CPU / LVGL CPU)` across the similar-FPS cases.
-- **Ten core scenarios:** five fixed-decoration cases and five image and animation cases, using the [geometric mean](https://www.spec.org/gwpg/pastissues/Jan1_17/gpc.static/geometric.html) of per-case `GSP FPS / LVGL FPS` with equal weights; this does not represent a product's usage mix. The 64-PNG case has the largest effect; without it, the ratio is 1.39× (S3) / 1.11× (P4). Among these ten, CPU drops by 59.0% (S3, four cases) / 68.2% (P4, seven cases) at similar FPS.
+- **Core scenes.** The geometric mean weights the five fixed-decoration and five image, list and animation scenes equally. Omitting the 64-PNG case gives 1.53× on S3 and 1.11× on P4.
 
 </details>
 
@@ -56,7 +56,7 @@ The LVGL cases use native objects and PNG / GIF playback paths, with interfaces 
 
 ## Fixed decoration and live updates
 
-GSP bakes fixed decoration while values and markers update live; LVGL uses native objects with the same layout. In the first four cases both run at similar FPS and GSP uses 28%–85% less CPU. The 32 large changing layers repaint every frame, and GSP runs 29%–44% faster.
+GSP bakes fixed decoration while values and markers update live. LVGL uses native objects with the same layout. The 32 changing-layer scene updates the blended content itself. In a separate same-board release A/B on P4, the instrument scene used 5.75% CPU on GSP 1.11.0 and 5.70% on 1.12.0.
 
 <div class="gsp-statistics">
 
@@ -64,27 +64,27 @@ GSP bakes fixed decoration while values and markers update live; LVGL uses nativ
 
 | Scene | FPS | CPU % | Difference |
 | --- | ---: | ---: | ---: |
-| Fixed HMI + four live values | 42.17 / 42.17 | 15.61 / 38.47 | CPU −59% |
-| 16 fixed translucent layers + moving marker | 42.18 / 42.17 | 7.49 / 18.90 | CPU −60% |
-| 32 fixed translucent layers + moving marker | 42.18 / 42.17 | 7.57 / 30.89 | CPU −75% |
-| Fixed instrument scales + live readings | 42.18 / 41.97 | 33.24 / 46.14 | CPU −28% |
-| 32 large changing layers | 4.24 / 2.95 | 49.90 / 50.09 | FPS 1.44× |
+| Fixed HMI + four live values | 42.17 / 42.17 | 12.00 / 38.47 | CPU −69% |
+| 16 fixed translucent layers + moving marker | 42.18 / 42.17 | 7.51 / 18.89 | CPU −60% |
+| 32 fixed translucent layers + moving marker | 42.17 / 42.17 | 7.58 / 30.89 | CPU −75% |
+| Fixed instrument scales + live readings | 42.18 / 42.01 | 28.79 / 46.17 | CPU −38% |
+| 32 large changing layers | 4.25 / 2.96 | 49.94 / 50.19 | FPS 1.44× |
 
 **ESP32-P4**
 
 | Scene | FPS | CPU % | Difference |
 | --- | ---: | ---: | ---: |
-| Fixed HMI + four live values | 59.98 / 59.95 | 3.99 / 13.05 | CPU −69% |
-| 16 fixed translucent layers + moving marker | 59.99 / 59.89 | 2.12 / 8.88 | CPU −76% |
-| 32 fixed translucent layers + moving marker | 59.99 / 59.83 | 2.11 / 14.43 | CPU −85% |
-| Fixed instrument scales + live readings | 59.99 / 59.96 | 6.32 / 12.89 | CPU −51% |
-| 32 large changing layers | 6.88 / 5.34 | 49.47 / 49.48 | FPS 1.29× |
+| Fixed HMI + four live values | 59.99 / 59.95 | 4.00 / 13.05 | CPU −69% |
+| 16 fixed translucent layers + moving marker | 59.98 / 59.89 | 1.97 / 8.88 | CPU −78% |
+| 32 fixed translucent layers + moving marker | 59.98 / 59.83 | 1.97 / 14.42 | CPU −86% |
+| Fixed instrument scales + live readings | 59.99 / 59.96 | 5.70 / 12.89 | CPU −56% |
+| 32 large changing layers | 7.09 / 5.34 | 49.42 / 49.47 | FPS 1.33× |
 
 </div>
 
 ## Images and lists
 
-On P4, GSP holds about 58 FPS in all three cases; on S3, it runs at 1.39×–13.3×. Both use the same 160×120 PNG crops and 2 MiB image caches: GSP preconverts them at build time, while LVGL decodes and caches them at runtime. The 64 crops occupy about 2.34 MiB and exceed the cache, which produces the largest gap. Both lists reuse visible rows.
+Both setups use the same 160×120 PNG crops and a 2 MiB image-cache budget. GSP preconverts the crops, and LVGL decodes and caches them on the device. The 64 crops occupy about 2.34 MiB decoded. Both lists reuse visible rows. In the 1024-row list release A/B, GSP 1.11.0 → 1.12.0 measures 16.05 → 41.97 FPS on S3 and 15.67% → 11.26% CPU on P4.
 
 <div class="gsp-statistics">
 
@@ -92,17 +92,17 @@ On P4, GSP holds about 58 FPS in all three cases; on S3, it runs at 1.39×–13.
 
 | Scene | FPS | CPU % | Difference |
 | --- | ---: | ---: | ---: |
-| 1024-row list | 16.25 / 11.72 | 49.85 / 49.89 | FPS 1.39× |
-| 16 PNG crops scrolling | 13.23 / 6.93 | 49.75 / 50.05 | FPS 1.91× |
-| 64 PNG crops scrolling | 12.89 / 0.97 | 49.75 / 49.96 | FPS 13.3× |
+| 1024-row list | 41.97 / 11.72 | 45.39 / 49.88 | FPS 3.58× |
+| 16 PNG crops scrolling | 13.21 / 6.93 | 49.72 / 50.06 | FPS 1.91× |
+| 64 PNG crops scrolling | 12.85 / 1.00 | 49.73 / 49.96 | FPS 12.8× |
 
 **ESP32-P4**
 
 | Scene | FPS | CPU % | Difference |
 | --- | ---: | ---: | ---: |
-| 1024-row list | 58.16 / 58.10 | 15.63 / 39.74 | CPU −61% |
-| 16 PNG crops scrolling | 58.17 / 30.41 | 22.64 / 46.59 | FPS 1.91× |
-| 64 PNG crops scrolling | 58.17 / 4.41 | 23.95 / 49.42 | FPS 13.2× |
+| 1024-row list | 58.18 / 58.10 | 11.27 / 39.74 | CPU −72% |
+| 16 PNG crops scrolling | 58.17 / 30.44 | 22.77 / 46.64 | FPS 1.91× |
+| 64 PNG crops scrolling | 58.17 / 4.41 | 24.02 / 49.42 | FPS 13.2× |
 
 </div>
 
@@ -112,7 +112,7 @@ Both play the same source GIFs: GSP converts them into animation resources at bu
 
 ### Normal playback
 
-One asset at a time, at original size, following source timing. FPS counts only successful submissions of new source pictures. On P4 both reach the source cadence and GSP uses 45%–79% less CPU. On S3, GSP reaches the source cadence in all four cases and runs Cube and Paper 23%–38% faster.
+One asset plays at original size and follows its source timing. FPS counts successful submissions of new source pictures.
 
 <div class="gsp-statistics">
 
@@ -120,19 +120,19 @@ One asset at a time, at original size, following source timing. FPS counts only 
 
 | Single asset | Source FPS | FPS | CPU % | Difference |
 | --- | ---: | ---: | ---: | ---: |
-| Scanning GIF (120×120) | 20 | 19.97 / 20.10 | 4.61 / 10.39 | CPU −56% |
-| Sparse-change GIF (120×120) | 20 | 20.03 / 20.04 | 3.38 / 12.55 | CPU −73% |
-| Cube (256×256) | 25 | 24.98 / 20.30 | 17.29 / 49.93 | FPS 1.23× |
-| Paper (256×256) | 26.32 average | 26.32 / 19.12 | 37.19 / 45.70 | FPS 1.38× |
+| Scanning GIF (120×120) | 20 | 19.96 / 20.10 | 4.27 / 10.39 | CPU −59% |
+| Sparse-change GIF (120×120) | 20 | 19.97 / 20.04 | 3.07 / 12.55 | CPU −76% |
+| Cube (256×256) | 25 | 24.99 / 20.28 | 16.87 / 49.90 | FPS 1.23× |
+| Paper (256×256) | 26.32 average | 26.28 / 19.11 | 36.56 / 45.72 | FPS 1.38× |
 
 **ESP32-P4** (400 MHz)
 
 | Single asset | Source FPS | FPS | CPU % | Difference |
 | --- | ---: | ---: | ---: | ---: |
-| Scanning GIF (120×120) | 20 | 20.10 / 20.05 | 0.98 / 1.79 | CPU −45% |
-| Sparse-change GIF (120×120) | 20 | 20.10 / 20.10 | 0.71 / 2.19 | CPU −68% |
-| Cube (256×256) | 25 | 24.98 / 25.09 | 1.68 / 8.17 | CPU −79% |
-| Paper (256×256) | 26.32 average | 26.30 / 26.31 | 3.42 / 8.16 | CPU −58% |
+| Scanning GIF (120×120) | 20 | 19.99 / 20.05 | 0.87 / 1.77 | CPU −51% |
+| Sparse-change GIF (120×120) | 20 | 20.03 / 20.10 | 0.62 / 2.17 | CPU −71% |
+| Cube (256×256) | 25 | 24.98 / 25.09 | 1.50 / 8.15 | CPU −82% |
+| Paper (256×256) | 26.32 average | 26.31 / 26.31 | 3.21 / 8.14 | CPU −61% |
 
 </div>
 
@@ -140,7 +140,7 @@ Paper uses variable 30 / 70 ms delays; its source FPS is the loop average.
 
 ### Multiple animations with live UI
 
-Several animation views play in sync, with live values added in the second case. This section counts whole-page submissions, including updates triggered by live values, rather than the content FPS of an individual GIF. On S3, GSP runs at more than twice the FPS; on P4, both run at similar FPS and GSP uses 28%–78% less CPU.
+Several animation views play in sync, with live values added in the second case. The counts include all whole-page submissions, including updates triggered by live values. In same-board retests from GSP 1.10.3 to 1.12.0, S3 four-view Cube changed from 15.07 to 11.80 FPS, and P4 mixed-animation CPU changed from 12.59% to 13.93%. The independent S3 release A/B measured 11.77 FPS on 1.11.0 and 11.80 FPS on 1.12.0. The P4 release A/B measured 14.29% CPU on 1.11.0 and 13.91% on 1.12.0.
 
 <div class="gsp-statistics">
 
@@ -148,30 +148,30 @@ Several animation views play in sync, with live values added in the second case.
 
 | Scene | FPS | CPU % | Difference |
 | --- | ---: | ---: | ---: |
-| Four synchronized Cube views | 15.07 / 6.15 | 49.70 / 49.85 | FPS 2.45× |
-| Four synchronized animations + 16 live values | 34.07 / 16.88 | 49.94 / 50.02 | FPS 2.02× |
+| Four synchronized Cube views | 11.80 / 6.15 | 49.73 / 49.85 | FPS 1.92× |
+| Four synchronized animations + 16 live values | 42.21 / 16.88 | 40.09 / 50.02 | FPS 2.50× |
 
 **ESP32-P4**
 
 | Scene | FPS | CPU % | Difference |
 | --- | ---: | ---: | ---: |
-| Four synchronized Cube views | 24.98 / 24.98 | 8.58 / 38.66 | CPU −78% |
-| Four synchronized animations + 16 live values | 60.57 / 60.16 | 12.59 / 17.43 | CPU −28% |
+| Four synchronized Cube views | 25.05 / 24.98 | 6.68 / 38.66 | CPU −83% |
+| Four synchronized animations + 16 live values | 60.30 / 60.16 | 13.93 / 17.45 | CPU −20% |
 
 </div>
 
 ### Continuous frame-preparation throughput
 
-Every frame is prepared in order into an RGB565 framebuffer in PSRAM, without waiting for source delays. GSP reaches 2.12×–18.1× the LVGL rate. This measures device-side frame preparation, excluding UI composition and display transfer, and is not screen refresh.
+Each frame is prepared in order into an RGB565 buffer in PSRAM without waiting for source delays. GSP reaches 2.12×–18.1× the LVGL preparation rate. The measurement ends when the RGB565 playback frame is ready.
 
 <div class="gsp-statistics">
 
 | Single asset | S3 frames/s | S3 ratio | P4 frames/s | P4 ratio |
 | --- | ---: | ---: | ---: | ---: |
-| Scanning GIF (120×120) | 12,879 / 1,077 | 12.0× | 30,517 / 2,589 | 11.8× |
-| Sparse-change GIF (120×120) | 8,782 / 485 | 18.1× | 18,625 / 1,263 | 14.7× |
-| Cube (256×256) | 618 / 93 | 6.62× | 2,173 / 223 | 9.74× |
-| Paper (256×256) | 184 / 87 | 2.12× | 657 / 237 | 2.77× |
+| Scanning GIF (120×120) | 12,869 / 1,077 | 12.0× | 30,704 / 2,590 | 11.9× |
+| Sparse-change GIF (120×120) | 8,779 / 485 | 18.1× | 18,600 / 1,264 | 14.7× |
+| Cube (256×256) | 618 / 93 | 6.63× | 2,189 / 223 | 9.81× |
+| Paper (256×256) | 184 / 87 | 2.12× | 656 / 237 | 2.77× |
 
 </div>
 
@@ -183,17 +183,17 @@ These S3 software-input replays pass functional end-state checks on both framewo
 
 | Action | CPU % | Difference |
 | --- | ---: | ---: |
-| Full-screen page drag | 25.23 / 42.06 | CPU −40% |
-| Short drag and rebound | 23.05 / 23.05 | Even |
-| List swipe and selection | 41.86 / 48.16 | CPU −13% |
-| Pull-down panel | 18.12 / 28.36 | CPU −36% |
-| Dropdown selection | 1.77 / 9.71 | CPU −82% |
+| Full-screen page drag | 20.95 / 42.05 | CPU −50% |
+| Short drag and rebound | 19.74 / 23.04 | CPU −14% |
+| List swipe and selection | 41.10 / 48.37 | CPU −15% |
+| Pull-down panel | 19.02 / 28.30 | CPU −33% |
+| Dropdown selection | 1.79 / 9.71 | CPU −82% |
 
 </div>
 
 ## More scenarios
 
-The following 28 comparable S3 scenarios show GSP faster in 19; the other nine run at similar FPS, seven of them with lower GSP CPU. Drawing cases follow LVGL benchmark workload families, without its official total score.
+The S3 drawing cases follow LVGL benchmark workload families. The tables report individual workloads. Sensor-value and status-paragraph updates reach 42.15 / 12.65 and 42.15 / 15.03 FPS.
 
 <details>
 <summary>Transforms and controls (14 cases)</summary>
@@ -202,20 +202,20 @@ The following 28 comparable S3 scenarios show GSP faster in 19; the other nine r
 
 | Scene | FPS | CPU % | Difference |
 | --- | ---: | ---: | ---: |
-| Flat HMI + four live values | 42.17 / 42.17 | 14.91 / 33.21 | CPU −55% |
-| PNG scaling | 42.16 / 42.14 | 12.87 / 29.11 | CPU −56% |
-| PNG rotation | 42.15 / 42.14 | 30.11 / 35.07 | CPU −14% |
-| Sensor value updates | 17.26 / 12.69 | 49.88 / 49.95 | FPS 1.36× |
-| Status paragraph updates | 19.76 / 15.03 | 49.89 / 49.84 | FPS 1.31× |
-| Progress, switches and arcs | 42.16 / 42.15 | 21.24 / 22.25 | CPU −5% |
-| 40-row list scrolling | 17.87 / 13.78 | 49.59 / 49.90 | FPS 1.30× |
-| Sparse dashboard updates | 42.15 / 42.15 | 8.71 / 11.50 | CPU −24% |
-| Live dashboard | 42.16 / 42.14 | 28.88 / 35.15 | CPU −18% |
-| Moving card | 42.15 / 42.15 | 11.79 / 11.47 | CPU +3% |
-| 8 changing translucent layers | 42.14 / 38.50 | 42.47 / 50.11 | FPS 1.09× |
-| 32 changing translucent layers | 9.22 / 8.75 | 49.86 / 49.88 | FPS 1.05× |
-| Fixed control panel and live foreground | 42.15 / 42.14 | 15.01 / 22.13 | CPU −32% |
-| Static idle | 0.00 / 0.00 | 0.65 / 1.41 | — |
+| Flat HMI + four live values | 42.17 / 42.17 | 10.86 / 33.21 | CPU −67% |
+| PNG scaling | 42.15 / 42.14 | 14.50 / 29.10 | CPU −50% |
+| PNG rotation | 42.15 / 42.14 | 15.68 / 35.07 | CPU −55% |
+| Sensor value updates | 42.15 / 12.65 | 29.27 / 49.82 | FPS 3.33× |
+| Status paragraph updates | 42.15 / 15.03 | 22.54 / 49.76 | FPS 2.80× |
+| Progress, switches and arcs | 42.17 / 42.15 | 20.41 / 22.25 | CPU −8% |
+| 40-row list scrolling | 42.16 / 13.83 | 42.77 / 50.04 | FPS 3.05× |
+| Sparse dashboard updates | 42.15 / 42.15 | 6.70 / 11.50 | CPU −42% |
+| Live dashboard | 42.14 / 42.14 | 16.36 / 35.16 | CPU −53% |
+| Moving card | 42.16 / 42.15 | 11.87 / 11.47 | CPU +3% |
+| 8 changing translucent layers | 42.15 / 38.50 | 43.23 / 50.12 | FPS 1.09× |
+| 32 changing translucent layers | 9.97 / 8.75 | 49.88 / 49.94 | FPS 1.14× |
+| Fixed control panel and live foreground | 42.15 / 42.14 | 14.68 / 22.13 | CPU −34% |
+| Static idle | 0.00 / 0.00 | 0.64 / 1.41 | — |
 
 </div>
 
@@ -230,21 +230,21 @@ Static pages stop submitting on demand; 0 FPS does not indicate a stall.
 
 | Scene | FPS | CPU % | Difference |
 | --- | ---: | ---: | ---: |
-| Full-screen background recolor | 17.45 / 15.80 | 49.72 / 49.67 | FPS 1.10× |
-| Moving background | 13.56 / 3.80 | 49.68 / 50.30 | FPS 3.57× |
-| Single rectangle recolor | 42.15 / 42.14 | 15.22 / 14.26 | CPU +7% |
-| Nine rectangles recolor | 27.33 / 23.71 | 49.87 / 49.99 | FPS 1.15× |
-| Moving opaque images | 27.46 / 13.50 | 49.47 / 49.45 | FPS 2.03× |
-| Moving alpha images | 18.77 / 13.83 | 49.53 / 49.85 | FPS 1.36× |
-| Moving and rotating alpha images | 20.59 / 18.44 | 49.66 / 49.64 | FPS 1.12× |
-| Label recolor | 25.69 / 8.75 | 49.77 / 49.70 | FPS 2.93× |
-| Multi-screen text scrolling | 10.13 / 5.43 | 49.82 / 49.79 | FPS 1.87× |
-| Multiple live arcs | 11.90 / 7.51 | 49.80 / 50.08 | FPS 1.58× |
-| Moving complex cards | 25.23 / 18.59 | 49.14 / 49.43 | FPS 1.36× |
-| Moving cards + translucent overlay | 11.11 / 7.57 | 49.86 / 50.09 | FPS 1.47× |
-| Individually translucent cards | 22.88 / 15.81 | 48.92 / 49.74 | FPS 1.45× |
-| 40 complex cards scrolling | 10.29 / 7.40 | 49.86 / 49.92 | FPS 1.39× |
-| Mixed controls | 42.15 / 36.55 | 40.84 / 49.89 | FPS 1.15× |
+| Full-screen background recolor | 17.45 / 15.86 | 49.87 / 49.88 | FPS 1.10× |
+| Moving background | 13.56 / 3.77 | 50.03 / 49.95 | FPS 3.59× |
+| Single rectangle recolor | 42.15 / 42.14 | 15.29 / 14.26 | CPU +7% |
+| Nine rectangles recolor | 27.22 / 23.61 | 49.95 / 49.80 | FPS 1.15× |
+| Moving opaque images | 26.84 / 13.55 | 49.76 / 49.59 | FPS 1.98× |
+| Moving alpha images | 18.37 / 13.83 | 49.82 / 49.83 | FPS 1.33× |
+| Moving and rotating alpha images | 28.21 / 18.53 | 49.94 / 49.80 | FPS 1.52× |
+| Label recolor | 24.83 / 8.78 | 49.63 / 49.94 | FPS 2.83× |
+| Multi-screen text scrolling | 9.97 / 5.43 | 49.71 / 49.80 | FPS 1.84× |
+| Multiple live arcs | 12.41 / 7.11 | 49.69 / 49.95 | FPS 1.75× |
+| Moving complex cards | 25.06 / 18.53 | 49.03 / 49.33 | FPS 1.35× |
+| Moving cards + translucent overlay | 11.07 / 7.57 | 49.85 / 49.98 | FPS 1.46× |
+| Individually translucent cards | 22.90 / 15.74 | 49.12 / 49.56 | FPS 1.45× |
+| 40 complex cards scrolling | 10.29 / 7.40 | 49.88 / 49.98 | FPS 1.39× |
+| Mixed controls | 42.15 / 36.55 | 27.27 / 49.83 | FPS 1.15× |
 
 </div>
 
@@ -252,27 +252,27 @@ Static pages stop submitting on demand; 0 FPS does not indicate a stall.
 
 ## Memory and Flash
 
-The fixed-decoration suites trade Flash for CPU: baked images add 2.65 MiB (S3) / 4.22 MiB (P4) of Flash, while other suites differ by no more than 0.73 MiB. GSP retains page contexts and LVGL creates the current page on demand, so free SRAM varies in both directions. ↓ means lower is better; ↑ means higher is better.
+The fixed-decoration suites trade Flash for CPU. GSP retains page contexts and LVGL creates the current page on demand. ↓ means lower is better and ↑ means higher is better. The complete fixed-decoration app uses 2.76 MiB more Flash than LVGL on S3 and 4.34 MiB more on P4.
 
 <div class="gsp-statistics">
 
 | Complete application | Flash MiB ↓ | Static SRAM KiB ↓ | Minimum free SRAM KiB ↑ | Minimum free PSRAM MiB ↑ |
 | --- | ---: | ---: | ---: | ---: |
-| Fixed decoration · P4 | 5.32 / 1.10 | 131.81 / 128.71 | 222.91 / 207.78 | 23.20 / 27.44 |
-| Fixed decoration · S3 | 3.58 / 0.93 | 113.13 / 112.99 | 133.21 / 105.02 | 10.20 / 12.87 |
-| Images, lists and animation · P4 | 3.90 / 3.87 | 131.81 / 128.71 | 199.37 / 207.53 | 24.47 / 22.53 |
-| Images, lists and animation · S3 | 3.74 / 3.70 | 113.13 / 112.99 | 103.13 / 104.68 | 9.90 / 7.96 |
-| Single-GIF suite · P4 | 1.75 / 1.78 | 131.11 / 128.04 | 208.77 / 247.16 | 26.64 / 26.61 |
-| Single-GIF suite · S3 | 1.60 / 1.62 | 113.25 / 113.13 | 109.42 / 143.23 | 12.06 / 12.04 |
-| Single-page flat HMI · S3 | 2.13 / 1.48 | 113.13 / 112.99 | 138.36 / 106.44 | 11.66 / 10.54 |
-| Transforms and controls · S3 | 2.21 / 1.48 | 101.88 / 101.73 | 110.78 / 130.19 | 9.88 / 12.23 |
-| Drawing and composition · S3 | 0.99 / 0.97 | 101.88 / 101.73 | 132.59 / 82.09 | 12.59 / 12.58 |
+| Fixed decoration · P4 | 5.44 / 1.10 | 131.93 / 128.71 | 222.50 / 207.78 | 23.08 / 27.44 |
+| Fixed decoration · S3 | 3.69 / 0.93 | 113.13 / 112.99 | 133.00 / 105.02 | 10.07 / 12.87 |
+| Images, lists and animation · P4 | 4.02 / 3.87 | 131.93 / 128.71 | 201.71 / 207.53 | 24.35 / 22.53 |
+| Images, lists and animation · S3 | 3.86 / 3.70 | 113.13 / 112.99 | 103.87 / 104.76 | 9.78 / 7.96 |
+| Single-GIF suite · P4 | 1.87 / 1.78 | 131.23 / 128.04 | 208.59 / 247.16 | 26.52 / 26.61 |
+| Single-GIF suite · S3 | 1.72 / 1.62 | 113.25 / 113.13 | 109.37 / 143.23 | 11.94 / 12.04 |
+| Single-page flat HMI · S3 | 2.24 / 1.48 | 113.13 / 112.99 | 138.36 / 106.54 | 11.54 / 10.54 |
+| Transforms and controls · S3 | 2.32 / 1.48 | 101.88 / 101.73 | 109.62 / 130.16 | 9.75 / 12.23 |
+| Drawing and composition · S3 | 1.11 / 0.97 | 101.88 / 101.73 | 131.98 / 82.28 | 12.46 / 12.58 |
 
 </div>
 
 ## Scope
 
-GSP gains in this set concentrate on fixed decoration, known assets and dense updates. Light workloads are close: GSP CPU is 7% higher for the single rectangle recolor and 3% higher for the moving card. Results include GSP build-time preprocessing; optional LVGL preconverted assets, image sequences and alternative decoders are outside this set, which does not represent LVGL's tuned limits.
+The comparisons capture the cited configurations, including GSP build-time preprocessing and LVGL native objects, PNG and GIF decoders. The published scope excludes optional LVGL preconverted assets, image sequences and alternative decoders.
 
 ## Test environment
 
@@ -285,7 +285,7 @@ GSP gains in this set concentrate on fixed decoration, known assets and dense up
 
 </div>
 
-GSP 1.10.3 / GSPC 0.11.2 and LVGL 9.6.0, ESP-IDF `b6293eeb209`, RGB565. The main tables enable GSP's default acceleration, including SIMD and P4 PPA, while LVGL uses software rendering. LVGL PPA reference results are included in the comparison CSV.
+The main profile uses GSP 1.12.0 / GSPC 0.13.0, LVGL 9.6.0, ESP-IDF `b6293eeb209`, `esp_display_present` 1.2.2 and RGB565. Both use AUTO presentation. GSP uses its default SoC acceleration policy, and the main LVGL profile uses software rendering. The current comparison CSV reports P4 LVGL PPA with TRIPLE_FULL as a separate reference.
 
 <details>
 <summary>Measurement definitions</summary>

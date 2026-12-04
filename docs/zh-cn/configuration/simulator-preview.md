@@ -24,19 +24,31 @@ python -m gsp.execute --version '<ESP-GSP version>' sim --capabilities
 
 ## 交互式浏览器预览
 
-在工程根目录用配套的 GSPC 打包[快速开始中的场景](../getting-started.md#编写第一个场景)。如果工程已生成 UI 资源包，可以跳过打包，在后续命令中用实际路径替换 `app.gspb`。
+### 一条命令预览与热重载（推荐）
+
+无需手工打包或配置 ESP-IDF 工程，直接用组件自带的 `sim_bridge/run.py` 预览任意场景，并支持保存自动热重载：
+
+```sh
+python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py \
+  --scenes scenes/main.json --watch
+```
+
+修改 `scenes/main.json` 或其引用的图片、字体、组件后，工具会自动重编并在同一浏览器地址刷新画面；若修改存在语法错误，终端会打印报错并保留当前画面直到修正。
+需要预览多语言或 RTL 排版时，可直接传入 `--i18n i18n.json --locale ar`（修改翻译文件同样会触发 `--watch` 自动重载）。
+需要无窗口快速截屏时，改用 `--headless --dump final.png` 即可。
+
+### 手动打包与启动
+
+如果需要直接控制底层命令，也可以先用 GSPC 打包[快速开始中的场景](../getting-started.md#编写第一个场景)，再手动启动模拟器：
 
 ```sh
 gspc pack scenes/main.json --deployable -o app.gspb
-```
-
-如果通过工具链管理器调用 GSPC，将 `gspc` 换成 `python -m gsp.execute --version '<GSPC version>' gspc`，版本号取自 `.gspc_version`。然后启动预览，帧数设为 0 可持续运行。
-
-```sh
 gsp_sim_host --bundle app.gspb --frames 0
 ```
 
-宿主将预览 URL 输出到 stderr；手动在浏览器中打开该地址，可使用：
+离线环境可以把配套的 `gspc` 和 `gsp_sim_host` 放在同一目录并设置环境变量 `GSP_TOOLS_DIR`，构建与预览均会自动发现。
+
+宿主将预览 URL 输出到 stderr；在浏览器中打开该地址，可使用：
 
 - 实时 Canvas 渲染模拟画面；
 - 鼠标点击和拖拽映射为指针输入；

@@ -29,8 +29,15 @@ From an ESP-IDF application's root, after Component Manager has installed
 `espressif/esp-gsp` (for example, after `idf.py reconfigure`):
 
 ```sh
+# Preview scene JSONs directly with live reload (no CMake/C project needed):
+python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py --scenes scenes/main.json --watch
+
+# Run with a native C backend project:
 python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py --project pc
 ```
+
+For offline environments, place matching `gspc` and `gsp_sim_host` binaries in
+one directory and set `GSP_TOOLS_DIR`.
 
 This assumes your application has the `pc/CMakeLists.txt` described below.
 To try a bundled example without creating an adapter, run from the same root:

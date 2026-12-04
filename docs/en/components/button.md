@@ -159,7 +159,7 @@ These signatures come from the actual compiler output for this JSON.
 | `outline_opacity` | `int` | — | default 255; 0…255 | — | outside outline opacity |
 | `outline_pad` | `int` | — | default 0; 0…4096 | — | gap between the element and its outline |
 | `border_side` | `enum` | — | default all; `all`, `none`, `top`, `bottom`, `left`, `right`, `horizontal`, `vertical` | — | inside border selection; partial sides require static rectangular geometry |
-| `animation_codec` | `enum` | — | `lossless`, `jpeg`, `hardware_jpeg` | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | `enum` | — | `lossless`, `eaf4`, `eaf4_bounded`, `jpeg`, `hardware_jpeg` | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | — | `content`, `canvas` | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | — | — | — | SVG end shape with matching paths and paints |
 | `morph` | `int` | — | 0…100 | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent |
@@ -171,7 +171,7 @@ These signatures come from the actual compiler output for this JSON.
 | `video_loop_count` | `int` | — | 0…65535 | — | video playback count (default 1; 0 loops forever) |
 | `video_max_decoded_bytes` | `int` | — | 1…9223372036854775807 | — | host retained RGBA pixel budget (default 256 MiB; not total process RSS) |
 | `video_max_frames` | `int` | — | 1…65535 | — | maximum decoded video frames (default 4096) |
-| `codec` | `enum` | — | `raw`, `lossless`, `jpeg`, `auto`, `speed`, `size`, `store`, `qoi`, `rle16`, `rle16_a8`, `rle32`, `default`, `hardware_jpeg` | — | image codec |
+| `codec` | `enum` | — | `raw`, `lossless`, `jpeg`, `auto`, `speed`, `size`, `store`, `qoi`, `png`, `rle16`, `rle16_a8`, `rle32`, `default`, `hardware_jpeg` | — | image codec |
 | `dither` | `bool` | — | — | — | reduce RGB565 banding in images and animations; overrides profile image_dither |
 | `quality` | `int` | — | 1…100 | — | JPEG quality 1-100 (omitted = profile default) |
 | `jpeg_quality` | `int` | — | 1…100 | — | legacy JPEG quality alias |

@@ -219,6 +219,9 @@ gsp_add_bundle(<component-target>
     [FONT_CODEC a8|a8_rle]
     [DYNAMIC_FONT <font.ttf>]
     [COMPONENTS_DIR <directory>]
+    [I18N <catalog.json|dir> LOCALE <locale>
+     [FALLBACK_LOCALE <locale>] [I18N_STRICT]]
+    [IMAGE_PNG] [IMAGE_PNG8] [IMAGE_ALPHA_TRIM] [DEFLATE_ZOPFLI] [ANIMATION_EAF4]
     [SYMBOL <c_identifier>]
     [PROFILE <expert-profile.yaml>]
     [DEPLOYABLE])
@@ -234,6 +237,14 @@ gsp_add_bundle(<component-target>
 | `FONT_CODEC` | 默认 `a8`。选择 `a8_rle` 时，对达到节省门槛的字库启用无损压缩 |
 | `DYNAMIC_FONT` | 嵌入运行时 TTF/OTF Blob 并启用 FreeType 路径 |
 | `COMPONENTS_DIR` | 加载共享项目组件，目录相对调用处的 `CMakeLists.txt`；修改、增删定义时重建 Bundle |
+| `I18N` / `LOCALE` | 编译期多语言词库（单 JSON 或 `<locale>.json` 目录）及目标语言，自动追踪译文变更并增量重编 |
+| `FALLBACK_LOCALE` | 可选回退语言，缺译时回退至该语言 |
+| `I18N_STRICT` | 开启后将缺译视为构建错误而非回退警告 |
+| `IMAGE_PNG` | 允许 `auto` 与 `size` 策略静态图片输出自适应色彩类型（灰度/索引调色板/RGB/RGBA）无损 PNG（`speed`/`default` 及无缓存模式不受影响） |
+| `IMAGE_PNG8` | 在允许有损编码的策略下使用 256 色 RGBA 量化候选。体积和解码耗时取决于素材 |
+| `IMAGE_ALPHA_TRIM` | 对固定 1:1 栅格图自动裁掉至少 15% 的透明边，保留原热区。可用 `--image-alpha-trim` 或 Profile 的 `image_alpha_trim: true` 开启。变换、资源替换和 RGB565 抖动跳过自动裁边。 |
+| `DEFLATE_ZOPFLI` | 对自动评估的 PNG 候选和分组压缩动画启用离线 Zopfli DEFLATE 压缩 |
+| `ANIMATION_EAF4` | 允许 `size` 策略动画与 EAF4 4×4 帧间像素差分竞争择优 |
 | `SYMBOL` | 设置 Bundle 和生成头文件使用的 C 标识符 |
 | `PROFILE` | 高级编译 Profile；普通工程优先使用目标默认能力 |
 | `DEPLOYABLE` | 增加自描述 GMD 元数据，使 Bundle 可脱离生成目录加载 |

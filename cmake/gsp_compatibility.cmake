@@ -63,6 +63,15 @@ function(esp_gsp_validate_gspc_compatibility compatibility_json)
         set(cli_resource_overrides 0)
     endif()
     set_property(GLOBAL PROPERTY ESP_GSPC_CLI_RESOURCE_OVERRIDES "${cli_resource_overrides}")
+    foreach(feature IN ITEMS localization media_options)
+        string(JSON feature_version ERROR_VARIABLE feature_error GET
+            "${compatibility_json}" compiler_features "${feature}")
+        if(feature_error)
+            set(feature_version 0)
+        endif()
+        string(TOUPPER "${feature}" feature_upper)
+        set_property(GLOBAL PROPERTY "ESP_GSPC_${feature_upper}" "${feature_version}")
+    endforeach()
     # Functions are global, but the first includer's directory variables are
     # not. Load the generated values in this call's scope as well.
     include("${CMAKE_CURRENT_FUNCTION_LIST_DIR}/gsp_compatibility_contract.cmake")

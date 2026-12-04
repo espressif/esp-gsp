@@ -106,7 +106,8 @@ Each `gspc cards` example is an authoring fragment; use its `example_path` and
 
 When `gspc authoring --help` lists the selectors, use
 `gspc authoring scenes/main.json --object panel --property bg_color` for a
-focused source report. Pass the owning Bundle's `--components-dir` if set.
+focused source report. Pass the owning Bundle's `--context` to resolve its
+component directory, or pass `--components-dir` directly.
 `matches` can contain multiple expanded nodes. Read the file index and JSON
 pointer in each property source. `shared_by` lists other nodes in this scene
 that resolve the same field from the same source. Check other scenes before

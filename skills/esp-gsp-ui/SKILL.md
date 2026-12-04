@@ -89,18 +89,29 @@ compile/preview, using that run's diagnostics and artifacts for integration and
 preview. Reuse a successful check while inputs, scene set and resolved options
 remain unchanged. Verify application C changes through their owning build.
 
-For a check without generating artifacts, use:
+For a single-step check without writing artifacts (diagnostics, layout check,
+resource budget and optional C API signatures):
 
 ```sh
-gspc diagnose --context <selected-bundle.context.json>
+# With an existing ESP-IDF build context:
+gspc verify --context <selected-bundle.context.json> --layout-check --include-api
+
+# Without a build context, with ESP32-S3 and PSRAM as an example:
+gspc verify scenes/main.json --platform-soc esp32s3 --psram --layout-check --include-api
 ```
 
-Without a generated context, use `gspc diagnose scenes/main.json --format json`
-with the project's confirmed Profile/capacity arguments. Empty CLI input is
-rejected. Use reported source files, paths/ranges and deterministic `suggestions` to
-repair errors. Daemon `diagnostics/pull` defaults to Schema checks; final
-Profile/resource checking requires `level: "compile"` with the selected context
-or actual CLI compilation.
+Use `gspc diagnose --context <selected-bundle.context.json>` or
+`gspc diagnose scenes/main.json --format json` for structured diagnostics.
+Pass the project's target and options when working without a context.
+Use source locations and reported `suggestions` to repair errors. Daemon
+`diagnostics/pull` returns schema diagnostics by default. Select
+`level: "compile"` with the build context for target and resource checks.
+
+Use `gspc image-audit` for image costs and missing assets,
+`gspc bundle-diff old.gspb new.gspb` for live-reload or OTA compatibility,
+`gspc eaf-convert` for native compiled animations, and `gspc eaf4-export`
+for standalone playback files. Use `gspc i18n` for translation audits and
+C headers, and `gspc migrate-scan <lvgl-dir>` for LVGL migration and draft scenes.
 
 When a requested C setter is unclear, use
 `gspc authoring SCENE --object NAME --runtime-property KEY` when available

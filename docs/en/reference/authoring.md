@@ -1,6 +1,6 @@
 # ESP-GSP Authoring Reference
 
-GSPC version: 0.12.0.
+GSPC version: 0.13.0.
 
 Declare runtime-update fields using the dynamic forms listed in the tables. See [dynamic property scope](../guide/scenes.md#dynamic-property-scope) for declaration forms and object-versus-subtree behavior.
 
@@ -135,7 +135,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `font_charset_file` | path | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | enum(`embedded`/`external`/`auto`) | — | font storage policy: embedded/external/auto |
 | `input` | bool | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | enum(`lossless`/`eaf4`/`eaf4_bounded`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
 | `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
@@ -148,7 +148,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `video_loop_count` | int | — | video playback count (default 1; 0 loops forever) [0..65535] |
 | `video_max_decoded_bytes` | int | — | host retained RGBA pixel budget (default 256 MiB; not total process RSS) [1..9223372036854775807] |
 | `video_max_frames` | int | — | maximum decoded video frames (default 4096) [1..65535] |
-| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
+| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`png`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
 | `dither` | bool | — | reduce RGB565 banding in images and animations; overrides profile image_dither |
 | `quality` | int | — | JPEG quality 1-100 (omitted = profile default) [1..100] |
 | `jpeg_quality` | int | — | legacy JPEG quality alias [1..100] |
@@ -250,7 +250,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `font_charset_file` | path | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | enum(`embedded`/`external`/`auto`) | — | font storage policy: embedded/external/auto |
 | `input` | bool | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | enum(`lossless`/`eaf4`/`eaf4_bounded`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
 | `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
@@ -263,7 +263,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `video_loop_count` | int | — | video playback count (default 1; 0 loops forever) [0..65535] |
 | `video_max_decoded_bytes` | int | — | host retained RGBA pixel budget (default 256 MiB; not total process RSS) [1..9223372036854775807] |
 | `video_max_frames` | int | — | maximum decoded video frames (default 4096) [1..65535] |
-| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
+| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`png`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
 | `dither` | bool | — | reduce RGB565 banding in images and animations; overrides profile image_dither |
 | `quality` | int | — | JPEG quality 1-100 (omitted = profile default) [1..100] |
 | `jpeg_quality` | int | — | legacy JPEG quality alias [1..100] |
@@ -365,7 +365,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `outline_opacity` | int | `255` | outside outline opacity [0..255] |
 | `outline_pad` | int | `0` | gap between the element and its outline [0..4096] |
 | `border_side` | enum(`all`/`none`/`top`/`bottom`/`left`/`right`/`horizontal`/`vertical`) | `"all"` | inside border selection; partial sides require static rectangular geometry |
-| `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | enum(`lossless`/`eaf4`/`eaf4_bounded`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
 | `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
@@ -378,7 +378,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `video_loop_count` | int | — | video playback count (default 1; 0 loops forever) [0..65535] |
 | `video_max_decoded_bytes` | int | — | host retained RGBA pixel budget (default 256 MiB; not total process RSS) [1..9223372036854775807] |
 | `video_max_frames` | int | — | maximum decoded video frames (default 4096) [1..65535] |
-| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
+| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`png`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
 | `dither` | bool | — | reduce RGB565 banding in images and animations; overrides profile image_dither |
 | `quality` | int | — | JPEG quality 1-100 (omitted = profile default) [1..100] |
 | `jpeg_quality` | int | — | legacy JPEG quality alias [1..100] |
@@ -480,7 +480,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `morph` | int | — | Interpolation progress in percent (0..100 for SVG morph_to; -100..100 for bidirectional raster warp_grid) [-100..100] |
 | `warp_grid` | point_list | — | Four or nine [dx, dy] pixel offsets (-128..127) in row-major order; use {points: [...]} for signed runtime control, or {preset: turn_x\|turn_y\|bend_x\|breathe, strength: -100..100}. turn_x also accepts tilt (-32..32) |
 | `alpha_mask` | path | — | Static PNG alpha channel in image-local space, matching source pixel dimensions |
-| `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | enum(`lossless`/`eaf4`/`eaf4_bounded`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
 | `svg_element` | string | — | SVG element id; imports its painted bounds as an independent image |
@@ -492,7 +492,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `video_loop_count` | int | — | video playback count (default 1; 0 loops forever) [0..65535] |
 | `video_max_decoded_bytes` | int | — | host retained RGBA pixel budget (default 256 MiB; not total process RSS) [1..9223372036854775807] |
 | `video_max_frames` | int | — | maximum decoded video frames (default 4096) [1..65535] |
-| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
+| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`png`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
 | `dither` | bool | — | reduce RGB565 banding in images and animations; overrides profile image_dither |
 | `quality` | int | — | JPEG quality 1-100 (omitted = profile default) [1..100] |
 | `jpeg_quality` | int | — | legacy JPEG quality alias [1..100] |
@@ -611,7 +611,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `font_charset_file` | path | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | enum(`embedded`/`external`/`auto`) | — | font storage policy: embedded/external/auto |
 | `input` | bool | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | enum(`lossless`/`eaf4`/`eaf4_bounded`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
 | `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
@@ -624,7 +624,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `video_loop_count` | int | — | video playback count (default 1; 0 loops forever) [0..65535] |
 | `video_max_decoded_bytes` | int | — | host retained RGBA pixel budget (default 256 MiB; not total process RSS) [1..9223372036854775807] |
 | `video_max_frames` | int | — | maximum decoded video frames (default 4096) [1..65535] |
-| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
+| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`png`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
 | `dither` | bool | — | reduce RGB565 banding in images and animations; overrides profile image_dither |
 | `quality` | int | — | JPEG quality 1-100 (omitted = profile default) [1..100] |
 | `jpeg_quality` | int | — | legacy JPEG quality alias [1..100] |
@@ -723,7 +723,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `font_charset_file` | path | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | enum(`embedded`/`external`/`auto`) | — | font storage policy: embedded/external/auto |
 | `input` | bool | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | enum(`lossless`/`eaf4`/`eaf4_bounded`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
 | `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
@@ -736,7 +736,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `video_loop_count` | int | — | video playback count (default 1; 0 loops forever) [0..65535] |
 | `video_max_decoded_bytes` | int | — | host retained RGBA pixel budget (default 256 MiB; not total process RSS) [1..9223372036854775807] |
 | `video_max_frames` | int | — | maximum decoded video frames (default 4096) [1..65535] |
-| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
+| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`png`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
 | `dither` | bool | — | reduce RGB565 banding in images and animations; overrides profile image_dither |
 | `quality` | int | — | JPEG quality 1-100 (omitted = profile default) [1..100] |
 | `jpeg_quality` | int | — | legacy JPEG quality alias [1..100] |
@@ -837,7 +837,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `font_charset_file` | path | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | enum(`embedded`/`external`/`auto`) | — | font storage policy: embedded/external/auto |
 | `input` | bool | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | enum(`lossless`/`eaf4`/`eaf4_bounded`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
 | `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
@@ -850,7 +850,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `video_loop_count` | int | — | video playback count (default 1; 0 loops forever) [0..65535] |
 | `video_max_decoded_bytes` | int | — | host retained RGBA pixel budget (default 256 MiB; not total process RSS) [1..9223372036854775807] |
 | `video_max_frames` | int | — | maximum decoded video frames (default 4096) [1..65535] |
-| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
+| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`png`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
 | `dither` | bool | — | reduce RGB565 banding in images and animations; overrides profile image_dither |
 | `quality` | int | — | JPEG quality 1-100 (omitted = profile default) [1..100] |
 | `jpeg_quality` | int | — | legacy JPEG quality alias [1..100] |
@@ -953,7 +953,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `font_charset_file` | path | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | enum(`embedded`/`external`/`auto`) | — | font storage policy: embedded/external/auto |
 | `input` | bool | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | enum(`lossless`/`eaf4`/`eaf4_bounded`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
 | `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
@@ -966,7 +966,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `video_loop_count` | int | — | video playback count (default 1; 0 loops forever) [0..65535] |
 | `video_max_decoded_bytes` | int | — | host retained RGBA pixel budget (default 256 MiB; not total process RSS) [1..9223372036854775807] |
 | `video_max_frames` | int | — | maximum decoded video frames (default 4096) [1..65535] |
-| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
+| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`png`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
 | `dither` | bool | — | reduce RGB565 banding in images and animations; overrides profile image_dither |
 | `quality` | int | — | JPEG quality 1-100 (omitted = profile default) [1..100] |
 | `jpeg_quality` | int | — | legacy JPEG quality alias [1..100] |
@@ -1071,7 +1071,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `font_charset_file` | path | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | enum(`embedded`/`external`/`auto`) | — | font storage policy: embedded/external/auto |
 | `input` | bool | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | enum(`lossless`/`eaf4`/`eaf4_bounded`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
 | `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
@@ -1084,7 +1084,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `video_loop_count` | int | — | video playback count (default 1; 0 loops forever) [0..65535] |
 | `video_max_decoded_bytes` | int | — | host retained RGBA pixel budget (default 256 MiB; not total process RSS) [1..9223372036854775807] |
 | `video_max_frames` | int | — | maximum decoded video frames (default 4096) [1..65535] |
-| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
+| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`png`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
 | `dither` | bool | — | reduce RGB565 banding in images and animations; overrides profile image_dither |
 | `quality` | int | — | JPEG quality 1-100 (omitted = profile default) [1..100] |
 | `jpeg_quality` | int | — | legacy JPEG quality alias [1..100] |
@@ -1192,7 +1192,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `font_charset_file` | path | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | enum(`embedded`/`external`/`auto`) | — | font storage policy: embedded/external/auto |
 | `input` | bool | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | enum(`lossless`/`eaf4`/`eaf4_bounded`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
 | `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
@@ -1205,7 +1205,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `video_loop_count` | int | — | video playback count (default 1; 0 loops forever) [0..65535] |
 | `video_max_decoded_bytes` | int | — | host retained RGBA pixel budget (default 256 MiB; not total process RSS) [1..9223372036854775807] |
 | `video_max_frames` | int | — | maximum decoded video frames (default 4096) [1..65535] |
-| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
+| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`png`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
 | `dither` | bool | — | reduce RGB565 banding in images and animations; overrides profile image_dither |
 | `quality` | int | — | JPEG quality 1-100 (omitted = profile default) [1..100] |
 | `jpeg_quality` | int | — | legacy JPEG quality alias [1..100] |
@@ -1312,7 +1312,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `font_charset_file` | path | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | enum(`embedded`/`external`/`auto`) | — | font storage policy: embedded/external/auto |
 | `input` | bool | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | enum(`lossless`/`eaf4`/`eaf4_bounded`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
 | `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
@@ -1325,7 +1325,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `video_loop_count` | int | — | video playback count (default 1; 0 loops forever) [0..65535] |
 | `video_max_decoded_bytes` | int | — | host retained RGBA pixel budget (default 256 MiB; not total process RSS) [1..9223372036854775807] |
 | `video_max_frames` | int | — | maximum decoded video frames (default 4096) [1..65535] |
-| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
+| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`png`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
 | `dither` | bool | — | reduce RGB565 banding in images and animations; overrides profile image_dither |
 | `quality` | int | — | JPEG quality 1-100 (omitted = profile default) [1..100] |
 | `jpeg_quality` | int | — | legacy JPEG quality alias [1..100] |
@@ -1427,7 +1427,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `font_charset_file` | path | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | enum(`embedded`/`external`/`auto`) | — | font storage policy: embedded/external/auto |
 | `input` | bool | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | enum(`lossless`/`eaf4`/`eaf4_bounded`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
 | `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
@@ -1440,7 +1440,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `video_loop_count` | int | — | video playback count (default 1; 0 loops forever) [0..65535] |
 | `video_max_decoded_bytes` | int | — | host retained RGBA pixel budget (default 256 MiB; not total process RSS) [1..9223372036854775807] |
 | `video_max_frames` | int | — | maximum decoded video frames (default 4096) [1..65535] |
-| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
+| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`png`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
 | `dither` | bool | — | reduce RGB565 banding in images and animations; overrides profile image_dither |
 | `quality` | int | — | JPEG quality 1-100 (omitted = profile default) [1..100] |
 | `jpeg_quality` | int | — | legacy JPEG quality alias [1..100] |
@@ -1703,7 +1703,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `font_charset_file` | path | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | enum(`embedded`/`external`/`auto`) | — | font storage policy: embedded/external/auto |
 | `input` | bool | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | enum(`lossless`/`eaf4`/`eaf4_bounded`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
 | `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
@@ -1716,7 +1716,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `video_loop_count` | int | — | video playback count (default 1; 0 loops forever) [0..65535] |
 | `video_max_decoded_bytes` | int | — | host retained RGBA pixel budget (default 256 MiB; not total process RSS) [1..9223372036854775807] |
 | `video_max_frames` | int | — | maximum decoded video frames (default 4096) [1..65535] |
-| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
+| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`png`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
 | `dither` | bool | — | reduce RGB565 banding in images and animations; overrides profile image_dither |
 | `quality` | int | — | JPEG quality 1-100 (omitted = profile default) [1..100] |
 | `jpeg_quality` | int | — | legacy JPEG quality alias [1..100] |
@@ -1820,7 +1820,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `font_charset_file` | path | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | enum(`embedded`/`external`/`auto`) | — | font storage policy: embedded/external/auto |
 | `input` | bool | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | enum(`lossless`/`eaf4`/`eaf4_bounded`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
 | `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
@@ -1833,7 +1833,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `video_loop_count` | int | — | video playback count (default 1; 0 loops forever) [0..65535] |
 | `video_max_decoded_bytes` | int | — | host retained RGBA pixel budget (default 256 MiB; not total process RSS) [1..9223372036854775807] |
 | `video_max_frames` | int | — | maximum decoded video frames (default 4096) [1..65535] |
-| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
+| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`png`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
 | `dither` | bool | — | reduce RGB565 banding in images and animations; overrides profile image_dither |
 | `quality` | int | — | JPEG quality 1-100 (omitted = profile default) [1..100] |
 | `jpeg_quality` | int | — | legacy JPEG quality alias [1..100] |
@@ -1933,7 +1933,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `font_charset_file` | path | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | enum(`embedded`/`external`/`auto`) | — | font storage policy: embedded/external/auto |
 | `input` | bool | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | enum(`lossless`/`eaf4`/`eaf4_bounded`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
 | `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
@@ -1946,7 +1946,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `video_loop_count` | int | — | video playback count (default 1; 0 loops forever) [0..65535] |
 | `video_max_decoded_bytes` | int | — | host retained RGBA pixel budget (default 256 MiB; not total process RSS) [1..9223372036854775807] |
 | `video_max_frames` | int | — | maximum decoded video frames (default 4096) [1..65535] |
-| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
+| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`png`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
 | `dither` | bool | — | reduce RGB565 banding in images and animations; overrides profile image_dither |
 | `quality` | int | — | JPEG quality 1-100 (omitted = profile default) [1..100] |
 | `jpeg_quality` | int | — | legacy JPEG quality alias [1..100] |
@@ -2048,7 +2048,7 @@ A named clock generates `gsp_<scene>_<name>_set_time()`; the helper validates a 
 | `font_charset_file` | path | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | enum(`embedded`/`external`/`auto`) | — | font storage policy: embedded/external/auto |
 | `input` | bool | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | enum(`lossless`/`eaf4`/`eaf4_bounded`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
 | `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
@@ -2061,7 +2061,7 @@ A named clock generates `gsp_<scene>_<name>_set_time()`; the helper validates a 
 | `video_loop_count` | int | — | video playback count (default 1; 0 loops forever) [0..65535] |
 | `video_max_decoded_bytes` | int | — | host retained RGBA pixel budget (default 256 MiB; not total process RSS) [1..9223372036854775807] |
 | `video_max_frames` | int | — | maximum decoded video frames (default 4096) [1..65535] |
-| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
+| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`png`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
 | `dither` | bool | — | reduce RGB565 banding in images and animations; overrides profile image_dither |
 | `quality` | int | — | JPEG quality 1-100 (omitted = profile default) [1..100] |
 | `jpeg_quality` | int | — | legacy JPEG quality alias [1..100] |
@@ -2170,7 +2170,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `font_charset_file` | path | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | enum(`embedded`/`external`/`auto`) | — | font storage policy: embedded/external/auto |
 | `input` | bool | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | enum(`lossless`/`eaf4`/`eaf4_bounded`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
 | `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
@@ -2183,7 +2183,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `video_loop_count` | int | — | video playback count (default 1; 0 loops forever) [0..65535] |
 | `video_max_decoded_bytes` | int | — | host retained RGBA pixel budget (default 256 MiB; not total process RSS) [1..9223372036854775807] |
 | `video_max_frames` | int | — | maximum decoded video frames (default 4096) [1..65535] |
-| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
+| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`png`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
 | `dither` | bool | — | reduce RGB565 banding in images and animations; overrides profile image_dither |
 | `quality` | int | — | JPEG quality 1-100 (omitted = profile default) [1..100] |
 | `jpeg_quality` | int | — | legacy JPEG quality alias [1..100] |
@@ -2297,7 +2297,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `font_charset_file` | path | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | enum(`embedded`/`external`/`auto`) | — | font storage policy: embedded/external/auto |
 | `input` | bool | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | enum(`lossless`/`eaf4`/`eaf4_bounded`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
 | `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
@@ -2310,7 +2310,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `video_loop_count` | int | — | video playback count (default 1; 0 loops forever) [0..65535] |
 | `video_max_decoded_bytes` | int | — | host retained RGBA pixel budget (default 256 MiB; not total process RSS) [1..9223372036854775807] |
 | `video_max_frames` | int | — | maximum decoded video frames (default 4096) [1..65535] |
-| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
+| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`png`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
 | `dither` | bool | — | reduce RGB565 banding in images and animations; overrides profile image_dither |
 | `quality` | int | — | JPEG quality 1-100 (omitted = profile default) [1..100] |
 | `jpeg_quality` | int | — | legacy JPEG quality alias [1..100] |
@@ -2417,7 +2417,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `font_charset_file` | path | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | enum(`embedded`/`external`/`auto`) | — | font storage policy: embedded/external/auto |
 | `input` | bool | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | enum(`lossless`/`eaf4`/`eaf4_bounded`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
 | `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
@@ -2430,7 +2430,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `video_loop_count` | int | — | video playback count (default 1; 0 loops forever) [0..65535] |
 | `video_max_decoded_bytes` | int | — | host retained RGBA pixel budget (default 256 MiB; not total process RSS) [1..9223372036854775807] |
 | `video_max_frames` | int | — | maximum decoded video frames (default 4096) [1..65535] |
-| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
+| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`png`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
 | `dither` | bool | — | reduce RGB565 banding in images and animations; overrides profile image_dither |
 | `quality` | int | — | JPEG quality 1-100 (omitted = profile default) [1..100] |
 | `jpeg_quality` | int | — | legacy JPEG quality alias [1..100] |
@@ -2533,7 +2533,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `font_charset_file` | path | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | enum(`embedded`/`external`/`auto`) | — | font storage policy: embedded/external/auto |
 | `input` | bool | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | enum(`lossless`/`eaf4`/`eaf4_bounded`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
 | `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
@@ -2546,7 +2546,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `video_loop_count` | int | — | video playback count (default 1; 0 loops forever) [0..65535] |
 | `video_max_decoded_bytes` | int | — | host retained RGBA pixel budget (default 256 MiB; not total process RSS) [1..9223372036854775807] |
 | `video_max_frames` | int | — | maximum decoded video frames (default 4096) [1..65535] |
-| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
+| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`png`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
 | `dither` | bool | — | reduce RGB565 banding in images and animations; overrides profile image_dither |
 | `quality` | int | — | JPEG quality 1-100 (omitted = profile default) [1..100] |
 | `jpeg_quality` | int | — | legacy JPEG quality alias [1..100] |
@@ -2647,7 +2647,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `font_charset_file` | path | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | enum(`embedded`/`external`/`auto`) | — | font storage policy: embedded/external/auto |
 | `input` | bool | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | enum(`lossless`/`eaf4`/`eaf4_bounded`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
 | `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
@@ -2660,7 +2660,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `video_loop_count` | int | — | video playback count (default 1; 0 loops forever) [0..65535] |
 | `video_max_decoded_bytes` | int | — | host retained RGBA pixel budget (default 256 MiB; not total process RSS) [1..9223372036854775807] |
 | `video_max_frames` | int | — | maximum decoded video frames (default 4096) [1..65535] |
-| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
+| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`png`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
 | `dither` | bool | — | reduce RGB565 banding in images and animations; overrides profile image_dither |
 | `quality` | int | — | JPEG quality 1-100 (omitted = profile default) [1..100] |
 | `jpeg_quality` | int | — | legacy JPEG quality alias [1..100] |
@@ -2768,7 +2768,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `font_charset_file` | path | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | enum(`embedded`/`external`/`auto`) | — | font storage policy: embedded/external/auto |
 | `input` | bool | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | enum(`lossless`/`eaf4`/`eaf4_bounded`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
 | `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
@@ -2781,7 +2781,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `video_loop_count` | int | — | video playback count (default 1; 0 loops forever) [0..65535] |
 | `video_max_decoded_bytes` | int | — | host retained RGBA pixel budget (default 256 MiB; not total process RSS) [1..9223372036854775807] |
 | `video_max_frames` | int | — | maximum decoded video frames (default 4096) [1..65535] |
-| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
+| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`png`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
 | `dither` | bool | — | reduce RGB565 banding in images and animations; overrides profile image_dither |
 | `quality` | int | — | JPEG quality 1-100 (omitted = profile default) [1..100] |
 | `jpeg_quality` | int | — | legacy JPEG quality alias [1..100] |
@@ -2890,7 +2890,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `font_charset_file` | path | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | enum(`embedded`/`external`/`auto`) | — | font storage policy: embedded/external/auto |
 | `input` | bool | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | enum(`lossless`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | enum(`lossless`/`eaf4`/`eaf4_bounded`/`jpeg`/`hardware_jpeg`) | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | enum(`content`/`canvas`) | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | path | — | SVG end shape with matching paths and paints |
 | `morph` | int | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent [0..100] |
@@ -2903,7 +2903,7 @@ Supports events: `click`, `press`, `release`, `long`, `cancel`
 | `video_loop_count` | int | — | video playback count (default 1; 0 loops forever) [0..65535] |
 | `video_max_decoded_bytes` | int | — | host retained RGBA pixel budget (default 256 MiB; not total process RSS) [1..9223372036854775807] |
 | `video_max_frames` | int | — | maximum decoded video frames (default 4096) [1..65535] |
-| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
+| `codec` | enum(`raw`/`lossless`/`jpeg`/`auto`/`speed`/`size`/`store`/`qoi`/`png`/`rle16`/`rle16_a8`/`rle32`/`default`/`hardware_jpeg`) | — | image codec |
 | `dither` | bool | — | reduce RGB565 banding in images and animations; overrides profile image_dither |
 | `quality` | int | — | JPEG quality 1-100 (omitted = profile default) [1..100] |
 | `jpeg_quality` | int | — | legacy JPEG quality alias [1..100] |

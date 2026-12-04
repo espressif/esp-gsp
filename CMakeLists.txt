@@ -35,6 +35,7 @@ set(gsp_srcs
     "src/runtime/gsp_value_drag.c"
     "src/runtime/gsp_overlay.c"
     "src/font/gsp_text.c"
+    "src/font/gsp_bidi.c"
     "src/runtime/gsp_repeater.c"
     "src/runtime/gsp_update.c"
     "src/runtime/gsp_context.c"
@@ -137,7 +138,7 @@ endif()
 # even in minimal builds so capable targets compile the hardware backend
 # instead of silently selecting software rendering. The JPEG driver follows
 # the same rule, but only while JPEG itself is linked.
-set(gsp_priv_requires log esp_driver_ppa esp_driver_dma esp_mm esp_timer esp_lcd esp_partition espressif__freetype)
+set(gsp_priv_requires log esp_driver_ppa esp_driver_dma esp_driver_gpio esp_mm esp_timer esp_lcd esp_partition espressif__freetype)
 if(gsp_jpeg_enabled)
     list(APPEND gsp_priv_requires esp_driver_jpeg)
     list(APPEND gsp_srcs "src/codec/gsp_codec_jpeg.c")
@@ -195,7 +196,8 @@ endif()
 
 if(CONFIG_SOC_CPU_HAS_PIE)
     list(APPEND gsp_srcs
-        "src/renderer/kernel_rgb565/gsp_kernel_rgb565_pie.S")
+        "src/renderer/kernel_rgb565/gsp_kernel_rgb565_pie.S"
+        "src/renderer/kernel_argb8888/gsp_kernel_argb8888_pie.S")
     if(gsp_rgb888_enabled)
         list(APPEND gsp_srcs
             "src/renderer/kernel_rgb888/gsp_kernel_rgb888_pie.S")

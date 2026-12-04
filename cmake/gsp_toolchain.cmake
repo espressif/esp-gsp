@@ -79,6 +79,39 @@ function(esp_gsp_resolve_gspc gsp_root output_command output_dependencies output
                 "downloaded compatible compiler")
         endif()
 
+        # Reuse an offline tools directory before falling back to PATH or
+        # esp-gsp-tools. A version mismatch is rejected rather than silently
+        # falling through to an unrequested network download.
+        set(gsp_tools_dir "")
+        if(DEFINED GSP_TOOLS_DIR AND NOT "${GSP_TOOLS_DIR}" STREQUAL "")
+            set(gsp_tools_dir "${GSP_TOOLS_DIR}")
+        elseif(DEFINED ENV{GSP_TOOLS_DIR} AND NOT "$ENV{GSP_TOOLS_DIR}" STREQUAL "")
+            set(gsp_tools_dir "$ENV{GSP_TOOLS_DIR}")
+        endif()
+        if(NOT "${gsp_tools_dir}" STREQUAL "")
+            unset(gspc_in_tools_dir CACHE)
+            find_program(gspc_in_tools_dir NAMES gspc PATHS "${gsp_tools_dir}" "${gsp_tools_dir}/bin" NO_DEFAULT_PATH)
+            if(NOT gspc_in_tools_dir)
+                message(FATAL_ERROR
+                    "gsp_add_bundle: GSP_TOOLS_DIR (${gsp_tools_dir}) does not contain gspc. "
+                    "Place matching gspc ${gspc_version} in GSP_TOOLS_DIR or unset GSP_TOOLS_DIR.")
+            endif()
+            execute_process(COMMAND "${gspc_in_tools_dir}" --version
+                RESULT_VARIABLE tools_result OUTPUT_VARIABLE tools_version
+                ERROR_VARIABLE tools_error OUTPUT_STRIP_TRAILING_WHITESPACE
+                ERROR_STRIP_TRAILING_WHITESPACE)
+            if(tools_result EQUAL 0 AND tools_version STREQUAL "gspc ${gspc_version}")
+                set(${output_command} "${gspc_in_tools_dir}" PARENT_SCOPE)
+                set(${output_dependencies} "${gspc_in_tools_dir};${version_file}" PARENT_SCOPE)
+                set(${output_source} "GSP_TOOLS_DIR (${gspc_in_tools_dir}; ${version_file})" PARENT_SCOPE)
+                return()
+            endif()
+            message(FATAL_ERROR
+                "gsp_add_bundle: GSP_TOOLS_DIR compiler ${gspc_in_tools_dir} returned "
+                "'${tools_version}' (result=${tools_result}, ${tools_error}), "
+                "expected 'gspc ${gspc_version}' from ${version_file}.")
+        endif()
+
         # Reuse an installed compiler without invoking a download manager.
         # A mismatched PATH compiler must not override the project's version pin.
         unset(gspc_on_path CACHE)

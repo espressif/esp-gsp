@@ -61,6 +61,9 @@ esp_err_t gsp_esp_touch_start(
 
 void gsp_esp_touch_stop(gsp_esp_touch_t *touch);
 
+/** Wait for any owned touch interrupt before giving its handle back to the BSP. */
+esp_err_t gsp_esp_touch_detach(gsp_esp_touch_t *touch);
+
 esp_err_t gsp_esp_touch_poll_frame(
     gsp_esp_touch_t *touch,
     gsp_platform_touch_frame_t *out_frame,

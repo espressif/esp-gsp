@@ -15,6 +15,8 @@ Engine throughput is not an optical measurement of panel refresh rate.
 - [Hello world](usage/hello_world/README.md): bundle startup and generated C APIs.
 - [Device live reload](usage/device_live_reload/README.md) lets you push a changed
   UI over native USB and keep the same touch callback on ESP32-P4, ESP32-S3 and ESP32-S31 display boards.
+- [Light-sleep](usage/light_sleep/README.md) preserves UI state across standby
+  using retained S3 QSPI or rebuilt P4 MIPI-DSI display hardware.
 - [Custom drawing](usage/custom_draw/README.md): native Canvas regions, tagged
   registration results, instance observers and overridable core notification hooks.
 - [Reusable project components](usage/component_patterns/README.md): compile-time

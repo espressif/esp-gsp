@@ -122,7 +122,7 @@ Current GSPC registry coverage.
 | `font_charset_file` | `path` | no | no | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | `enum` | no | no | — | font storage policy: embedded/external/auto |
 | `input` | `bool` | no | no | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | no | no | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | no | no | — | SVG end shape with matching paths and paints |
 | `morph` | `int` | no | no | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent |
@@ -235,7 +235,7 @@ Current GSPC registry coverage.
 | `font_charset_file` | `path` | no | no | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | `enum` | no | no | — | font storage policy: embedded/external/auto |
 | `input` | `bool` | no | no | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | no | no | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | no | no | — | SVG end shape with matching paths and paints |
 | `morph` | `int` | no | no | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent |
@@ -348,7 +348,7 @@ Current GSPC registry coverage.
 | `outline_opacity` | `int` | no | no | `255` | outside outline opacity |
 | `outline_pad` | `int` | no | no | `0` | gap between the element and its outline |
 | `border_side` | `enum` | no | no | `"all"` | inside border selection; partial sides require static rectangular geometry |
-| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | no | no | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | no | no | — | SVG end shape with matching paths and paints |
 | `morph` | `int` | no | no | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent |
@@ -461,7 +461,7 @@ Current GSPC registry coverage.
 | `morph` | `int` | no | no | — | Interpolation progress in percent (0..100 for SVG morph_to; -100..100 for bidirectional raster warp_grid) |
 | `warp_grid` | `point_list` | no | no | — | Four or nine [dx, dy] pixel offsets (-128..127) in row-major order; use {points: [...]} for signed runtime control, or {preset: turn_x\|turn_y\|bend_x\|breathe, strength: -100..100}. turn_x also accepts tilt (-32..32) |
 | `alpha_mask` | `path` | no | no | — | Static PNG alpha channel in image-local space, matching source pixel dimensions |
-| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | no | no | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | no | no | — | SVG end shape with matching paths and paints |
 | `svg_element` | `string` | no | no | — | SVG element id; imports its painted bounds as an independent image |
@@ -590,7 +590,7 @@ Current GSPC registry coverage.
 | `font_charset_file` | `path` | no | no | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | `enum` | no | no | — | font storage policy: embedded/external/auto |
 | `input` | `bool` | no | no | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | no | no | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | no | no | — | SVG end shape with matching paths and paints |
 | `morph` | `int` | no | no | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent |
@@ -700,7 +700,7 @@ Current GSPC registry coverage.
 | `font_charset_file` | `path` | no | no | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | `enum` | no | no | — | font storage policy: embedded/external/auto |
 | `input` | `bool` | no | no | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | no | no | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | no | no | — | SVG end shape with matching paths and paints |
 | `morph` | `int` | no | no | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent |
@@ -812,7 +812,7 @@ Current GSPC registry coverage.
 | `font_charset_file` | `path` | no | no | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | `enum` | no | no | — | font storage policy: embedded/external/auto |
 | `input` | `bool` | no | no | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | no | no | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | no | no | — | SVG end shape with matching paths and paints |
 | `morph` | `int` | no | no | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent |
@@ -926,7 +926,7 @@ Current GSPC registry coverage.
 | `font_charset_file` | `path` | no | no | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | `enum` | no | no | — | font storage policy: embedded/external/auto |
 | `input` | `bool` | no | no | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | no | no | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | no | no | — | SVG end shape with matching paths and paints |
 | `morph` | `int` | no | no | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent |
@@ -1042,7 +1042,7 @@ Current GSPC registry coverage.
 | `font_charset_file` | `path` | no | no | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | `enum` | no | no | — | font storage policy: embedded/external/auto |
 | `input` | `bool` | no | no | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | no | no | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | no | no | — | SVG end shape with matching paths and paints |
 | `morph` | `int` | no | no | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent |
@@ -1161,7 +1161,7 @@ Current GSPC registry coverage.
 | `font_charset_file` | `path` | no | no | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | `enum` | no | no | — | font storage policy: embedded/external/auto |
 | `input` | `bool` | no | no | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | no | no | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | no | no | — | SVG end shape with matching paths and paints |
 | `morph` | `int` | no | no | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent |
@@ -1279,7 +1279,7 @@ Current GSPC registry coverage.
 | `font_charset_file` | `path` | no | no | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | `enum` | no | no | — | font storage policy: embedded/external/auto |
 | `input` | `bool` | no | no | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | no | no | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | no | no | — | SVG end shape with matching paths and paints |
 | `morph` | `int` | no | no | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent |
@@ -1392,7 +1392,7 @@ Current GSPC registry coverage.
 | `font_charset_file` | `path` | no | no | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | `enum` | no | no | — | font storage policy: embedded/external/auto |
 | `input` | `bool` | no | no | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | no | no | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | no | no | — | SVG end shape with matching paths and paints |
 | `morph` | `int` | no | no | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent |
@@ -1658,7 +1658,7 @@ Current GSPC registry coverage.
 | `font_charset_file` | `path` | no | no | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | `enum` | no | no | — | font storage policy: embedded/external/auto |
 | `input` | `bool` | no | no | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | no | no | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | no | no | — | SVG end shape with matching paths and paints |
 | `morph` | `int` | no | no | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent |
@@ -1773,7 +1773,7 @@ Current GSPC registry coverage.
 | `font_charset_file` | `path` | no | no | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | `enum` | no | no | — | font storage policy: embedded/external/auto |
 | `input` | `bool` | no | no | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | no | no | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | no | no | — | SVG end shape with matching paths and paints |
 | `morph` | `int` | no | no | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent |
@@ -1884,7 +1884,7 @@ Current GSPC registry coverage.
 | `font_charset_file` | `path` | no | no | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | `enum` | no | no | — | font storage policy: embedded/external/auto |
 | `input` | `bool` | no | no | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | no | no | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | no | no | — | SVG end shape with matching paths and paints |
 | `morph` | `int` | no | no | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent |
@@ -1995,7 +1995,7 @@ Current GSPC registry coverage.
 | `font_charset_file` | `path` | no | no | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | `enum` | no | no | — | font storage policy: embedded/external/auto |
 | `input` | `bool` | no | no | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | no | no | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | no | no | — | SVG end shape with matching paths and paints |
 | `morph` | `int` | no | no | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent |
@@ -2115,7 +2115,7 @@ Current GSPC registry coverage.
 | `font_charset_file` | `path` | no | no | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | `enum` | no | no | — | font storage policy: embedded/external/auto |
 | `input` | `bool` | no | no | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | no | no | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | no | no | — | SVG end shape with matching paths and paints |
 | `morph` | `int` | no | no | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent |
@@ -2240,7 +2240,7 @@ Current GSPC registry coverage.
 | `font_charset_file` | `path` | no | no | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | `enum` | no | no | — | font storage policy: embedded/external/auto |
 | `input` | `bool` | no | no | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | no | no | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | no | no | — | SVG end shape with matching paths and paints |
 | `morph` | `int` | no | no | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent |
@@ -2358,7 +2358,7 @@ Current GSPC registry coverage.
 | `font_charset_file` | `path` | no | no | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | `enum` | no | no | — | font storage policy: embedded/external/auto |
 | `input` | `bool` | no | no | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | no | no | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | no | no | — | SVG end shape with matching paths and paints |
 | `morph` | `int` | no | no | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent |
@@ -2472,7 +2472,7 @@ Current GSPC registry coverage.
 | `font_charset_file` | `path` | no | no | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | `enum` | no | no | — | font storage policy: embedded/external/auto |
 | `input` | `bool` | no | no | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | no | no | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | no | no | — | SVG end shape with matching paths and paints |
 | `morph` | `int` | no | no | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent |
@@ -2738,7 +2738,7 @@ Current GSPC registry coverage.
 | `font_charset_file` | `path` | no | no | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | `enum` | no | no | — | font storage policy: embedded/external/auto |
 | `input` | `bool` | no | no | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | no | no | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | no | no | — | SVG end shape with matching paths and paints |
 | `morph` | `int` | no | no | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent |
@@ -2857,7 +2857,7 @@ Current GSPC registry coverage.
 | `font_charset_file` | `path` | no | no | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | `enum` | no | no | — | font storage policy: embedded/external/auto |
 | `input` | `bool` | no | no | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | no | no | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | no | no | — | SVG end shape with matching paths and paints |
 | `morph` | `int` | no | no | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent |
@@ -2977,7 +2977,7 @@ Current GSPC registry coverage.
 | `font_charset_file` | `path` | no | no | — | UTF-8 character corpus relative to the scene; combined with font_charset and static text |
 | `font_link` | `enum` | no | no | — | font storage policy: embedded/external/auto |
 | `input` | `bool` | no | no | `false` | text field: attaches the caret/keyboard flow |
-| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, JPEG full frames, or JPEG when the target has hardware decoding |
+| `animation_codec` | `enum` | no | no | — | animation frame policy: lossless patches, EAF4 4x4 inter-frame pixel delta, JPEG full frames, or JPEG when the target has hardware decoding |
 | `svg_layout` | `enum` | no | no | — | SVG part placement: cropped content or original canvas |
 | `morph_to` | `path` | no | no | — | SVG end shape with matching paths and paints |
 | `morph` | `int` | no | no | — | Interpolation progress for SVG morph_to or raster warp_grid, in percent |

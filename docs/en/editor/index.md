@@ -10,11 +10,19 @@ Choose the Studio version that bundles your project's compiler and simulator.
 
 | ESP-GSP / simulator | GSPC | Studio |
 | --- | --- | --- |
+| 1.12.0 | 0.13.0 | 0.15.0 |
 | 1.11.0 | 0.12.0 | 0.14.0 |
 | 1.10.4 | 0.11.3 | 0.13.0 |
 
-The links below become available when **Studio 0.14.0** is published.
-For earlier releases, use the download links in the corresponding GSP documentation.
+### Studio 0.15.0
+
+- [Windows x64 installer](https://dl.espressif.com/AE/gsp/gsp-editor/ESP-GSP%20Studio-0.15.0-win-x64.exe)
+- [Linux x64 AppImage](https://dl.espressif.com/AE/gsp/gsp-editor/ESP-GSP%20Studio-0.15.0-linux-x86_64.AppImage)
+- [Linux x64 DEB](https://dl.espressif.com/AE/gsp/gsp-editor/ESP-GSP%20Studio-0.15.0-linux-amd64.deb)
+- [Collaboration scripts](https://dl.espressif.com/AE/gsp/gsp-editor/ESP-GSP%20Studio-0.15.0-scripts.zip)
+- [SHA-256 checksums](https://dl.espressif.com/AE/gsp/gsp-editor/SHA256SUMS-0.15.0.txt)
+
+### Studio 0.14.0
 
 - Windows x64 - <https://dl.espressif.com/AE/gsp/gsp-editor/ESP-GSP%20Studio-0.14.0-win-x64.exe>
 - Linux x64 AppImage - <https://dl.espressif.com/AE/gsp/gsp-editor/ESP-GSP%20Studio-0.14.0-linux-x86_64.AppImage>
@@ -24,7 +32,9 @@ For earlier releases, use the download links in the corresponding GSP documentat
 
 ## Open a project
 
-Use **Open Project Directory** (打开工程目录) to open any GSP project directory.
+On the Studio 0.15.0 welcome screen, choose **Try an Example** (试用示例) to edit and simulate a small control panel. Use **Save as Project…** (另存为项目…) to keep an editable copy.
+
+Use **Open Project** (打开工程) to open a GSP project directory.
 Opening only discovers source files and build information; it does not create
 files, copy resources or migrate sources. The directory can have existing editor
 metadata under `.gsp-editor/`, or none at all.
@@ -33,8 +43,8 @@ Scene JSON remains directly compilable by GSPC. Resource paths are relative to
 the original scene file. Editor metadata lives exclusively under `.gsp-editor/`
 and can be removed without affecting native sources.
 
-To try the motion controls, open `examples/usage/motion/` from GSP 1.11.0 in
-Studio 0.14.0. To run a compiled `.gspb` directly, use the
+To try the motion controls, open `examples/usage/motion/` in the Studio version
+that matches your ESP-GSP checkout. To run a compiled `.gspb` directly, use the
 [standalone simulator](../configuration/simulator-preview.md).
 
 ## Feature overview

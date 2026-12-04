@@ -1,5 +1,12 @@
 # 媒体与应用数据
 
+## 快速导航
+
+- **静态图片与编码策略**：[静态图片与字体](#静态图片与字体) · [编码策略选择](#编码策略选择) · [编译式 SVG 图片](#编译式-svg-图片)
+- **动态与实时内容**：[动态文字与标量状态](#动态文字与标量状态) · [运行时图片](#运行时图片) · [Canvas](#canvas)
+- **集合数据与列表**：[List、Grid、Wheel 与 Message List](#listgridwheel-与-message-list) · [图片 Grid 与图库](#图片-grid-与图库) · [Message List](#message-list)
+- **动图与视频**：[视频导入](#视频导入) · [JPEG 动画帧](#jpeg-动画帧) · [从固件中移除 JPEG](#从固件中移除-jpeg)
+
 ## 选择正确的数据路径
 
 | 内容类型 | 推荐路径 | 典型场景 |
@@ -173,9 +180,13 @@ Profile 开关跳过这些组合及矢量，逐图显式请求时会得到诊断
 `auto` 和 `speed` 才会自动选择 JPEG+A8。`size` 与显式 `jpeg` 可处理未对齐尺寸，
 但解码时可能使用 MCU 临时缓冲。JPEG+A8 的颜色有损，A8 透明度无损。
 
-压缩选择不会自动缩小像素尺寸。编译的 `size` 不把 PNG 纳入候选——PNG 解码需要整
-张图片的解压临时缓冲且不能按区域解码，仅比较编码文件大小会低估设备 RAM 峰值。
-PNG 仍可作为运行时输入。
+启用 `IMAGE_PNG`（`--image-png`）后，`auto` 和 `size` 会在解码缓存预算内评估 PNG。
+允许有损编码时，`IMAGE_PNG8`（`--image-png8`）选用量化 PNG 候选。平滑渐变使用
+`IMAGE_PNG` 可能更小，建议用自己的素材比较两种构建的产物。
+`DEFLATE_ZOPFLI`（`--deflate-zopfli`）适用于自动选择的 PNG 候选，显式
+`codec: "png"` 使用标准编码器。`size` 与 `store_scale < 1` 组合时，满足条件且比 QOI
+更小的 JPEG 会优先胜出。PNG 解码需要整图缓存及解压临时缓冲，可比较体积、首解时间与峰值内存。
+PNG 也可作为[运行时图片](#运行时图片)输入。
 
 P4/S31 硬件 JPEG 解码保留 JFIF 的全范围 YCbCr。符合条件的 4:2:0 图片先解码到
 YUV420 scratch（每个补齐后像素 1.5 字节），再由 PPA 使用全范围矩阵写入对齐的
@@ -439,7 +450,7 @@ gsp_add_bundle(${COMPONENT_LIB}
 实例级容量覆盖同样会改变这项成本。超过缓存槽位的
 大字形使用一块可复用 Heap 工作区，重复使用时仍需重新栅格化；缓存尺寸不是可渲染字号的
 上限。FreeType 工作内存及这块工作区均在缓存预算之外。应按实际字符集和负载测量。
-CFF 支持、启动诊断和字体缓冲区生命周期见[字体加载](external-assets.md#sd-字体)。
+字体流式读取、CFF 支持和文件生命周期见 [SD 字体](external-assets.md#sd-字体)。
 
 ## 动态文字与标量状态
 
@@ -452,6 +463,7 @@ ESP_ERROR_CHECK(gsp_status_battery_set_value(ui, 82));
 
 具体函数取决于控件类型和动态属性。多个标量必须原子可见时，使用公共批量属性 API，
 不要依赖多个异步 Setter 的调用顺序。
+运行时双向排布见[从右到左的文字](scenes.md#从右到左的文字)。
 
 ## 运行时图片
 
@@ -486,9 +498,9 @@ ESP_ERROR_CHECK(gsp_status_battery_set_value(ui, 82));
 或 JPEG 可以替换带透明度的占位图（alpha 按 255 处理）。JPEG 本身没有 alpha；
 替换图片需要独立且无损的透明度平面时使用 JPEG+A8。RGBA 和 RGB+tRNS PNG 只有在
 所有像素都不透明时才能替换不透明占位图。需要显示透明效果时，请使用带透明度的占位图。
-运行时 PNG 支持非交错的 8 位 RGB/RGBA，以及 RGB 的 `tRNS` 透明色。
-透明色在原生颜色量化前比较，生成 0 或 255 的 alpha；透明键未使用的高位按 PNG 规范屏蔽。
-调色板、灰度、16 位和交错 PNG 不属于运行时支持范围，可由编译器转换支持的源文件。
+运行时 PNG 支持非交错的 8 位灰度、索引色、RGB、灰度带 alpha 和 RGBA。
+透明色在原生颜色量化前比较，生成 0 或 255 的 alpha。索引色可为每个调色板条目指定 alpha。
+替换图片仍须符合占位图的透明度要求。其他位深或交错的受支持源文件可由 GSPC 转换。
 
 ## Canvas
 
@@ -721,7 +733,8 @@ Profile `image_codec: size` 或 Image `codec: "size"`。当节省空间达到 8 
 
 JPEG 模式使用整帧解码和整帧刷新，适合愿意用资源空间换取硬件解码机会的场景。
 稀疏变化的 UI 动画仍可能更适合 QOI 增量帧。`animation_frame_budget_bytes` 限制
-编译动画画布和可选分组工作区预算。编码后的 Flash 大小应查看资源报告。报告区分 `anim_qoi`、
+编译动画的画布和工作区，包括 JPEG 的第二块画布，以及内嵌 EAF4 的解码和像素重排工作区。
+编码后的 Flash 大小应查看资源报告。报告区分 `anim_qoi`、
 `anim_jpeg`、`anim_jpeg_a8`、`anim_spans`。
 
 `animation_max_players` 是 Profile 中限制每个场景独立编译动画资源数的单独上限，
@@ -818,7 +831,8 @@ CONFIG_ESP_GSP_ENABLE_JPEG=n
 显式 `PROFILE` 仍可使用——编译器排除 JPEG 但保留其他能力与自定义预算。若 Profile
 只允许 JPEG，则会报配置冲突。
 
-- 静态图片可使用 `codec: auto` 选择无损编码。显式 `codec: "jpeg"` 会报
+- 静态图片可使用 `codec: auto` 在其余支持的编码中选择。`IMAGE_PNG8` 仍遵循 Profile 的
+  `image_auto_allow_lossy` 设置。显式 `codec: "jpeg"` 会报
   `GSPC-RS-CAPABILITY`。
 - 动画可使用 `animation_codec: "lossless"`。显式 `animation_codec: "jpeg"`
   会报同类错误。关闭 JPEG 时 `animation_codec: "hardware_jpeg"` 会选择无损帧。
@@ -858,3 +872,43 @@ helper 显示素材。选择图片时使用生成的素材引用，其中包含�
 `rotation_filter` 可选 `nearest`、`edge_aa` 或 `bilinear`。细线和面部纹理适合双线性采样；希望保留图案内部的锐利像素时可选 `edge_aa`。局部 `alpha_mask` 始终按连续覆盖率取样。
 
 用生成的 `set_progress(ui, percent)` 把手势或音量映射到整条时间线。循环眨眼可设置 `loop_delay_ms: [2200, 4500]`，也可填写固定毫秒数。声明 `ik_chains` 会生成命名的 `reach` 和 `release`；带有 `aim` 或注视约束的骨架还会生成 `rig_look_at`。例如两段手臂应给前臂设置到上臂关节的非零偏移，并将 `end` 设为腕部相对前臂关节的位置。[动作示例](../../../examples/usage/motion/README.md)
+
+## 静态 EAF 转换与体积优化
+
+已有的 Classic EAF/AAF（v1–v3）或 EAF4 素材，可以在编译期转为 ESP-GSP 原生动画，随 Bundle 一起发布。
+
+- 在 `scene.json`（`image` 字段）或 `assets.json` 中直接引用 `.eaf` / `.aaf` 文件，编译器会在构建期解码并静态转换为原生 `anim_spans` / `anim_qoi` / `anim_deflate` / `anim_jpeg`，允许固件设置 `CONFIG_ESP_GSP_ENABLE_EAF=n` 彻底移除运行时 EAF 解码器。
+- 使用 `gspc eaf-convert` 可单独评估、转码或无损导出 PNG 帧序列：
+
+```sh
+gspc eaf-convert emote.eaf --policy size --pixel-format rgb565 -o emote_native.gspb
+gspc eaf-convert emote.eaf --export-frames frames_out/
+```
+
+导入 EAF4 素材时，编译器在解压前检查声明的帧大小。每个文件最多保留 256 MiB
+的已解码 RGBA 帧。超过上限时，可拆分动画或缩小画布。
+
+对打包进 Bundle 的动画，可在 `size` 策略下启用 `ANIMATION_EAF4`（`--animation-eaf4`），
+让 EAF4 参与编码体积比较。选型时，在目标板上核对解码器的 Flash 占用、播放耗时和工作内存。
+
+### 从存储播放独立 EAF4 文件
+
+动画需要独立于 Bundle 更新，或希望避免整个压缩文件驻留 RAM 时，可采用独立文件播放。
+播放仍需要帧画布、解码工作区和存储读取。导出后先验证产物，再复制到设备。
+
+已在 RAM 或映射 Flash 中的动图可以用 `esp_gsp_play()`。播放器借用数据，请保持其有效，直到 UI 完成替换播放或销毁。
+
+```sh
+gspc eaf4-export intro.gif -o intro.eaf4 --pixel-format rgb565
+gspc asset-info intro.eaf4 --validate
+```
+
+像素格式与场景的 RGB565 或 RGB888 配置一致。按导出命令报告的逻辑尺寸和透明度配置占位图。
+`asset-info` 报告的存储尺寸可能包含对齐填充。需要缩放时，用 `--width` 和 `--height` 指定输出尺寸。
+
+挂载文件系统并启用 `CONFIG_ESP_GSP_ENABLE_EAF`，用 `esp_gsp_play_file(ui, "/sdcard/intro.eaf4", true)`
+在当前场景的第一张占位图上播放。若在 `gsp_specialize_runtime(DYNAMIC_FEATURES ...)` 中显式声明动态特性，
+应包含 `eaf`。切场景后播放时，在场景切换事件到达后提交。
+`ESP_GSP_OK` 表示请求已入队。渲染任务随后打开文件并解码首帧。
+单次播放结束，或 UI 完成切场景、替换播放或销毁前，保持文件和原挂载有效。单次播放结束后关闭文件并保留末帧。
+内含 EAF4 或新增 PNG 色型的 Bundle 使用配套的 GSP 1.12.0 与 GSPC 0.13.0。

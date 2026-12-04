@@ -130,6 +130,9 @@ Row 使用 binder 提供的令牌，槽位使用生成常量。读取结束后�
 `codec: "raw"` 与场景保持一致，使用无损动画路径。画布大小需符合 Profile 的动画帧
 预算。
 
+`eaf4` 和 `eaf4_bounded` 用来选择 Bundle 中的内嵌动画编码。从存储直接播放
+EAF4 时，可用 `gspc eaf4-export` 导出独立文件。
+
 错误动画帧不会修改已显示图片。新请求从首帧开始。关闭图片缓存时也支持 JPEG
 动画，但应在目标设备上测量播放性能。
 
@@ -267,9 +270,12 @@ CFF 支持用于从含 CFF 轮廓的原始字体补字。GSPC 已将 CFF 源字�
 `gspc font-link` 生成的字体目录包共用 `open → apply → close` 流程，按文件签名
 识别类型。
 
-`max_bytes` 必须非零——超过上限在分配前拒绝。文件整体驻留 RAM，ESP-IDF 优先使用
-PSRAM。**这不是按需读取字形**——上限只约束文件字节数，仍需预留对齐、句柄、
-FreeType 和字形缓存开销。
+`esp_gsp_font_file.h` 提供两种打开方式，按文件类型自动识别 TTF/OTF/TTC 与 GSPB 字体目录：
+
+- **`esp_gsp_font_file_open(path, max_bytes, &font)`（整文件常驻 RAM）**：`max_bytes` 必须非零，超限在分配前拒绝；ESP-IDF 优先放入 PSRAM。`open()` 返回时文件已关闭，适合小字体（< 512 KiB）或启动后需卸载 SD 卡的场景。
+- **`esp_gsp_font_file_open_stream(path, io_cache_bytes, &font)`（按需流式读取）**：适合大型 CJK/Unicode 字体（如数 MB～20 MB TTF/OTF/TTC）或大型外置 `fonts.gspb` 目录。动态字体通过 FreeType `FT_Stream` 块缓存（默认 8 KiB）按需读盘；外置目录仅常驻元数据与定长 LRU 字形缓存池（默认 64 KiB），支持 A8 与 `a8_rle` 按需解码。GFB 目录可用 `esp_gsp_font_file_get_stats()` 查看常驻占用与字形缓存计数。流式 TTF/OTF/TTC 的 `resident_bytes` 计入句柄和路径，`io_cache_bytes` 给出配置的缓存容量。FreeType 工作内存和 I/O 计数另计。
+
+多个 UI 可同时使用同一个流式 GFB 目录。每个渲染上下文会为自己用到的最大字形预留一张 A8 位图，独立于共享缓存，不计入目录常驻占用。应用任务可以在句柄打开期间读取目录统计。
 
 动态字体的源码和预编译组件工程均需先调用 `gsp_enable_freetype()`，再从已挂载的
 文件系统加载：
@@ -279,7 +285,10 @@ FreeType 和字形缓存开销。
 
 esp_gsp_font_file_t *font = NULL;
 esp_gsp_config_t app = gsp_bundle_config();
-if (esp_gsp_font_file_open("/sdcard/ui.ttf", 8 * 1024 * 1024, &font) == ESP_GSP_OK) {
+// 小字体可整体常驻 RAM：
+// esp_gsp_font_file_open("/sdcard/ui.ttf", 512 * 1024, &font)
+// 大型 CJK/Unicode 字体或大型 fonts.gspb 目录推荐按需流式打开（0 使用默认缓存）：
+if (esp_gsp_font_file_open_stream("/sdcard/NotoSansCJK.ttc", 0, &font) == ESP_GSP_OK) {
     ESP_ERROR_CHECK(esp_gsp_font_file_apply(font, &app));
 }
 // On load failure, app keeps its embedded fonts.
@@ -334,5 +343,6 @@ PC Backend 接收的 UI handle 已经打开，bridge archive 不实现
 `esp_gsp_font_file_open/apply/close`，应在启动 host 时配置字体。RPC 不热替换字体。
 缺少此入口的旧发行版需要更新 host 及其内嵌运行时，仅重编 Backend 不会增加该能力。
 
-> 字体 `open()` 返回时文件已经关闭。如果没有图片资源服务等其他使用者，随后可以
-> 卸载 SD；UI 继续使用 RAM 中的字体。这与图片/动画的逐帧文件读取生命周期不同。
+> `esp_gsp_font_file_open()` 返回时文件已经关闭，如果没有其他使用者随后可以卸载 SD；
+> `esp_gsp_font_file_open_stream()` 在 UI 运行期间按需读取文件，需保持文件系统挂载直到
+> `esp_gsp_stop(ui)` 且 `esp_gsp_font_file_close(font)` 完成。

@@ -159,6 +159,39 @@ pause 返回 `ESP_ERR_TIMEOUT` 时，可以继续使用原 UI，`out_pause` 为 
 resume 失败时原应用和 Token 继续保留，供再次恢复；只有成功才消费 Token。
 全过程都要保留借用资源。
 
+## 接入 ESP-IDF Light-sleep
+
+需要静态界面按需唤醒时，启动后调用 `esp_gsp_esp_lcd_set_event_driven_idle(ui, true)`。
+静态页上的渲染和解码等待命令、输入或下一个期限，触摸轮询、动效和渲染恢复继续按各自节拍运行。
+应用负责配置 ESP-IDF 自动 Light-sleep 和能在睡眠中工作的唤醒源。
+
+需要由应用进入待机时，在应用任务中完成以下步骤。
+
+1. 暂停会访问 UI 或外部存储的应用生产者，再调用 `esp_gsp_esp_lcd_prepare_sleep()`。
+   成功后渲染、解码、Presenter 和渲染加速器已经停稳，场景和控件状态由暂停令牌保留。
+2. 保留面板时可以直接进入待机。若要释放显示硬件，先调用 `esp_gsp_esp_lcd_detach_paused()`，
+   成功后由 BSP 释放面板和触摸。借用的 Presenter 由其所有者停止和释放。
+3. 唤醒后恢复曾断电的资源读取通道。若已解绑显示，先重建硬件，再通过 `esp_gsp_esp_lcd_rebind_paused()` 绑定新句柄。
+   `esp_gsp_esp_lcd_resume_paused()` 恢复同一个 UI 并全量重绘。
+   需要在首帧前登记帧完成通知时，使用 `esp_gsp_esp_lcd_resume_paused_prepared()`。
+
+待机准备返回 `ESP_OK` 后才能释放硬件或进入待机。若返回 `ESP_ERR_NOT_FINISHED`，保留令牌并重试恢复。
+恢复成功时会消费令牌，应用可继续提交 UI 更新。部分解绑失败时，保留令牌和板级资源并重试解绑。
+解绑会取消旧显示的待完成帧回执。首帧失败后重试可能再次调用准备回调，注册回调和定时器时应避免重复注册。
+
+待机期间的系统唤醒期限由应用维护。恢复时每个已到期的 UI 定时器执行一次，随后按原周期运行。
+ESP32-P4 待机示例的板测使用 `esp_display_present` 1.2.4。为在帧被取消或面板拒绝提交后恢复局部更新，
+请使用 1.2.4 或更高版本。
+
+- BSP 单独配置 Light-sleep 唤醒源。`touch_wake_from_isr` 在已绑定的触摸设备触发中断时通知应用。
+  若要让第一次触摸只用于唤醒，应用先清理唤醒触摸报告，等手指抬起再恢复 UI。
+  触摸设备已解绑或断电时，由 BSP 提供可用的唤醒路径。
+- ESP32-S3 的 ESP-IDF RGB panel 驱动在面板存活期间持有 PM 锁。待机前先解绑 GSP，再由 BSP 删除 RGB panel，唤醒后重建重绑。只关背光会保留该锁。
+- 流式字体和 EAF4 播放依赖原挂载和打开的文件在待机期间保持有效。重新挂载前须关闭流。
+  暂停的 UI 仍借用流式字体。若产品会给存储断电，可把字体预读到内存，或停止 UI 后再更换挂载。
+
+从示例可以看到保留 QSPI 面板和重建 DSI 面板的完整流程。[Light-sleep 示例](../../../examples/usage/light_sleep/README.md)
+
 ## 挂起与临时应用
 
 ESP-LCD 适配器可以保留一个 Hub UI 与显示任务，同时在同一显示 Host 上运行临时

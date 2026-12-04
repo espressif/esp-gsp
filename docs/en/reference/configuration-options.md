@@ -547,7 +547,7 @@ Maximum bytes in one runtime animation frame
 - Prebuilt component: configurable
 - JSON AUTO-derived: no
 
-Compiled playback bounds its canvas plus optional group workspace. An oversized compiled player is skipped with a warning. EAF bounds each frame and block scratch separately; double buffering can use more memory in total.
+Lossless compiled playback bounds its canvas plus optional group workspace. JPEG and EAF playback bound each frame separately and can use an additional buffer for safe publication. An oversized player is skipped.
 
 ### `CONFIG_ESP_GSP_ANIM_INTERNAL_FRAME_MAX_BYTES`
 

@@ -8,11 +8,13 @@
 |---|---|
 | 选择控件 | 浏览[控件库](../components/index.md)，或运行 `gspc cards --list` 查看类型和用途。 |
 | 用已选控件编写场景 | `gspc cards --brief --guide --resolve-aliases label button` 一次返回编写规则、对象片段、字段类型和枚举、动态字段、布局字段及 `doc_paths`。省略 `--brief` 可查看卡片所选字段的详细定义，`example_path` 指向完整场景。 |
-| 检查已有工程的场景 | 在工程根目录运行 `gspc doctor . --build build`，从 `contexts` 选取目标 Bundle 的 `observed` 路径。用 `gspc diagnose --context <路径>` 复用实际配置。单文件检查可用 `gspc diagnose scenes/main.json --format json`。两种用法默认都只报告诊断。 |
+| 检查已有工程或独立场景 | 用 `gspc verify --context <路径>` 读取已有构建上下文（用 `gspc doctor . --build build` 获取路径），也可直接传入场景和目标参数。ESP32-S3 带 PSRAM 的例子是 `gspc verify scenes/main.json --platform-soc esp32s3 --psram`。按需附加 `--layout-check`、`--include-api` 或 `--budget-flash <字节>`。排查图片体积用 `gspc image-audit`，比对热推/OTA 兼容性用 `gspc bundle-diff`。 |
 | 判断 C 能否修改某个属性 | 运行 `gspc authoring scenes/main.json --object power --runtime-property color`（也支持 `x`/`y`/`w`/`h`/`opacity` 与颜色别名），查看对象的源位置和当前可用的 C setter。缺少 setter 时，`existing_binding` 说明现有绑定的用途；有可行的新增声明时，`suggestion.add` 给出经编译核对的字段。可加 `--context <路径>` 复用目标配置。 |
 | 从 C 更新命名控件 | 运行 `gspc api --context <路径> --name NAME` 查询对象或回调的 C 签名。没有构建上下文时，按目标 Bundle 的 `SCENES` 注册顺序传入实际选用的场景文件。若 `pc/` 下有 `sim_bridge` 工程，也可用 `python managed_components/espressif__esp-gsp/tools/sim_bridge/build.py --project pc --api [NAME...]` 查询这些签名。C 代码包含生成的 Bundle 头文件（默认为 `bundle_gsp.h`）。见[运行时与生成 API](runtime-api.md)。 |
-| 在电脑上试界面 | 只看布局、控件或声明式动作时可用[场景预览](../configuration/simulator-preview.md)。运行应用自己的 C 回调或定时器时，用 [sim_bridge](../../../tools/sim_bridge/README.md)（`run.py --scenario-schema` 可输出紧凑的场景格式速查）。 |
+| 在电脑上试界面 | 只看布局、多语言/RTL、控件或声明式动作时可用[场景预览](../configuration/simulator-preview.md)（`sim_bridge/run.py --scenes ... --watch [--i18n i18n.json --locale ar]`）。运行应用自己的 C 回调或定时器时，用 [sim_bridge](../../../tools/sim_bridge/README.md)（`run.py --scenario-schema` 可输出紧凑的场景格式速查）。 |
+| 多语言、EAF 静态转换与 LVGL 迁移 | 运行 `gspc i18n check --i18n i18n.json scenes/*.json` 审计缺译、占位符与字宽溢出；用 `gspc eaf-convert` 将 `.eaf` 静态转码为原生动画，或用 `gspc eaf4-export` 生成独立播放文件；用 `gspc migrate-scan <lvgl目录> --emit-skeleton out/` 评估 LVGL 工程并生成场景骨架。 |
 | 在真机上预览布局、颜色或资源 | 沿用工程现有的上板流程。若当前固件已有兼容接收端，可按[USB 热推示例](../../../examples/usage/device_live_reload/README_zh.md)只打包并推送资源包。示例重启后恢复固件内置界面。 |
+| Light-sleep 唤醒后保留 UI 状态 | 按[待机生命周期](lifecycle.md#接入-esp-idf-light-sleep)接入。沿用应用的唤醒策略，根据板级显示资源的所有权选择保屏或重建。 |
 | 交付重启后仍可用的界面 | 更新工程在启动时加载的资源。若资源包内置于应用，用更新后的资源和代码构建并烧录应用。重启开发板，确认界面及其交互。 |
 
 安装了 `jq` 时，可以单独查询某个字段的类型和允许值：
@@ -25,6 +27,16 @@ gspc cards label | jq '.cards[0].fields[] | select(.name == "text_wrap")'
 部分字段只在卡片的 `more_fields` 中列名，完整定义见对应的控件页或[编写参考](../reference/authoring.md)。
 
 查询时间线和骨骼属性时，打开构建生成的 `*.api.json`。`timeline_writable` 表示时间线能否驱动该属性，受关节驱动的属性还会在 `derived_from_joint` 中给出关节名。
+
+## DeepSeek Harness
+
+DeepSeek Harness 插件是可选工具，可识别工程的 GSPC，查询控件、诊断场景并检查 Bundle 体积预算。使用 DeepSeek Harness 0.2.2-rc.5 时，在 ESP-GSP 源码仓库根目录运行以下命令。
+
+```sh
+dsh plugin --profile web add ./integrations/deepseek-harness
+```
+
+重启 Harness 后打开 ESP-IDF 应用目录。其他 profile 可以将 `web` 换成对应名称。快速检查使用上次构建的 Bundle 配置。更改 CMake 注册项或目标配置后，构建工程即可刷新配置。
 
 ## 安装 Skill
 
