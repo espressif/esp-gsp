@@ -1,6 +1,6 @@
 {
   "name": "gspc-wasm",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "GSPC resource compiler for browsers and Node.js",
   "type": "module",
   "types": "./web/index.d.ts",

@@ -2,7 +2,7 @@
   "name": "gsp-wasm",
   "type": "module",
   "description": "GSPC compiler bindings for JavaScript",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "license": "LicenseRef-Espressif-Modified-MIT",
   "repository": {
     "type": "git",

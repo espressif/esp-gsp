@@ -1,28 +1,28 @@
 {
   "product": "gspc-browser",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "api_version": 1,
   "config": {
     "abi_version": 4,
     "schema_version": 2
   },
-  "source_commit": "35014d4b0a840463c503468298a831e436f92732",
+  "source_commit": "6207c4c35d9a63538a69d8fcdac8310c90b2cf88",
   "files": {
-    "package.json": "2e53ed6f94dd28bfe9670a03721cee54ead2def02b82333fe881c4d4e9289810",
+    "package.json": "1c559afc3eb8823b9c6eeb69744d92e04f1fec368cd924eb978c168d53a60796",
     "README.md": "74f123b865c74736ea9c000efff8840be600cf9101811afa9efe47ae137edd4c",
     "node.js": "7b1d4f23e9ee534b0e515761816b1b9e0f461f28a564abcf48d1030cfabed73a",
     "node-worker.js": "6b2cd0a862fbf4dfbfb16e9a9798b73c18b4403eadde5d7b877062eee5498bac",
     "pkg/gspc_wasm.js": "ee9a33b043827db1ab4fbbae79578570d1f1f650b4527e8a423bb5b46d865720",
-    "pkg/gspc_wasm_bg.wasm": "7fc124ae0d0f32a63708a7274058245c8faefc6bdb4f645722e9134c6ca1423c",
+    "pkg/gspc_wasm_bg.wasm": "1a1fb5d2bff3f582ebe0961e99722e8a68f2a69f56976be1c245ffb0fdf9d094",
     "pkg/gspc_wasm.d.ts": "451eddd35192eb541d6710db1616815e8942d25a9e4a2648519800e62993068b",
     "pkg/gspc_wasm_bg.wasm.d.ts": "4f49fddfd463487fbfac58ffe10af75814c1c26c283c8058684f7c65c8e6f3d3",
-    "pkg/package.json": "0badef4477565e72bb9212530acff78e104b14b036d0eb4ee6fe99b7cdf170ab",
+    "pkg/package.json": "5ed4280dbbdbbcc911b4284ba6a793f59455aac35420fe74c12a6bbc76a10420",
     "web/index.js": "8738532ff8f2763245a8556eefb492d91e51f801a92b59d057b474cc7a5add30",
     "web/index.d.ts": "18fe6c948280899d6660f09c2eb5c9f694c50d9fd7e5b24b38545c9288c00f5d",
     "web/worker.js": "cbc8d8422ea49923820bfe0f746c257bf39beb43ae425630a2a9ba56afb9a959",
     "web/worker-core.js": "b9e14ec6dbdd669356c1e5e69a3ef04520c39a05cbf00f2553bc93eccb3f1826",
     "web/package.json": "d02836298858858f52f01f58c6afc45f02db04d86adad0fb3bba92ed1abb53f0",
     "LICENSE": "32395cf1ed0b65a896c6cdd93ba06ea08e5ef2349ea80b155bb1699af61efd30",
-    "THIRD_PARTY_LICENSES.txt": "79faa3deda44656653d4f9508bcec81ef31b0c7304b66bb0b305a13d1de0394d"
+    "THIRD_PARTY_LICENSES.txt": "d800fead52f38028e2c35a04d90cdd616e7bc61a2595f4894f86649cef0f0818"
   }
 }
