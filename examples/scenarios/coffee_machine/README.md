@@ -1,6 +1,5 @@
 # ATELIER coffee machine
 
-![Current native simulator screen](showcase/home.png)
 
 A complete 800 × 480 coffee flow with a single-cup collection, personal recipe,
 preparation and an Explore page. The collection puts the selected cutout,

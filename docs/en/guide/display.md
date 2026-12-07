@@ -73,6 +73,12 @@ and on `DOUBLE_DIRECT`. Use a compatible TE-composition or framebuffer
 full/partial mode when presenter rotation is required. This is separate from
 rotation already configured in the panel driver by the BSP.
 
+For ESP32-P4 PPA rotation at 90°/270°, use an ESP-IDF SDK containing
+the [PPA SRM rotation fix](https://github.com/espressif/esp-idf/commit/469aa16c3502c6860dbc70511dcb2f922bc6c57d)
+or its release-branch backport. Earlier drivers can wait indefinitely for
+certain strip geometries during MIPI-DPI scanout. The fix belongs to the SDK
+driver; existing GSP display settings can remain unchanged.
+
 ## Transitions
 
 Scene transitions normally use retained snapshots. When memory is constrained,

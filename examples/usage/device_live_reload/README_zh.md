@@ -27,7 +27,9 @@
 idf.py set-target esp32p4
 ```
 
-S3 和 S31 分别将目标改为 `esp32s3` 和 `esp32s31`。使用 S3 LCD-EV SUB3 时，烧录前还需运行 `idf.py menuconfig`，在 **Example HW Init → Example board/display profile** 中选择 **16-bit RGB 800x480**。
+S3 将目标改为 `esp32s3`。S31 使用 ESP-IDF 6.1 或更高版本，运行 `idf.py --preview set-target esp32s31`，
+后续 `idf.py` 命令（包括烧录）也加上 `--preview`。使用 S3 LCD-EV SUB3 时，烧录前还需运行
+`idf.py menuconfig`，在 **Example HW Init → Example board/display profile** 中选择 **16-bit RGB 800x480**。
 
 ```sh
 idf.py -p "$PORT" flash

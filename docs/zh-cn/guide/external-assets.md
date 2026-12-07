@@ -7,6 +7,9 @@
 
 ## 最小接入流程
 
+外置资源示例在 ESP32-P4 DSI 和 ESP32-S31 RGB 配置下使用 PSRAM 分配面板帧缓冲。
+已有示例工程若在分配帧缓冲时失败，请在 `idf.py menuconfig` 中按板型开启 PSRAM 后重新构建。
+
 在 `assets/assets.json` 中列出资源，路径相对于清单文件：
 
 ```json

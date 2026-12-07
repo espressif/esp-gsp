@@ -5,15 +5,18 @@ WASM 预览、属性检查、结构化编辑和 Agent 协作功能。
 
 ## 下载
 
-按工程的编译器和模拟器版本选择配套的 Studio。
+按下表选择与工程配套的 Studio。
 
 | ESP-GSP / 模拟器 | GSPC | Studio |
 | --- | --- | --- |
+| 1.12.1 | 0.13.0 | 0.15.0 |
 | 1.12.0 | 0.13.0 | 0.15.0 |
 | 1.11.0 | 0.12.0 | 0.14.0 |
 | 1.10.4 | 0.11.3 | 0.13.0 |
 
 ### Studio 0.15.0
+
+Studio 0.15.0 使用内置的 1.12.0 模拟器预览 1.12.0 和 1.12.1 工程。
 
 - [Windows x64 安装包](https://dl.espressif.com/AE/gsp/gsp-editor/ESP-GSP%20Studio-0.15.0-win-x64.exe)
 - [Linux x64 AppImage](https://dl.espressif.com/AE/gsp/gsp-editor/ESP-GSP%20Studio-0.15.0-linux-x86_64.AppImage)

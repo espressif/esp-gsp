@@ -7,6 +7,7 @@
 
 #include "hw_init.h"
 #include "driver/ledc.h"
+#include "driver/rtc_io.h"
 #include "driver/spi_master.h"
 #include "esp_check.h"
 #include "esp_lcd_panel_ops.h"
@@ -49,6 +50,14 @@ static const st7789_lcd_init_cmd_t vendor_specific_init[] = {
 esp_err_t hw_lcd_init(esp_display_present_target_config_t *out_target_config)
 {
     ESP_RETURN_ON_FALSE(out_target_config, ESP_ERR_INVALID_ARG, TAG, "missing target");
+    /* GPIO12 PWR_CTRL enables 3V3_PERI, including the LCD logic supply. */
+    ESP_RETURN_ON_ERROR(rtc_gpio_init(GPIO_NUM_12), TAG, "power GPIO init");
+    ESP_RETURN_ON_ERROR(rtc_gpio_hold_dis(GPIO_NUM_12), TAG, "power GPIO release");
+    ESP_RETURN_ON_ERROR(rtc_gpio_set_direction(GPIO_NUM_12, RTC_GPIO_MODE_OUTPUT_ONLY), TAG, "power GPIO direction");
+    ESP_RETURN_ON_ERROR(rtc_gpio_pulldown_dis(GPIO_NUM_12), TAG, "power GPIO pulldown");
+    ESP_RETURN_ON_ERROR(rtc_gpio_pullup_dis(GPIO_NUM_12), TAG, "power GPIO pullup");
+    ESP_RETURN_ON_ERROR(rtc_gpio_set_level(GPIO_NUM_12, 1), TAG, "enable peripheral power");
+    ESP_RETURN_ON_ERROR(rtc_gpio_hold_en(GPIO_NUM_12), TAG, "retain peripheral power");
     const ledc_timer_config_t timer = {
         .speed_mode = LEDC_LOW_SPEED_MODE,
         .duty_resolution = LEDC_TIMER_10_BIT,

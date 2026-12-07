@@ -6,15 +6,18 @@ structural editing and agent collaboration.
 
 ## Download
 
-Choose the Studio version that bundles your project's compiler and simulator.
+Choose a Studio release from the compatibility table.
 
 | ESP-GSP / simulator | GSPC | Studio |
 | --- | --- | --- |
+| 1.12.1 | 0.13.0 | 0.15.0 |
 | 1.12.0 | 0.13.0 | 0.15.0 |
 | 1.11.0 | 0.12.0 | 0.14.0 |
 | 1.10.4 | 0.11.3 | 0.13.0 |
 
 ### Studio 0.15.0
+
+Studio 0.15.0 uses its bundled 1.12.0 simulator to preview 1.12.0 and 1.12.1 projects.
 
 - [Windows x64 installer](https://dl.espressif.com/AE/gsp/gsp-editor/ESP-GSP%20Studio-0.15.0-win-x64.exe)
 - [Linux x64 AppImage](https://dl.espressif.com/AE/gsp/gsp-editor/ESP-GSP%20Studio-0.15.0-linux-x86_64.AppImage)

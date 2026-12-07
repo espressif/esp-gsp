@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.12.1
+
+Use with GSPC 0.13.0, Studio 0.15.0 and simulator 1.12.1. Configuration ABI 4.
+
+- Fix P4 DSI / S31 RGB external-assets PSRAM defaults and P4-EYE benchmark display power.
+- Fix setup, Bundle deployment instructions and `--watch` startup. Harness 0.1.3 corrects installation guidance and Bundle context checks.
+- Document the ESP32-P4 SDK requirement for PPA quarter-turn rotation.
+
 ## 1.12.0
 
 Use with Studio 0.15.0, GSPC 0.13.0 and simulator 1.12.0. Configuration ABI remains 4.

@@ -1,6 +1,5 @@
 # LINEA fabric care / 320×240
 
-![Current native simulator screen](showcase/home.png)
 
 A washing-machine interface for ESP32-S3 with ILI9341 SPI, GT911 touch, octal
 PSRAM, RGB565 and rotation 0. Four full-screen PageFlow pages cover fabric

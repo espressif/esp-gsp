@@ -30,22 +30,28 @@ gspc cards label | jq '.cards[0].fields[] | select(.name == "text_wrap")'
 
 ## DeepSeek Harness
 
-DeepSeek Harness 插件是可选工具，可识别工程的 GSPC，查询控件、诊断场景并检查 Bundle 体积预算。使用 DeepSeek Harness 0.2.2-rc.5 时，在 ESP-GSP 源码仓库根目录运行以下命令。
+DeepSeek Harness 插件是可选工具，可识别工程的 GSPC，查询控件、诊断场景并检查 Bundle 体积预算。
+使用 DeepSeek Harness 0.2.2-rc.5 和 Node.js 24.9 或更高版本，确保 PATH 中有 `pnpm`。
+如果尚未安装 Harness 或 pnpm，请先安装缺少的工具，再添加插件。
 
 ```sh
-dsh plugin --profile web add ./integrations/deepseek-harness
+npm install -g @deepseek-ai/dsh@0.2.2-rc.5 pnpm
+dsh plugin --profile web add gsp-deepseek-harness
 ```
 
 重启 Harness 后打开 ESP-IDF 应用目录。其他 profile 可以将 `web` 换成对应名称。快速检查使用上次构建的 Bundle 配置。更改 CMake 注册项或目标配置后，构建工程即可刷新配置。
 
+验证固件构建前，请在已激活 ESP-IDF 环境的终端中启动 Harness。若 ccache 在沙箱中无法写入，
+可用 `IDF_CCACHE_ENABLE=0` 启动，或将 `CCACHE_DIR` 和 `CCACHE_TEMPDIR` 指向工程内可写的目录。
+
 ## 安装 Skill
 
 权威 Skill 位于 [ESP-GSP 仓库](https://github.com/espressif/esp-gsp)的
-`skills/esp-gsp-ui`。应从工程实际使用的 ESP-GSP 标签或提交安装同版本 Skill。
-Codex 可以通过 `$skill-installer` 安装该路径。
+`skills/esp-gsp-ui`，从公开仓库的 `master` 分支安装。Skill 会根据工程实际选用的
+组件文档和 GSPC 工作。Codex 可以通过 `$skill-installer` 安装：
 
 ```text
-使用 $skill-installer，从 espressif/esp-gsp 仓库中本工程使用的 ref 安装
+使用 $skill-installer，从 espressif/esp-gsp 仓库的 master 分支安装
 skills/esp-gsp-ui。
 ```
 

@@ -28,12 +28,15 @@ Bind、稳定 Key/Property 和原始 Widget/Template API 可用于兼容已有�
 首次在 ESP32-P4、ESP32-S3 或 ESP32-S31 显示板上通过 USB 推送界面，请从[真机热重载示例](../../../examples/usage/device_live_reload/README_zh.md)开始。
 
 固件支持加载独立 UI 包后，修改布局、样式或声明式动效只需重新打包场景并交付新包。新增原生 C 回调仍需编译固件。
-在仓库根目录运行以下命令，可以为 ESP32-P4 RGB565 屏打包 1024×600 的 Hello World 场景。
+在 ESP-IDF 工程根目录打包要交付的场景。以下命令使用[入门场景](../getting-started.md#编写第一个场景)，
+目标为带 PSRAM 的 ESP32-P4，输出格式为 RGB565：
 
 ```sh
-gspc pack examples/usage/hello_world/scenes/hello_1024.json \
-  --profile config/profiles/esp32p4_rgb565.yaml --deployable -o hello.gspb
+gspc pack scenes/main.json --platform-soc esp32p4 --psram \
+  --pixel-format rgb565 --deployable -o hello.gspb
 ```
+
+打包替换 UI 时，沿用应用的场景尺寸、像素格式和 Bundle 配置。
 
 1. 将 `hello.gspb` 交给设备应用。由应用实现 USB 接收或存储读取，并按需选择 Flash 分区、认证和回滚策略。
 2. 包含头文件 `esp_gsp_deployable.h`，将完整的包放在 64 字节对齐的缓冲区，调用

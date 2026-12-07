@@ -38,7 +38,9 @@ For an extracted example, install the compiler manager with
 idf.py set-target esp32p4
 ```
 
-Use `esp32s3` or `esp32s31` for those targets. For the S3 LCD-EV SUB3, run
+Use `esp32s3` for ESP32-S3. For ESP32-S31, use ESP-IDF 6.1 or later, run
+`idf.py --preview set-target esp32s31` and include `--preview` in later
+`idf.py` commands, including flashing. For the S3 LCD-EV SUB3, run
 `idf.py menuconfig` and select **Example HW Init → Example board/display profile →
 16-bit RGB 800x480** before flashing.
 

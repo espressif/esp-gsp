@@ -8,6 +8,10 @@ To change the layout or controls, [load a complete UI bundle](lifecycle.md#load-
 
 ## Minimal integration
 
+The external assets example enables PSRAM for the ESP32-P4 DSI and ESP32-S31 RGB
+panel frame buffers. If an existing example project fails to allocate a frame
+buffer, enable PSRAM for the board in `idf.py menuconfig` and rebuild.
+
 `assets/assets.json` uses paths relative to the manifest:
 
 ```json

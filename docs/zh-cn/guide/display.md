@@ -59,6 +59,11 @@ RGB/MIPI-DSI 使用 Framebuffer；`target.drawbuf` 只影响其可选修复路�
 需要 Presenter 旋转时，使用兼容的 TE 合成或 Framebuffer full/partial 模式；
 这与 BSP 已在面板驱动中配置的物理方向不同。
 
+ESP32-P4 使用 PPA 进行 90°/270° 旋转时，应使用包含
+[PPA SRM 旋转修复](https://github.com/espressif/esp-idf/commit/469aa16c3502c6860dbc70511dcb2f922bc6c57d)
+或相应分支回移的 ESP-IDF SDK。旧驱动在 MIPI-DPI 扫描期间处理某些条带尺寸时，
+可能永久等待 PPA 完成。修复位于 SDK 驱动，现有 GSP 显示配置可以保持不变。
+
 ## 提交与硬件加速
 
 普通场景使用 `ESP_DISPLAY_PRESENT_MODE_AUTO`，运行时会选择脏区渲染、硬件加速或软件路径。需要调优时，在目标板上比较帧生成和显示提交耗时，再调整显示策略。

@@ -1,6 +1,5 @@
 # Industrial process panel / 1024×600
 
-![Current native simulator screen](showcase/home.png)
 
 
 A P4 MIPI-DSI touch panel using RGB565, PSRAM and rotation 0. Four full-screen

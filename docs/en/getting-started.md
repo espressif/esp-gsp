@@ -11,7 +11,7 @@ Use an ESP-IDF 6.0 or later shell with ESP32-C3 support, Python 3.10+, CMake
 
 <!-- gsp-version:registry-example -->
 ```sh
-idf.py create-project-from-example "espressif/esp-gsp=1.12.0:usage/hello_world"
+idf.py create-project-from-example "espressif/esp-gsp=1.12.1:usage/hello_world"
 cd hello_world
 python -m pip install -U esp-gsp-tools
 ```
@@ -46,7 +46,7 @@ From the ESP-IDF project root:
 
 <!-- gsp-version:dependency-command -->
 ```sh
-idf.py add-dependency "espressif/esp-gsp^1.12.0"
+idf.py add-dependency "espressif/esp-gsp^1.12.1"
 ```
 <!-- /gsp-version:dependency-command -->
 
@@ -55,7 +55,7 @@ The equivalent entry in `main/idf_component.yml` is:
 <!-- gsp-version:dependency-manifest -->
 ```yaml
 dependencies:
-  espressif/esp-gsp: "^1.12.0"
+  espressif/esp-gsp: "^1.12.1"
 ```
 <!-- /gsp-version:dependency-manifest -->
 
@@ -208,7 +208,7 @@ To pin the compiler for this project, create a project-root `.gspc_version`:
 
 <!-- gsp-version:compiler-pin -->
 ```sh
-echo '0.13.0' > .gspc_version
+python -c "from pathlib import Path; Path('.gspc_version').write_text('0.13.0\n', encoding='utf-8')"
 idf.py build
 ```
 <!-- /gsp-version:compiler-pin -->

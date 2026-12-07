@@ -1,6 +1,5 @@
 # Field watch / 360×360
 
-![Current native simulator screen](showcase/home.png)
 
 An outdoor watch for the ESP32-S3 QSPI touch profile, RGB565, octal PSRAM and
 rotation 0. A 72-pixel clock leads the English type scale;
@@ -8,7 +7,6 @@ clock, heart-rate and battery bindings declare their numeric glyphs. Six full-sc
 seconds marker, a step-goal summary, notifications, a battery progress ring,
 a route selector and a one-minute guided breathing session.
 
-![Native route selector](showcase/routes.png)
 
 The route selector gives the map, distance and estimated walking time the
 main visual area. Ridge, Coast and Forest use retained vector maps shared

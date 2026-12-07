@@ -38,7 +38,7 @@ JSON + 资源 -> GSPC ─┬─ Bundle (.gspb) -> 运行时 -> 显示屏
 
 <!-- gsp-version:registry-example -->
 ```sh
-idf.py create-project-from-example "espressif/esp-gsp=1.12.0:usage/hello_world"
+idf.py create-project-from-example "espressif/esp-gsp=1.12.1:usage/hello_world"
 cd hello_world
 python -m pip install -U esp-gsp-tools
 ```
@@ -60,7 +60,7 @@ python -m pip install -U esp-gsp-tools
 
 <!-- gsp-version:dependency-command -->
 ```sh
-idf.py add-dependency "espressif/esp-gsp^1.12.0"
+idf.py add-dependency "espressif/esp-gsp^1.12.1"
 python -m pip install -U esp-gsp-tools
 ```
 <!-- /gsp-version:dependency-command -->

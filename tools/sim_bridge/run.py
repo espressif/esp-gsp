@@ -705,8 +705,8 @@ def run_scene_preview(args: argparse.Namespace) -> int:
                     time.sleep(0.05)
                 return 0 if sim.poll() is None else sim.returncode
 
-            print(f"Watching {len(tracked)} file(s) for changes (Ctrl-C to stop)...", flush=True)
             last_sig = file_signature(tracked)
+            print(f"Watching {len(tracked)} file(s) for changes (Ctrl-C to stop)...", flush=True)
             deadline = time.monotonic() + args.duration if args.duration else None
             while sim.poll() is None and (deadline is None or time.monotonic() < deadline):
                 time.sleep(0.3)

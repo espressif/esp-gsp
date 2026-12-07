@@ -24,13 +24,17 @@ For a first USB upload on an ESP32-P4, ESP32-S3 or ESP32-S31 display board, foll
 
 Once the firmware includes a bundle loader, you can change layouts, styles and
 declarative animations by repacking the scenes. New native C callbacks still
-require a firmware build. From the repository root, this command packs the
-1024×600 Hello World scene for an ESP32-P4 RGB565 display.
+require a firmware build. From the ESP-IDF project root, pack the scene you
+want to deliver. This example uses the [Getting Started scene](../getting-started.md#3-add-a-scene)
+and an ESP32-P4 with PSRAM and RGB565 output:
 
 ```sh
-gspc pack examples/usage/hello_world/scenes/hello_1024.json \
-  --profile config/profiles/esp32p4_rgb565.yaml --deployable -o hello.gspb
+gspc pack scenes/main.json --platform-soc esp32p4 --psram \
+  --pixel-format rgb565 --deployable -o hello.gspb
 ```
+
+Use the application's scene dimensions, pixel format and Bundle options when
+packing a replacement UI.
 
 1. Deliver `hello.gspb` using the application's USB receiver or storage reader.
    The application also manages any flash partitions, authentication and rollback.

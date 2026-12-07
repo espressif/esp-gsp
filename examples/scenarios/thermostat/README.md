@@ -1,6 +1,5 @@
 # AURA climate control / 240×240
 
-![Current native simulator screen](showcase/home.png)
 
 A rotary climate controller for ESP32-C3-LCDkit with the GC9A01 round SPI
 screen, RGB565, no PSRAM and rotation 0. A quiet native arc and climate icons frame

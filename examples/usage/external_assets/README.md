@@ -4,7 +4,9 @@ This example keeps a fallback UI in firmware and streams compiled
 animation frames from a mounted filesystem. It uses the same image codec/cache
 pipeline as built-in resources, including hardware JPEG on capable targets.
 
-1. Configure the LCD through the shared `hw_init` menu.
+1. Configure the LCD through the shared `hw_init` menu. The ESP32-P4 DSI and
+   ESP32-S31 RGB profiles use PSRAM for panel frame buffers. For an existing
+   project with PSRAM disabled, enable it in `idf.py menuconfig` and rebuild.
 2. In **External asset example**, select an unused SPI bus and the SD card's
    MOSI/MISO/CLK/CS pins. Pins default to unconfigured because boards differ.
    Alternatively select **Use a filesystem mounted by the application/BSP**
