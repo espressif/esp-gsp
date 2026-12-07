@@ -81,18 +81,25 @@ export async function bundleFreshness(project, bundle, observed) {
   }
   const latest = config.generated ?? before.mtimeMs
   const states = await Promise.all(config.inputs.map(input => optional(stat, input)))
+  const scenes = await Promise.all((bundle.scenes ?? []).map(canonical))
   // Ninja can list SDK metadata directories among its configuration inputs.
-  const changed = config.inputs.find((input, i) => {
+  for (const [i, input] of config.inputs.entries()) {
     const state = states[i]
     // Reconfiguring CMake updates the graph before rebuilding the Bundle.
-    // Compare source settings to the snapshot and generated inputs to the graph.
-    const projectCmake = inside(project.root, input) && !inside(project.build.dir, input) &&
-        /(?:CMakeLists\.txt|\.cmake)$/i.test(input)
-    const recorded = config.known.has(input) || projectCmake ? before.mtimeMs : latest
-    return (state?.isFile() && state.mtimeMs > recorded) ||
-      (!state && config.cmakeInputs?.has(input) && /(?:CMakeLists\.txt|\.cmake)$/i.test(input))
-  })
-  if (changed) return stale('A project configuration input changed after the recorded build.', changed)
+    // Compare project settings to the snapshot and generated inputs to the graph.
+    const projectInput = inside(project.root, input) && !inside(project.build.dir, input)
+    const known = config.known.has(input)
+    const cmake = /(?:CMakeLists\.txt|\.cmake)$/i.test(input)
+    const recorded = known || projectInput ? before.mtimeMs : latest
+    const changed = (state?.isFile() && state.mtimeMs > recorded) ||
+      (!state && config.cmakeInputs?.has(input) && cmake)
+    if (!changed) continue
+    // CMake also tracks authored scenes. Their current contents are compiler
+    // inputs, while the recorded Bundle still supplies the build settings.
+    const source = await canonical(input)
+    if (!known && !cmake && scenes.some(scene => samePath(source, scene))) continue
+    return stale('A project configuration input changed after the recorded build.', input)
+  }
 
   if (config.bundleInputs?.length) {
     const inputs = await Promise.all(config.bundleInputs.map(canonical))

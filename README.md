@@ -4,9 +4,11 @@ Query GSP widgets and generated C APIs, verify scenes and Bundle budgets, or bui
 
 ## Install
 
-Use DeepSeek Harness 0.2.2-rc.5 and install the plugin from npm in the profile you use.
+Use DeepSeek Harness 0.2.2-rc.5 with Node.js 24.9 or later and `pnpm` on PATH.
+Add the plugin from npm to the profile you use.
 
 ```sh
+npm install -g @deepseek-ai/dsh@0.2.2-rc.5 pnpm
 dsh plugin --profile web add gsp-deepseek-harness
 ```
 
