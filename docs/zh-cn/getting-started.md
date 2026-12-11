@@ -9,7 +9,7 @@ CMake 3.20+ 和本机 C11 编译器。从 Component Registry 创建示例：
 
 <!-- gsp-version:registry-example -->
 ```sh
-idf.py create-project-from-example "espressif/esp-gsp=1.12.1:usage/hello_world"
+idf.py create-project-from-example "espressif/esp-gsp=1.12.2:usage/hello_world"
 cd hello_world
 python -m pip install -U esp-gsp-tools
 ```
@@ -42,7 +42,7 @@ python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py --project p
 <!-- gsp-version:dependency-command -->
 ```sh
 cd /path/to/your/esp-idf-project
-idf.py add-dependency "espressif/esp-gsp^1.12.1"
+idf.py add-dependency "espressif/esp-gsp^1.12.2"
 ```
 <!-- /gsp-version:dependency-command -->
 
@@ -51,7 +51,7 @@ idf.py add-dependency "espressif/esp-gsp^1.12.1"
 <!-- gsp-version:dependency-manifest -->
 ```yaml
 dependencies:
-  espressif/esp-gsp: "^1.12.1"
+  espressif/esp-gsp: "^1.12.2"
 ```
 <!-- /gsp-version:dependency-manifest -->
 
@@ -61,10 +61,17 @@ dependencies:
 ```yaml
 dependencies:
   espressif/esp-gsp:
-    version: "^1.12.1"
+    version: "^1.12.2"
     override_path: /absolute/path/to/esp-gsp
 ```
 <!-- /gsp-version:local-override -->
+
+ESP32-S31 的 Registry 预编译包需要双核 FreeRTOS。在 `idf.py menuconfig` 中
+取消勾选 **Run FreeRTOS only on first core**（`CONFIG_FREERTOS_UNICORE`）即可使用该包。
+如果工程必须使用单核，请按上面的方式选择 ESP-GSP 源码。PIE 只在 Core 1 可用，
+单核源码构建会用标量实现处理原本由 PIE 加速的渲染操作。
+如果旧的源码构建缓存了 `ESP_GSP_BUILD_PREBUILT=ON`，可传入一次
+`-D ESP_GSP_BUILD_PREBUILT=OFF`，或使用新的构建目录。
 
 ## 安装编译器管理工具
 

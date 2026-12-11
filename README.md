@@ -42,7 +42,7 @@ from the ESP Component Registry:
 
 <!-- gsp-version:registry-example -->
 ```sh
-idf.py create-project-from-example "espressif/esp-gsp=1.12.1:usage/hello_world"
+idf.py create-project-from-example "espressif/esp-gsp=1.12.2:usage/hello_world"
 cd hello_world
 python -m pip install -U esp-gsp-tools
 ```
@@ -50,6 +50,7 @@ python -m pip install -U esp-gsp-tools
 
 The component targets ESP32, ESP32-C2/C3/C5/C6/H4, ESP32-S3, ESP32-P4 and
 ESP32-S31. H4 and S31 use ESP-IDF's `--preview` target flag.
+The ESP32-S31 Registry package requires dual-core FreeRTOS.
 
 The example includes checked profiles for ESP32-C3, ESP32-S3, ESP32-P4 and
 ESP32-S31. Select the profile that matches the real board and verify its panel
@@ -66,7 +67,7 @@ From the ESP-IDF project root:
 
 <!-- gsp-version:dependency-command -->
 ```sh
-idf.py add-dependency "espressif/esp-gsp^1.12.1"
+idf.py add-dependency "espressif/esp-gsp^1.12.2"
 python -m pip install -U esp-gsp-tools
 ```
 <!-- /gsp-version:dependency-command -->
@@ -121,6 +122,7 @@ integration and display startup code.
 | View benchmarks by chip, interface and resolution | [Hardware performance statistics](docs/en/guide/hardware-benchmark.md) |
 | Understand the recommended workflow | [Development workflow](docs/en/guide/workflow.md) |
 | Build and verify UI with a coding agent | [Agent-assisted UI development](docs/en/guide/agent-assisted-ui.md) |
+| Install or update the DeepSeek Harness plugin | [DeepSeek Harness setup](docs/en/guide/agent-assisted-ui.md#deepseek-harness) |
 | Author JSON and choose fields | [Scene guide](docs/en/guide/scenes.md) and [field reference](docs/en/reference/authoring.md) |
 | Learn a control | [Widget library](docs/en/components/index.md) |
 | Connect application state | [Runtime and generated API](docs/en/guide/runtime-api.md) |

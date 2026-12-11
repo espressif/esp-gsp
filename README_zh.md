@@ -38,7 +38,7 @@ JSON + 资源 -> GSPC ─┬─ Bundle (.gspb) -> 运行时 -> 显示屏
 
 <!-- gsp-version:registry-example -->
 ```sh
-idf.py create-project-from-example "espressif/esp-gsp=1.12.1:usage/hello_world"
+idf.py create-project-from-example "espressif/esp-gsp=1.12.2:usage/hello_world"
 cd hello_world
 python -m pip install -U esp-gsp-tools
 ```
@@ -46,6 +46,7 @@ python -m pip install -U esp-gsp-tools
 
 支持的芯片包括 ESP32、ESP32-C2/C3/C5/C6/H4、ESP32-S3、ESP32-P4 和 ESP32-S31。
 其中 H4 与 S31 需要 ESP-IDF 的 `--preview` target 参数。
+ESP32-S31 的 Registry 预编译包需要双核 FreeRTOS。
 
 示例自带 ESP32-C3、ESP32-S3、ESP32-P4 和 ESP32-S31 的配置文件。请选择与你的
 开发板一致的配置，烧录前核对面板引脚和时序。
@@ -60,7 +61,7 @@ python -m pip install -U esp-gsp-tools
 
 <!-- gsp-version:dependency-command -->
 ```sh
-idf.py add-dependency "espressif/esp-gsp^1.12.1"
+idf.py add-dependency "espressif/esp-gsp^1.12.2"
 python -m pip install -U esp-gsp-tools
 ```
 <!-- /gsp-version:dependency-command -->
@@ -120,6 +121,7 @@ gsp_add_bundle(${COMPONENT_LIB})
 | 按芯片、接口和分辨率查看基准 | [硬件性能统计](docs/zh-cn/guide/hardware-benchmark.md) |
 | 理解推荐的开发流程 | [工程工作流](docs/zh-cn/guide/workflow.md) |
 | 用 AI Agent 编写和验证界面 | [Agent 辅助 UI 开发](docs/zh-cn/guide/agent-assisted-ui.md) |
+| 安装或升级 DeepSeek Harness 插件 | [DeepSeek Harness 配置](docs/zh-cn/guide/agent-assisted-ui.md#deepseek-harness) |
 | 编写 JSON、选择字段 | [场景指南](docs/zh-cn/guide/scenes.md) 与 [字段参考](docs/zh-cn/reference/authoring.md) |
 | 了解某个控件的用法 | [控件库](docs/zh-cn/components/index.md) |
 | 连接应用状态 | [运行时与生成 API](docs/zh-cn/guide/runtime-api.md) |

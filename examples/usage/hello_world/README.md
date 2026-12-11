@@ -8,7 +8,7 @@ This example is the minimum application path:
 4. update one named control through its generated typed API.
 
 The scene contains static text and one progress control. See the
-[example index](../../README.md) for controls, media, product scenarios and
+[example index](https://github.com/espressif/esp-gsp/blob/master/examples/README.md) for controls, media, product scenarios and
 performance measurements.
 
 ## Run the existing C UI logic on a PC
@@ -29,7 +29,7 @@ python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py --project p
 The progress bar updates every 250 ms. Its logic is in `main/hello_ui.c`.
 After the dependency is installed, only the last command is needed to run it again.
 The runner selects the tools for the installed component. See
-[sim_bridge](../../../tools/sim_bridge/README.md) for Windows paths, build-only
+[sim_bridge](https://github.com/espressif/esp-gsp/blob/master/tools/sim_bridge/README.md) for Windows paths, build-only
 usage, protocol version requirements and C API limitations.
 
 ## Preview without hardware
@@ -46,7 +46,7 @@ python -m gsp.execute --version "<ESP-GSP version>" sim --bundle hello.gspb
 ```
 
 To download the tools manually on **Windows x64**, use the matching GSPC
-and simulator ZIP files in the [compatibility reference](../../../docs/en/reference/compatibility.md).
+and simulator ZIP files in the [compatibility reference](https://docs.espressif.com/projects/esp-gsp/master/reference/compatibility/index.html).
 From the example directory, extract the archives into `tools/gspc` and
 `tools/sim` respectively. In PowerShell, run:
 
@@ -81,5 +81,5 @@ idf.py -B build_esp32p4_rgb888 \
 ```
 
 ESP-IDF automatically loads the matching `sdkconfig.defaults.<target>` after
-the base file. See the [Kconfig guide](../../../docs/en/reference/kconfig.md) before changing
+the base file. See the [Kconfig guide](https://docs.espressif.com/projects/esp-gsp/master/reference/kconfig/index.html) before changing
 framework capacities, features, or task memory placement.

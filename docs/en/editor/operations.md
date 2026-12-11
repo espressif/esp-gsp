@@ -4,8 +4,7 @@ This guide covers everyday editing workflows in ESP-GSP Studio.
 
 ## Creating a scene
 
-1. Click the **+** button in the scene tab bar, or use the menu
-   **File → New Scene**.
+1. Click the **+** button in the scene tab bar.
 2. Enter a file name. New scenes default to the `scenes/` directory.
 3. Set the scene dimensions and background in the right-side **Style → Scene
    Settings** (样式 → 场景设置) panel.
@@ -119,5 +118,5 @@ recent export result is saved per project.
   resize) save when they finish.
 - **File watching** reconciles external changes after 250 ms, with a 5-second
   polling fallback and focus reconciliation.
-- Removing the `.gsp-editor/` directory does not affect source files. The
-  project can be reopened without editor metadata.
+- Recover and save drafts before removing `.gsp-editor/`. That directory also
+  holds editor settings. Scene sources are stored in the project.

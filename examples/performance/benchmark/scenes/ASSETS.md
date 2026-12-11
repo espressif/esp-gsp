@@ -1,7 +1,7 @@
 # Benchmark media
 
 Runtime assets are local. Missing media is restored from the pinned example
-asset archive at build time; see [asset retrieval](../../../README.md#example-asset-retrieval).
+asset archive at build time; see [asset retrieval](https://github.com/espressif/esp-gsp/blob/master/examples/README.md#example-asset-retrieval).
 The firmware does not download images. The two industrial images were generated
 using the built-in image-generation tool, not the API/CLI fallback. They are
 also referenced by the image/grid widget examples. No external stock-photo
@@ -14,10 +14,10 @@ download was used.
 | [bench_scale.png](bench_scale.png) | 96 × 64 RGB PNG | Deterministically resized from the industrial scene by `gen_scenes.py` for runtime scaling/rotation |
 | [bench_anim.gif](bench_anim.gif) | 120 × 120, 24 frames | Procedurally generated radar sweep, 50 ms per frame, infinite loop |
 | [bench_anim_sparse.gif](bench_anim_sparse.gif) | 120 × 120, 24 frames | Generated diagnostic: exactly two distant 8 × 8 regions change every 50 ms |
-| [vector_planet.svg](../../../usage/widgets/image/vector_planet.svg) | 96 × 96 SVG | Original Orbit icon with layered planet shading, front/back rings and sparkles; shared by vector resize, rotation and silhouette-tint cases |
-| [vector_emblem.svg](../../../usage/widgets/image/vector_emblem.svg), [vector_emblem_active.svg](../../../usage/widgets/image/vector_emblem_active.svg) | 128 × 128 SVG | Original shield/heart states with matching cubic paths and a named emblem group; color and A8 morph workload |
-| [vector_paints.svg](../../../usage/widgets/image/vector_paints.svg) | 128 × 128 SVG | Original orbital ornament: even-odd ring, translucent color overlap, stroked curves and reused transformed rays |
-| [vector_eye.svg](../../../usage/widgets/image/vector_eye.svg), [vector_eye_closed.svg](../../../usage/widgets/image/vector_eye_closed.svg) | 128 × 112 SVG | Original layered eyes: detailed iris/highlights, independently selected parts and matching open/closed eyelid paths |
+| [vector_planet.svg](https://github.com/espressif/esp-gsp/blob/master/examples/usage/widgets/image/vector_planet.svg) | 96 × 96 SVG | Original Orbit icon with layered planet shading, front/back rings and sparkles; shared by vector resize, rotation and silhouette-tint cases |
+| [vector_emblem.svg](https://github.com/espressif/esp-gsp/blob/master/examples/usage/widgets/image/vector_emblem.svg), [vector_emblem_active.svg](https://github.com/espressif/esp-gsp/blob/master/examples/usage/widgets/image/vector_emblem_active.svg) | 128 × 128 SVG | Original shield/heart states with matching cubic paths and a named emblem group; color and A8 morph workload |
+| [vector_paints.svg](https://github.com/espressif/esp-gsp/blob/master/examples/usage/widgets/image/vector_paints.svg) | 128 × 128 SVG | Original orbital ornament: even-odd ring, translucent color overlap, stroked curves and reused transformed rays |
+| [vector_eye.svg](https://github.com/espressif/esp-gsp/blob/master/examples/usage/widgets/image/vector_eye.svg), [vector_eye_closed.svg](https://github.com/espressif/esp-gsp/blob/master/examples/usage/widgets/image/vector_eye_closed.svg) | 128 × 112 SVG | Original layered eyes: detailed iris/highlights, independently selected parts and matching open/closed eyelid paths |
 
 Both GIFs are generated locally by `gen_scenes.py`, with no external artwork.
 The Orbit SVG is authored as vector paths and solid paints, not traced from a

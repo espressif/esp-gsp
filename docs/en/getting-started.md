@@ -11,7 +11,7 @@ Use an ESP-IDF 6.0 or later shell with ESP32-C3 support, Python 3.10+, CMake
 
 <!-- gsp-version:registry-example -->
 ```sh
-idf.py create-project-from-example "espressif/esp-gsp=1.12.1:usage/hello_world"
+idf.py create-project-from-example "espressif/esp-gsp=1.12.2:usage/hello_world"
 cd hello_world
 python -m pip install -U esp-gsp-tools
 ```
@@ -46,7 +46,7 @@ From the ESP-IDF project root:
 
 <!-- gsp-version:dependency-command -->
 ```sh
-idf.py add-dependency "espressif/esp-gsp^1.12.1"
+idf.py add-dependency "espressif/esp-gsp^1.12.2"
 ```
 <!-- /gsp-version:dependency-command -->
 
@@ -55,12 +55,20 @@ The equivalent entry in `main/idf_component.yml` is:
 <!-- gsp-version:dependency-manifest -->
 ```yaml
 dependencies:
-  espressif/esp-gsp: "^1.12.1"
+  espressif/esp-gsp: "^1.12.2"
 ```
 <!-- /gsp-version:dependency-manifest -->
 
 For a local checkout, use Component Manager `override_path` or
 `EXTRA_COMPONENT_DIRS` to select a single copy of ESP-GSP.
+
+The ESP32-S31 Registry package requires dual-core FreeRTOS. In `idf.py menuconfig`,
+clear **Run FreeRTOS only on first core** (`CONFIG_FREERTOS_UNICORE`) to use it.
+If your project requires single-core mode, select an ESP-GSP source checkout
+using one of the methods above. GSP uses scalar rendering for operations that
+would otherwise use PIE, which is available only on Core 1.
+If a previous source build cached `ESP_GSP_BUILD_PREBUILT=ON`, pass
+`-D ESP_GSP_BUILD_PREBUILT=OFF` once or use a fresh build directory.
 
 ## 2. Install the compiler tool manager
 

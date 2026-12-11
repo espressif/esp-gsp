@@ -37,8 +37,13 @@ missing, install it before adding the plugin.
 
 ```sh
 npm install -g @deepseek-ai/dsh@0.2.2-rc.5 pnpm
-dsh plugin --profile web add gsp-deepseek-harness
+dsh plugin --profile web add gsp-deepseek-harness@0.1.3
 ```
+
+To update an existing profile, run the same plugin command and restart Harness.
+Update the plugin separately when upgrading the GSP component. See the
+[npm package](https://www.npmjs.com/package/gsp-deepseek-harness) and
+[plugin README](https://github.com/espressif/esp-gsp/blob/dsh-plugin/README.md).
 
 Restart Harness and open the ESP-IDF application directory. Replace `web` with your profile name if needed. Fast checks use the last built Bundle configuration. Build the project to refresh it after changing CMake registration or target settings.
 

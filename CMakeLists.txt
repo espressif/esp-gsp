@@ -194,7 +194,13 @@ if(gsp_rgb888_enabled)
     list(APPEND gsp_srcs "src/renderer/kernel_rgb888/gsp_kernel_rgb888.c")
 endif()
 
-if(CONFIG_SOC_CPU_HAS_PIE)
+if(CONFIG_IDF_TARGET_ESP32S31 AND CONFIG_FREERTOS_UNICORE)
+    if(ESP_GSP_BUILD_PREBUILT OR CONFIG_ESP_GSP_PREBUILT_COMPONENT)
+        message(FATAL_ERROR
+            "ESP-GSP's ESP32-S31 prebuilt library requires dual-core FreeRTOS. "
+            "Disable CONFIG_FREERTOS_UNICORE or build ESP-GSP from source.")
+    endif()
+elseif(CONFIG_SOC_CPU_HAS_PIE)
     list(APPEND gsp_srcs
         "src/renderer/kernel_rgb565/gsp_kernel_rgb565_pie.S"
         "src/renderer/kernel_argb8888/gsp_kernel_argb8888_pie.S")

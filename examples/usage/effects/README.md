@@ -9,7 +9,7 @@ pause button. Visibility changes are submitted as one batch.
 
 Start with [the minimal integration example](minimal/README.md) for application code.
 See [the Chinese guide](README_zh.md) for complete authoring examples and options.
-Use the tool pairing in the [compatibility guide](../../../docs/en/reference/compatibility.md).
+Use the tool pairing in the [compatibility guide](https://docs.espressif.com/projects/esp-gsp/master/reference/compatibility/index.html).
 Procedural scenes use GSB 2.10;
 flip-card and soft-shimmer scenes use GSB 2.11.
 

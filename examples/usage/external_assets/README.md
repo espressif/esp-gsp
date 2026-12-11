@@ -20,7 +20,7 @@ pipeline as built-in resources, including hardware JPEG on capable targets.
 After project configuration, `cmake --build build --target gsp_assets_media`
 rebuilds just the external package. Only `media.gspb` belongs on storage; the
 generated header and dependency files stay in the build tree. Flashing firmware
-does not deploy the package to the card. See [getting the binary package](../../../docs/en/guide/external-assets.md#getting-the-binary-package)
+does not deploy the package to the card. See [getting the binary package](https://docs.espressif.com/projects/esp-gsp/master/guide/external-assets/index.html#getting-the-binary-package)
 for standalone export and host/device path details.
 
 Resources resolve by stable manifest name. Replacing a package with a valid new
@@ -57,8 +57,8 @@ One pending frame per target bounds work; no full-package payload is loaded.
 `esp_gsp_assets_get_status()` reports the last error and pending state. Asset
 setters are asynchronous: success means that the request was queued/admitted,
 not that the new frame is ready. For diagnosis, query the public status APIs;
-see the [API reference](../../../docs/en/reference/api-functions.md)
-and [asset state guide](../../../docs/en/guide/external-assets.md#state-and-memory).
+see the [API reference](https://docs.espressif.com/projects/esp-gsp/master/reference/api-functions/index.html)
+and [asset state guide](https://docs.espressif.com/projects/esp-gsp/master/guide/external-assets/index.html#state-and-memory).
 The example checks startup states for up to five seconds on the application
 task and prints memory usage. It adds no monitoring task or permanent timer.
 The check is diagnostic: a timeout keeps the service running, and a ready
@@ -83,7 +83,7 @@ bad-block/ECC management remains the responsibility of its storage driver.
 The file adapter uses the platform's `fseek`/`ftell` range (2 GiB on 32-bit long).
 
 See the compatible component/compiler versions and tool commands in the
-[compatibility contract](../../../docs/en/reference/compatibility.md). Install
+[compatibility contract](https://docs.espressif.com/projects/esp-gsp/master/reference/compatibility/index.html). Install
 the stable tool entry point first:
 
 ```sh
@@ -95,6 +95,6 @@ Close waits at most five seconds. On timeout retain the handle, UI and mount,
 then retry after IO/decoding resumes. Never unmount or stop the UI on timeout.
 The manifest uses target hints to infer dimensions from the scene.
 
-For fonts on the same SD card, use the [font-file workflow](../../../docs/en/guide/external-assets.md#fonts-on-sd):
+For fonts on the same SD card, use the [font-file workflow](https://docs.espressif.com/projects/esp-gsp/master/guide/external-assets/index.html#fonts-on-sd):
 load with a size limit, apply to the UI configuration before startup, then close
 after UI shutdown. Dynamic fonts and linked font catalogs use the same API.

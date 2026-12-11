@@ -82,14 +82,14 @@ not flash, reset or monitor devices.
 Published results retain the GSP, compiler and SDK identities captured during
 measurement. Reproducing those results requires the recorded versions and
 configuration; new runs from this branch need their own provenance. The
-published [framework comparison](../../../docs/en/guide/performance.md) and
-[hardware matrix](../../../docs/en/guide/hardware-benchmark.md) keep their
+published [framework comparison](https://docs.espressif.com/projects/esp-gsp/master/guide/performance/index.html) and
+[hardware matrix](https://docs.espressif.com/projects/esp-gsp/master/guide/hardware-benchmark/index.html) keep their
 measurement groups and resource costs separate.
 
 ## Native C UI backend
 
 `pc/` directly compiles `main/bench_workload.c` with
-[sim_bridge](../../../tools/sim_bridge/README.md). No copy or rewrite of that
+[sim_bridge](https://github.com/espressif/esp-gsp/blob/master/tools/sim_bridge/README.md). No copy or rewrite of that
 business source is needed. From an application's root with ESP-GSP installed
 under `managed_components`:
 
@@ -396,7 +396,7 @@ Additional C5, P4-EYE, S31 RGB480 and Mosaico configurations are listed in the
 
 ESP-IDF automatically applies `sdkconfig.defaults.<target>` after the base
 file. The SPI and RGB888 commands add another profile fragment on top. See the
-[Kconfig guide](../../../docs/en/reference/kconfig.md) for the loading and precedence rules.
+[Kconfig guide](https://docs.espressif.com/projects/esp-gsp/master/reference/kconfig/index.html) for the loading and precedence rules.
 
 The checked-in profiles are examples for specific boards, not a complete list
 of supported panel combinations. Verify panel timing, buffering, rotation,
@@ -526,7 +526,7 @@ protocol 21 retains 53 cases.
 Do not compare aggregate scores across these protocols: the measured workload has changed.
 
 Use the matching GSPC, ESP-GSP and simulator versions in the
-[compatibility guide](../../../docs/en/reference/compatibility.md).
+[compatibility guide](https://docs.espressif.com/projects/esp-gsp/master/reference/compatibility/index.html).
 
 
 The normal benchmark keeps all existing workloads and includes these eight
@@ -562,7 +562,7 @@ per eye; do not treat cross-board scores as equal-pixel CPU comparisons.
 
 `scenes/gen_scenes.py --check` verifies the benchmark scenes and media assets.
 Missing industrial saturation artwork is restored from the pinned example
-archive at build time; see [asset retrieval](../../README.md#example-asset-retrieval).
+archive at build time; see [asset retrieval](https://github.com/espressif/esp-gsp/blob/master/examples/README.md#example-asset-retrieval).
 It has no runtime network dependency. The check validates exact dimensions
 and alpha coverage.
 See [asset provenance and generation prompts](scenes/ASSETS.md). Replacing

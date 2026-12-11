@@ -36,8 +36,12 @@ DeepSeek Harness 插件是可选工具，可识别工程的 GSPC，查询控件�
 
 ```sh
 npm install -g @deepseek-ai/dsh@0.2.2-rc.5 pnpm
-dsh plugin --profile web add gsp-deepseek-harness
+dsh plugin --profile web add gsp-deepseek-harness@0.1.3
 ```
+
+已有 profile 的用户也可用上面的插件命令升级，然后重启 Harness。GSP 组件升级与插件升级各自执行。
+参见 [npm 包页面](https://www.npmjs.com/package/gsp-deepseek-harness)和
+[插件 README](https://github.com/espressif/esp-gsp/blob/dsh-plugin/README.md)。
 
 重启 Harness 后打开 ESP-IDF 应用目录。其他 profile 可以将 `web` 换成对应名称。快速检查使用上次构建的 Bundle 配置。更改 CMake 注册项或目标配置后，构建工程即可刷新配置。
 

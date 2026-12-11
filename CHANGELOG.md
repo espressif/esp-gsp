@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.12.2
+
+Use with GSPC 0.13.0 and standalone simulator 1.12.2. Compatible with Studio 0.16.0. Configuration ABI 4.
+
+- Fix P4/S31 rendering with restricted memory, wide glyphs, and odd-stride RGB565 gradients.
+- Use scalar rendering on single-core S31 source builds and diagnose incompatible prebuilt builds at configure time.
+- Speed up RGB565 fades and ESP32-C3 constant-color blending.
+- Fix documentation links in standalone Registry examples.
+
 ## 1.12.1
 
 Use with GSPC 0.13.0, Studio 0.15.0 and simulator 1.12.1. Configuration ABI 4.
