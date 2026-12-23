@@ -14,9 +14,11 @@ Engine throughput is not an optical measurement of panel refresh rate.
 
 - [Hello world](usage/hello_world/README.md): bundle startup and generated C APIs.
 - [Device live reload](usage/device_live_reload/README.md) lets you push a changed
-  UI over native USB and keep the same touch callback on ESP32-P4, ESP32-S3 and ESP32-S31 display boards.
+  UI while retaining the C callback. Use a UART0 bridge on ESP32-C61.
+  ESP32-C3, P4, S3 and S31 default to native USB. S3 RGB and S31 Mosaico
+  can also use UART0.
 - [Light-sleep](usage/light_sleep/README.md) preserves UI state across standby
-  using retained S3 QSPI or rebuilt P4 MIPI-DSI display hardware.
+  with the S3 or C61 QSPI panel powered, or with the P4 MIPI-DSI display rebuilt on wake.
 - [Custom drawing](usage/custom_draw/README.md): native Canvas regions, tagged
   registration results, instance observers and overridable core notification hooks.
 - [Reusable project components](usage/component_patterns/README.md): compile-time
@@ -67,9 +69,11 @@ For offline recovery, copy the verified `assets-<SHA256>.tar.gz` from the old
 cache into the fresh cache before building with
 `-D ESP_GSP_EXAMPLE_ASSETS_OFFLINE=ON`; do not copy the old stamp.
 
-The source checkout retains its authored assets and shared fonts. The fetch
-target restores missing archived media into their original paths. Extracted
-packages restore their own subtree and fonts into the example directory.
+For a manual Studio preview from a Git checkout, check the font path
+in the scene. If it references `../fonts/DejaVuSans.ttf` and that file is
+missing, copy `examples/common/fonts/DejaVuSans.ttf` into the example's
+`fonts/` directory. No copy is needed for scenes referencing the shared
+font directly. Configuring a Registry example in ESP-IDF prepares its fonts.
 Design originals and image-preparation tools remain source-only; they are
 excluded from the component and compiled firmware.
 

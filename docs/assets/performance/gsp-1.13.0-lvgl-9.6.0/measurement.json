@@ -1,0 +1,540 @@
+{
+  "schema": "gsp-workflow-commit-v1",
+  "gsp_commit": "e0e45eccd970ce7e4201aa27cbbc6ad3653096ba",
+  "gsp_version": "1.13.0",
+  "gspc_version": "0.14.0",
+  "gspc_sha256": "7e7a152668ef0a927eea127457a7fb49683e97ee900f3d8d4028dcd3a5f94c3b",
+  "gsp_archive_sha256": "61718610e362544c6be78589aa26411f365be302b380853fb6a2f1a84b5c3d60",
+  "present_archive_sha256": "aef8346f7fec9d8f76ecd4b2605e06a0ef03a18f4d5b030d709381e30d6740c2",
+  "present_version": "2.1.0",
+  "lvgl_version": "9.6.0",
+  "esp_lv_present": "0.2.0",
+  "esp_lv_decoder": "0.5.1",
+  "idf_commit": "1c8a2feb8132737d08425a00a05b729c861c32e6",
+  "fixture_archive_sha256": "e487a30a1c79e1e30713a489b6fe5bddddd6424294db6c9453abb8a0310bc79a",
+  "metric": "Successful Present 2.1 engine commit returns; not optical refresh. 1s warm-up and 3 x 5s per case per boot. Intervals never bridge windows. CPU: FreeRTOS idle handles, all cores, basis points.",
+  "config": "RGB565 AUTO -> TRIPLE_PARTIAL, 3 framebuffers, 2 MiB image cache. P4: 50x1 draw buffer, 200 MHz PSRAM; S3: 20x2, 20 bounce rows, 80 MHz PSRAM. LVGL software, one draw unit. GSP target defaults. No LVGL PPA.",
+  "groups": {
+    "p4-static": [
+      "p4-static-cap",
+      "p4-static-lv",
+      "p4-static-store",
+      "p4-static-store",
+      "p4-static-lv",
+      "p4-static-cap",
+      "p4-static-lv",
+      "p4-static-cap",
+      "p4-static-store"
+    ],
+    "s3-static": [
+      "s3-static-cap",
+      "s3-static-lv",
+      "s3-static-lv",
+      "s3-static-cap",
+      "s3-static-lv",
+      "s3-static-cap"
+    ],
+    "p4-media": [
+      "v3-media-store",
+      "v3-media-lvraw",
+      "v3-media-lv",
+      "v3-media-lv",
+      "v3-media-lvraw",
+      "v3-media-store",
+      "v3-media-lvraw",
+      "v3-media-store",
+      "v3-media-lv"
+    ],
+    "p4-static-compact": [
+      "p4-static-lean",
+      "p4-static-lean",
+      "p4-static-lean"
+    ],
+    "s3-static-compact": [
+      "s3-static-lean",
+      "s3-static-lean",
+      "s3-static-lean"
+    ],
+    "p4-media-priority": [
+      "v3-media-paced",
+      "v3-media-paced",
+      "v3-media-paced"
+    ]
+  },
+  "static_profiles": "8 command threshold, no cap or 131072 bytes with A8, 65536 bytes with A8 RLE. S3 uncapped is build only. Compact is a separate follow-up on the same boards.",
+  "media_profiles": "PNG and RGB565 use the same source crops. For lvraw, all 64 RGB565 payloads are byte-identical to the compiler outputs. The two original GIFs and list are unchanged.",
+  "limitations": "Not a cross-version speedup. No optical, touch or power measurements. CPU sampling brackets the timed runs. No visual proof of cross-engine equivalence. The image suite is on a different P4 revision and clock from the static suite.",
+  "builds": [
+    {
+      "config": "s3-static-lv",
+      "input_sha256": "f0b034f754e77372b7e50cf3fce9562613afbdb251535adcbe023a0657d65cfa",
+      "app_sha256": "f8271c9b07e6b1b9c2af1a68830d34ac649b7f1e693c68798fcddb46d5c7fe76",
+      "elf_sha256": "49e86dff14421da520bb2a79cf59f9de0b27c08d7f8c72b6111fe333135faea8",
+      "sdkconfig_sha256": "b86d17669981dc1905b463b1764eee3be512fcdc8e1c539445412d323ce75dab",
+      "size_sha256": "8d44f345201f0534d312bf0536e2deaa5a76e1cb5ea6739bd7f867c9fe91c98e",
+      "profile_sha256": null,
+      "driver_sha256": "0a6dfba8c2b6ee6e536c175b06b423be95b8932384d27b1a1991f2851aa9abaf",
+      "backend_sha256": "0c0e41f6f7d89c69f4319a253a196723b8ff455ae91a6700b2aa75701b054e28"
+    },
+    {
+      "config": "s3-static-store",
+      "input_sha256": "f0b034f754e77372b7e50cf3fce9562613afbdb251535adcbe023a0657d65cfa",
+      "app_sha256": "967356b7d5502c71d7afc2aa1261ae7cc696a7c4abe616d153b97f5eded77c98",
+      "elf_sha256": "9337adbfd7186cdc68df35f2c5dc6c4761129560f3f6369d73622ebd69c400f6",
+      "sdkconfig_sha256": "de3ad4ffb44024147eb4606e083b252dd3c3544a63e901d0a23e3fe5f690f83b",
+      "size_sha256": "a4983aa814ad712b1796cae84c9bb67a3820422884e9ddf384e13d5f14d65bc1",
+      "profile_sha256": "bcd56a3bbf26b25ac2c0b115f66d7e1703a99164e9d780f8964990c273c916f8",
+      "driver_sha256": "0a6dfba8c2b6ee6e536c175b06b423be95b8932384d27b1a1991f2851aa9abaf",
+      "backend_sha256": "4621f9dd1d7555874a6eff43e7b7b6238959588847e06f557f627b6af690a726"
+    },
+    {
+      "config": "s3-static-cap",
+      "input_sha256": "f0b034f754e77372b7e50cf3fce9562613afbdb251535adcbe023a0657d65cfa",
+      "app_sha256": "f0ed65e4be40aaa030822322a49de0b8310b4fe8e19e3fa3d82e4b8fb0298738",
+      "elf_sha256": "33d92d0d8faa5bb04e0d94bfac0349d6c6fea18da3e4971fd5c0b74cd7a7fefd",
+      "sdkconfig_sha256": "de3ad4ffb44024147eb4606e083b252dd3c3544a63e901d0a23e3fe5f690f83b",
+      "size_sha256": "5c522e85cf24be8a90273065f2cf2085c3dd43c08d1aa45383ab9d17926c2288",
+      "profile_sha256": "69eed7ff832588c1221ccb6b969f79aefab2dd6e8bbfb04989851c091c17a568",
+      "driver_sha256": "0a6dfba8c2b6ee6e536c175b06b423be95b8932384d27b1a1991f2851aa9abaf",
+      "backend_sha256": "4621f9dd1d7555874a6eff43e7b7b6238959588847e06f557f627b6af690a726"
+    },
+    {
+      "config": "s3-static-lean",
+      "input_sha256": "f0b034f754e77372b7e50cf3fce9562613afbdb251535adcbe023a0657d65cfa",
+      "app_sha256": "69fc4147651d1240102003853371105518bb8ed7dfef227c7325cd8f1d7858f5",
+      "elf_sha256": "bb282e9545f1b8c2f96649ab04ff090d318e38248f2907eee26af25dca3faba2",
+      "sdkconfig_sha256": "de3ad4ffb44024147eb4606e083b252dd3c3544a63e901d0a23e3fe5f690f83b",
+      "size_sha256": "072eb918934032dcc0f4996eeac37c6b4c088e84461238a14956459e147821b6",
+      "profile_sha256": "421af0d3801cb664f236b10b65a472ba827a4e2d6d3371000fcdc15b8dcb791c",
+      "driver_sha256": "0a6dfba8c2b6ee6e536c175b06b423be95b8932384d27b1a1991f2851aa9abaf",
+      "backend_sha256": "4621f9dd1d7555874a6eff43e7b7b6238959588847e06f557f627b6af690a726"
+    },
+    {
+      "config": "p4-static-lv",
+      "input_sha256": "cde659c8e209bda25ad8ba6406ebf8494068d30099eca535eda58913ec788e75",
+      "app_sha256": "48128e6c669b849a0434ef18f6077596b4f3815ebed2e98a9a85a4eed18eeda0",
+      "elf_sha256": "8a1f4b1e0b9ca400bff27b502763364d2685f739954800ff0ce1eeb04988fe9d",
+      "sdkconfig_sha256": "040c03498d50373c66eb48f3ea08da46c9d032acf4b06e60e450bd9157cce947",
+      "size_sha256": "3f7e55257e2b43c10ab8d014b0078551da0b33c9046c3a8c0dced1a4a448a5d6",
+      "profile_sha256": null,
+      "driver_sha256": "42e0375b53e7bc483d3ca80e6d367ec5afaac22bc3b6fe7affd74a7c388ab4e4",
+      "backend_sha256": "0c0e41f6f7d89c69f4319a253a196723b8ff455ae91a6700b2aa75701b054e28"
+    },
+    {
+      "config": "p4-static-store",
+      "input_sha256": "cde659c8e209bda25ad8ba6406ebf8494068d30099eca535eda58913ec788e75",
+      "app_sha256": "fc5a46d9dc750d0d68cf5835ef541e594af4b39726d5ef3c2007aa99cc207c3b",
+      "elf_sha256": "0a6dd796b30efa6d9dee717f552a483de79975fca4fdd0197cb743e9d015864a",
+      "sdkconfig_sha256": "44944c273d2769a4e5f08c83c5eb3407bba0eec00a392441747a28c325b98f38",
+      "size_sha256": "07b32caba0430ab7f07a4d500946ccfde2a476f13f98234cdf98949354c09c2d",
+      "profile_sha256": "bcd56a3bbf26b25ac2c0b115f66d7e1703a99164e9d780f8964990c273c916f8",
+      "driver_sha256": "42e0375b53e7bc483d3ca80e6d367ec5afaac22bc3b6fe7affd74a7c388ab4e4",
+      "backend_sha256": "4621f9dd1d7555874a6eff43e7b7b6238959588847e06f557f627b6af690a726"
+    },
+    {
+      "config": "p4-static-cap",
+      "input_sha256": "cde659c8e209bda25ad8ba6406ebf8494068d30099eca535eda58913ec788e75",
+      "app_sha256": "0593abac5b10d2613be6ca48fc3b98ab637b83d42a711e4155d8e1d09e2d3082",
+      "elf_sha256": "0f6ce0174e02d5ff2e3e8b7e6902244dab7e9542da857cdaeec147be3858e28a",
+      "sdkconfig_sha256": "44944c273d2769a4e5f08c83c5eb3407bba0eec00a392441747a28c325b98f38",
+      "size_sha256": "d3615705b85f48a5d6191912159547d971fcfa516ae513570d6cea51f77bd05c",
+      "profile_sha256": "69eed7ff832588c1221ccb6b969f79aefab2dd6e8bbfb04989851c091c17a568",
+      "driver_sha256": "42e0375b53e7bc483d3ca80e6d367ec5afaac22bc3b6fe7affd74a7c388ab4e4",
+      "backend_sha256": "4621f9dd1d7555874a6eff43e7b7b6238959588847e06f557f627b6af690a726"
+    },
+    {
+      "config": "p4-static-lean",
+      "input_sha256": "cde659c8e209bda25ad8ba6406ebf8494068d30099eca535eda58913ec788e75",
+      "app_sha256": "f14989ab7b83ef42d7abbfa4cf15236d71914f812df6937b8327d78110cc3cb9",
+      "elf_sha256": "cf9bb1ed11a2eb388d0ab61c215fe79aac22b63f3085d6ae15a601678bf05cfe",
+      "sdkconfig_sha256": "44944c273d2769a4e5f08c83c5eb3407bba0eec00a392441747a28c325b98f38",
+      "size_sha256": "8dff72ce459c1bfd31bc708a64bc01673e21f4db7425f3cb8a99018ca2eecdd2",
+      "profile_sha256": "421af0d3801cb664f236b10b65a472ba827a4e2d6d3371000fcdc15b8dcb791c",
+      "driver_sha256": "42e0375b53e7bc483d3ca80e6d367ec5afaac22bc3b6fe7affd74a7c388ab4e4",
+      "backend_sha256": "4621f9dd1d7555874a6eff43e7b7b6238959588847e06f557f627b6af690a726"
+    },
+    {
+      "config": "v3-media-lv",
+      "input_sha256": "e06c341bff0ebe0f4115427c8af82e74d1e9747d635466ec0a53965b84fbe58f",
+      "app_sha256": "2715dc387e33531e5fb6057515fdb8a32d5b7caab29686b21fef6ce84518a261",
+      "elf_sha256": "1f1a07b149d7e9dee892e0acf5d7224a56e76001fb431949f8e9303f3efe162e",
+      "sdkconfig_sha256": "e77c43d2ef27f3758e718d7d0163634d51dc74d79f8a2752f294a7e7d7cea77f",
+      "size_sha256": "881773d7b6242d36d0883baa51b1362d5c9845511d76351fe8582a23d6e12880",
+      "profile_sha256": null,
+      "driver_sha256": "2692bb1258b2bc6988a72c9013baf293def46705b8053a9c8f5ed2af934bd35b",
+      "backend_sha256": "0c0e41f6f7d89c69f4319a253a196723b8ff455ae91a6700b2aa75701b054e28"
+    },
+    {
+      "config": "v3-media-lvraw",
+      "input_sha256": "e06c341bff0ebe0f4115427c8af82e74d1e9747d635466ec0a53965b84fbe58f",
+      "app_sha256": "ad6e45ee70ce2b10db20a35c9e8c8b184756be04b61b32fc686b908a6d136f26",
+      "elf_sha256": "3781cce00e29ba747d883d07860266cd7cc53d3fbd5bd30d5cc009f5ae90d1e0",
+      "sdkconfig_sha256": "e77c43d2ef27f3758e718d7d0163634d51dc74d79f8a2752f294a7e7d7cea77f",
+      "size_sha256": "334ab7d8b90dcb6a0d3d61583b79eed9d40b2264973003834934a39524adeabf",
+      "profile_sha256": null,
+      "driver_sha256": "2692bb1258b2bc6988a72c9013baf293def46705b8053a9c8f5ed2af934bd35b",
+      "backend_sha256": "04441bf067a1d95abe6e16e03cf3bd4f7a3f830f0f8a9c12adc880de0dfd6e2a"
+    },
+    {
+      "config": "v3-media-store",
+      "input_sha256": "e06c341bff0ebe0f4115427c8af82e74d1e9747d635466ec0a53965b84fbe58f",
+      "app_sha256": "aa0b75c3ab8a34dd70db57d6204c57c5f12d8efd6b50b565c6525452576fcb8d",
+      "elf_sha256": "41c72ff31e939794e821d0f9fa7f1f4870c1b85e7bca68a3a92c59bce713e5e5",
+      "sdkconfig_sha256": "79407002f1a33b1bb1f85a54273ab9100be364d02b3108ab853eedd99df9fab8",
+      "size_sha256": "100eeeb9bc1d8de7f6169d80f6fcf0122fe9bf77f5716d5504bb1cd996bdc89b",
+      "profile_sha256": "bcd56a3bbf26b25ac2c0b115f66d7e1703a99164e9d780f8964990c273c916f8",
+      "driver_sha256": "2692bb1258b2bc6988a72c9013baf293def46705b8053a9c8f5ed2af934bd35b",
+      "backend_sha256": "4621f9dd1d7555874a6eff43e7b7b6238959588847e06f557f627b6af690a726"
+    },
+    {
+      "config": "v3-media-paced",
+      "input_sha256": "e06c341bff0ebe0f4115427c8af82e74d1e9747d635466ec0a53965b84fbe58f",
+      "app_sha256": "6d5768da7d80caa1c326467aee1054050a86f10775a7c09017942925cec66447",
+      "elf_sha256": "8804e352b41a7d91b2c17ae7a279461030055a7b334f366d201206093d9dde6d",
+      "sdkconfig_sha256": "79407002f1a33b1bb1f85a54273ab9100be364d02b3108ab853eedd99df9fab8",
+      "size_sha256": "a1520a17fd65a742129a0486e77407bb4593a01e2c813f4410f5607db19bf40f",
+      "profile_sha256": "bcd56a3bbf26b25ac2c0b115f66d7e1703a99164e9d780f8964990c273c916f8",
+      "driver_sha256": "0aebefe907f0d11fe5a3a48ad131c429640d6a4de62f0c95964c5ab9386be3f6",
+      "backend_sha256": "4621f9dd1d7555874a6eff43e7b7b6238959588847e06f557f627b6af690a726"
+    }
+  ],
+  "boots": [
+    {
+      "config": "p4-static-cap",
+      "boot": 1,
+      "log_sha256": "1f66f1bf21c4d2e70ac89d10548ef65ee00953aa8cf42efcb35d579fe4d3ef01"
+    },
+    {
+      "config": "p4-static-lv",
+      "boot": 1,
+      "log_sha256": "021f4246bec4fc62d6dcc3f446b39799fd6c9e21207f2cb17515d78013130335"
+    },
+    {
+      "config": "p4-static-store",
+      "boot": 1,
+      "log_sha256": "485e095aee9255bdc88f00905080eb9764468b74814927216e2328212d8e081f"
+    },
+    {
+      "config": "p4-static-store",
+      "boot": 2,
+      "log_sha256": "fe567fcbc5fff2568d8931639923aa58fe8c51b89543846fad8800dabccb9dc4"
+    },
+    {
+      "config": "p4-static-lv",
+      "boot": 2,
+      "log_sha256": "f30dec649eb0caf181635701512b3c2e02567e23bfb3a0f3b34879a78e843992"
+    },
+    {
+      "config": "p4-static-cap",
+      "boot": 2,
+      "log_sha256": "1afa0f79d8f02c7fe116bd05cfce771b9e297fa8d2d5354e3a82b678afb90f9c"
+    },
+    {
+      "config": "p4-static-lv",
+      "boot": 3,
+      "log_sha256": "c02baba46e510a55dc468d59ea50c4d2d7be03ff825fa8437dcc82c503fe5ada"
+    },
+    {
+      "config": "p4-static-cap",
+      "boot": 3,
+      "log_sha256": "d3d7f5cf8c77324bc16a03c26778c43ae44bd7f9d05d9325a21a64429daea758"
+    },
+    {
+      "config": "p4-static-store",
+      "boot": 3,
+      "log_sha256": "0bb786a9d7ab0dedd657a6f8718cdad438222160242e7e2f57ccd086fbddaba1"
+    },
+    {
+      "config": "s3-static-cap",
+      "boot": 1,
+      "log_sha256": "d86771d852c62a676032d6bd9358106b1ed56af1535779e25b74ba790b435d44"
+    },
+    {
+      "config": "s3-static-lv",
+      "boot": 1,
+      "log_sha256": "661cdc4b4ca3ad742ce36f15b5e41cadb5cfa912b58cc5b138f9525b852ca57b"
+    },
+    {
+      "config": "s3-static-lv",
+      "boot": 2,
+      "log_sha256": "38e37ebff99e67f82c4d04db57209865241fc9bcc45ff3f32d563d97deaf59d2"
+    },
+    {
+      "config": "s3-static-cap",
+      "boot": 2,
+      "log_sha256": "9ef17efa3597e5bbcec3aaee0da50029197b900dfcbe02824f4d55fe39493f9c"
+    },
+    {
+      "config": "s3-static-lv",
+      "boot": 3,
+      "log_sha256": "10ad722dcd490bf213dfc4ea0d61b7dc85476c7312e8cf9bb5b082872e1109ab"
+    },
+    {
+      "config": "s3-static-cap",
+      "boot": 3,
+      "log_sha256": "f8baed6f8ed608de6720bdd3c602c4789fbe3ad6539414e9742ca75554b984fc"
+    },
+    {
+      "config": "v3-media-store",
+      "boot": 1,
+      "log_sha256": "add1848eebd7e8ae7f8c5fea928f42e9515467d228b35a191bca608093bbf55f"
+    },
+    {
+      "config": "v3-media-lvraw",
+      "boot": 1,
+      "log_sha256": "16440257bf01b24e77ef6f0b0ac4c3a2617d23f8fc04a3f63d1dbf444e087a85"
+    },
+    {
+      "config": "v3-media-lv",
+      "boot": 1,
+      "log_sha256": "67c8e33f47e600bee11b24c7e68a1348bf36b712d1623feca0429982675ed81b"
+    },
+    {
+      "config": "v3-media-lv",
+      "boot": 2,
+      "log_sha256": "14e6ffdc8338193467045aa38692036e21d543b3eaebe0aac6b6f0c58ebc77df"
+    },
+    {
+      "config": "v3-media-lvraw",
+      "boot": 2,
+      "log_sha256": "7804a7b7ab2f27c86942154562839ce6fc2813e2f88e3844a025b772b4869e9f"
+    },
+    {
+      "config": "v3-media-store",
+      "boot": 2,
+      "log_sha256": "3e0206a28912a88411fcad0b53eab5246ee504a41c9718ac74ae51eff27733a7"
+    },
+    {
+      "config": "v3-media-lvraw",
+      "boot": 3,
+      "log_sha256": "9aed28d0a2fa6fc01ca234b66f35a490aa558e1329983c459e35366966ea964b"
+    },
+    {
+      "config": "v3-media-store",
+      "boot": 3,
+      "log_sha256": "a66c2462af5c564337f13c286c23a1aab317fb2605e7eb9e76291d97a3ae12b2"
+    },
+    {
+      "config": "v3-media-lv",
+      "boot": 3,
+      "log_sha256": "fa7e103d0cb4cb489ba724530fd83b3b2decbe9ec16f82f9561c84dffcf809d0"
+    },
+    {
+      "config": "p4-static-lean",
+      "boot": 1,
+      "log_sha256": "4e35c0aba450bfa78d877a6fb5d01a33ef7147bae05b312d55e6d4abdbbd75ba"
+    },
+    {
+      "config": "p4-static-lean",
+      "boot": 2,
+      "log_sha256": "23bb1ecf981c9b4502c9cc8dc74c263d7c879c260b23fc5d2945f0e38bd8f732"
+    },
+    {
+      "config": "p4-static-lean",
+      "boot": 3,
+      "log_sha256": "9fb2d947eb05807e346413fcacaede2ba795f2e3212322436433c142b60fdf73"
+    },
+    {
+      "config": "s3-static-lean",
+      "boot": 1,
+      "log_sha256": "927b11d69f92cab25e296912f93a536462ec610b739b1efec044043660b0964c"
+    },
+    {
+      "config": "s3-static-lean",
+      "boot": 2,
+      "log_sha256": "b84a7579f05ee67556180c70d77ffc8557961f43a45e6404052e849cafc75035"
+    },
+    {
+      "config": "s3-static-lean",
+      "boot": 3,
+      "log_sha256": "6bbaa637484d9f182a10dd6c51b663861d741dc63c75d4ced0a794e31012282c"
+    },
+    {
+      "config": "v3-media-paced",
+      "boot": 1,
+      "log_sha256": "969c9a5030bbe39372429ac6cefca4d4ab8d52630e0e434a2ea06d8c49e8725d"
+    },
+    {
+      "config": "v3-media-paced",
+      "boot": 2,
+      "log_sha256": "6a7f9360ba8b5b6352bc4bbea952e66fb94e6aa92ab5358641b44c5b4cea98ed"
+    },
+    {
+      "config": "v3-media-paced",
+      "boot": 3,
+      "log_sha256": "5e81d3478762b400ec7f45e16380e3637074f8658c01163c139cf0742db2f2d6"
+    }
+  ],
+  "sha256": {
+    "boots.csv": "f786254d8491f4db3d5898e70fff400132f5004be35148bd02137eb2a4ebdfc5",
+    "compact.yaml": "421af0d3801cb664f236b10b65a472ba827a4e2d6d3371000fcdc15b8dcb791c",
+    "comparison.csv": "7432c3dbd3834af91159f43974e7c09d6e1141ae697c307cae87ff291325c45a",
+    "resources.csv": "3c5efa21eb905347b9a4c9974d35121dce50b13cba10386ca8c52d06e90fcf8e"
+  },
+  "boot_repeats_per_profile": 3,
+  "steady_windows_per_boot_per_case": 3,
+  "steady_window_ms": 5000,
+  "followup": "v3-media-paced changes only the main update producer priority from 1 to 5 after startup. GSP render worker stays at 4. Compact and priority follow-ups are separate blocks, not interleaved with the main configurations.",
+  "slot_policy": "60 Hz over 3 x 5s; Cube playback is autonomous. Requests do not imply a commit; animations can commit between updates.",
+  "static_memory": "IDF size JSON2: DIRAM + IRAM + HP core RAM where present. Excludes RTC and LP. Heap lows are the minimum of per-case local observations including opening and warmup, then median across boots.",
+  "pixel_check": "Uncapped, capped and compact GSP builds matched byte for byte on six initial RGB565 frames per size, including the unscored blank. Same target profile, single scenes repacked with deployment metadata for simulation.",
+  "excluded": "S3 uncapped is build-only: the application exceeds 3 MiB. Only complete runs with the specified display configuration and all timing windows contribute to the results.",
+  "test_date": "2026-12-22",
+  "frame_timing_source_sha256": "ee081a0f7a301fb7e7308d55e1d74f1d5ba178b98a54ff2d2e2471236cef005e",
+  "presentation": "Each instrumented app owns one Present engine. Wrappers observe commit_frame and commit_with_receipt at the engine, not the legacy facade. Both validate untruncated timestamps, error counts and independent window summaries. The fixture disables the idle watchdog on both sides.",
+  "memory_policy": "PSRAM XIP enabled. A8 except compact. GSP retains page contexts. LVGL creates the active page. XIP residency and page lifetime affect heap lows.",
+  "configurations": {
+    "s3": "S3 v0.2, RGB ST7262 800x480 18 MHz, 16 MiB PSRAM, bounce 20 rows, 64-byte data cache lines",
+    "p4": "P4 v1.3, DSI EK79007 1024x600, 360 MHz CPU, 32 MiB PSRAM",
+    "v3": "P4 v3.1, DSI EK79007 1024x600, 400 MHz CPU, 32 MiB PSRAM"
+  },
+  "gsp_64_photo_turns": {
+    "trajectory": "s = update number (1..300) mod 64; position proportional to min(s,63-s). Gap indices start at zero.",
+    "windows": [
+      {
+        "boot": 1,
+        "window": 0,
+        "frames": 291,
+        "over_25ms_us_by_gap_index": {
+          "30": 33228,
+          "61": 33805,
+          "92": 33203,
+          "123": 32855,
+          "154": 34256,
+          "185": 32766,
+          "216": 33120,
+          "247": 33824,
+          "278": 33218
+        }
+      },
+      {
+        "boot": 1,
+        "window": 1,
+        "frames": 291,
+        "over_25ms_us_by_gap_index": {
+          "30": 33178,
+          "61": 33687,
+          "92": 33207,
+          "123": 32767,
+          "154": 34278,
+          "185": 32758,
+          "216": 33183,
+          "247": 33836,
+          "278": 33227
+        }
+      },
+      {
+        "boot": 1,
+        "window": 2,
+        "frames": 291,
+        "over_25ms_us_by_gap_index": {
+          "30": 33228,
+          "61": 33727,
+          "92": 33158,
+          "123": 32812,
+          "154": 34240,
+          "185": 32806,
+          "216": 33153,
+          "247": 33806,
+          "278": 33176
+        }
+      },
+      {
+        "boot": 2,
+        "window": 0,
+        "frames": 291,
+        "over_25ms_us_by_gap_index": {
+          "30": 33237,
+          "61": 33803,
+          "92": 33203,
+          "123": 32839,
+          "154": 34249,
+          "185": 32761,
+          "216": 33116,
+          "247": 33812,
+          "278": 33218
+        }
+      },
+      {
+        "boot": 2,
+        "window": 1,
+        "frames": 291,
+        "over_25ms_us_by_gap_index": {
+          "30": 33183,
+          "61": 32776,
+          "92": 34176,
+          "123": 32778,
+          "154": 33255,
+          "185": 33754,
+          "216": 33179,
+          "247": 32813,
+          "278": 34202
+        }
+      },
+      {
+        "boot": 2,
+        "window": 2,
+        "frames": 291,
+        "over_25ms_us_by_gap_index": {
+          "30": 33248,
+          "61": 32792,
+          "92": 34137,
+          "123": 32812,
+          "154": 33212,
+          "185": 33754,
+          "216": 33250,
+          "247": 32781,
+          "278": 34177
+        }
+      },
+      {
+        "boot": 3,
+        "window": 0,
+        "frames": 291,
+        "over_25ms_us_by_gap_index": {
+          "30": 33231,
+          "61": 33805,
+          "92": 33185,
+          "123": 32831,
+          "154": 34245,
+          "185": 32753,
+          "216": 33114,
+          "247": 33823,
+          "278": 33219
+        }
+      },
+      {
+        "boot": 3,
+        "window": 1,
+        "frames": 291,
+        "over_25ms_us_by_gap_index": {
+          "30": 33187,
+          "61": 32785,
+          "92": 34174,
+          "123": 32773,
+          "154": 33262,
+          "185": 33746,
+          "216": 33181,
+          "247": 32795,
+          "278": 34192
+        }
+      },
+      {
+        "boot": 3,
+        "window": 2,
+        "frames": 291,
+        "over_25ms_us_by_gap_index": {
+          "30": 33212,
+          "61": 32796,
+          "92": 34141,
+          "123": 32803,
+          "154": 33205,
+          "185": 33744,
+          "216": 33208,
+          "247": 32767,
+          "278": 34197
+        }
+      }
+    ]
+  }
+}

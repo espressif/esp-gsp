@@ -10,6 +10,11 @@
  * their two's-complement bit pattern. Append operations; never renumber. */
 #define GSP_SIM_BRIDGE_VERSION 1
 #define GSP_SIM_BRIDGE_API_VERSION 4
+
+/* Optional component_batch v1: key, selector, value type and payload bits.
+ * Leave room for the JSON envelope in the bridge's 1 MiB frame. */
+#define GSP_SIM_BRIDGE_BATCH_LIMIT 16384U
+
 enum gsp_sim_bridge_op {
     GSP_BRIDGE_QUERY_API_VERSION = 0,
     GSP_BRIDGE_GET_VALUE = 1,

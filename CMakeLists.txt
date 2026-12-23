@@ -194,13 +194,8 @@ if(gsp_rgb888_enabled)
     list(APPEND gsp_srcs "src/renderer/kernel_rgb888/gsp_kernel_rgb888.c")
 endif()
 
-if(CONFIG_IDF_TARGET_ESP32S31 AND CONFIG_FREERTOS_UNICORE)
-    if(ESP_GSP_BUILD_PREBUILT OR CONFIG_ESP_GSP_PREBUILT_COMPONENT)
-        message(FATAL_ERROR
-            "ESP-GSP's ESP32-S31 prebuilt library requires dual-core FreeRTOS. "
-            "Disable CONFIG_FREERTOS_UNICORE or build ESP-GSP from source.")
-    endif()
-elseif(CONFIG_SOC_CPU_HAS_PIE)
+# S31 PIE runs on core 1 only. Build the scalar archive for unicore apps.
+if(CONFIG_SOC_CPU_HAS_PIE AND NOT (CONFIG_IDF_TARGET_ESP32S31 AND CONFIG_FREERTOS_UNICORE))
     list(APPEND gsp_srcs
         "src/renderer/kernel_rgb565/gsp_kernel_rgb565_pie.S"
         "src/renderer/kernel_argb8888/gsp_kernel_argb8888_pie.S")
@@ -217,6 +212,8 @@ endif()
 set(gsp_prebuilt_target "${IDF_TARGET}")
 if(CONFIG_IDF_TARGET_ESP32P4 AND CONFIG_ESP32P4_SELECTS_REV_LESS_V3)
     set(gsp_prebuilt_target "esp32p4_rev_less_v3")
+elseif(CONFIG_IDF_TARGET_ESP32S31 AND CONFIG_FREERTOS_UNICORE)
+    set(gsp_prebuilt_target "esp32s31_unicore")
 endif()
 set(GSP_PREBUILT_LIB
     "${CMAKE_CURRENT_LIST_DIR}/prebuilt/${gsp_prebuilt_target}/libesp-gsp.a")
@@ -225,21 +222,28 @@ if(NOT ESP_GSP_BUILD_PREBUILT AND CONFIG_ESP_GSP_PREBUILT_COMPONENT
     message(FATAL_ERROR "ESP-GSP prebuilt library is missing: ${GSP_PREBUILT_LIB}")
 endif()
 if(NOT ESP_GSP_BUILD_PREBUILT AND CONFIG_ESP_GSP_PREBUILT_COMPONENT
-        AND CONFIG_ESP_GSP_TEXT_STORAGE_PSRAM)
+        AND (CONFIG_ESP_GSP_TEXT_STORAGE_PSRAM OR CONFIG_ESP_GSP_SCENE_STORAGE_PSRAM))
     # Older archives never call the consumer allocator; accepting the option
     # with one of those archives would silently retain DEFAULT placement.
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GSP_PREBUILT_LIB}")
     execute_process(COMMAND "${CMAKE_NM}" --undefined-only "${GSP_PREBUILT_LIB}"
-        RESULT_VARIABLE gsp_text_nm_result OUTPUT_VARIABLE gsp_text_imports
-        ERROR_VARIABLE gsp_text_nm_error)
-    if(NOT gsp_text_nm_result EQUAL 0)
-        message(FATAL_ERROR "Cannot inspect ESP-GSP text allocation support: ${gsp_text_nm_error}")
+        RESULT_VARIABLE gsp_storage_nm_result OUTPUT_VARIABLE gsp_storage_imports
+        ERROR_VARIABLE gsp_storage_nm_error)
+    if(NOT gsp_storage_nm_result EQUAL 0)
+        message(FATAL_ERROR "Cannot inspect ESP-GSP storage allocation support: ${gsp_storage_nm_error}")
     endif()
-    foreach(symbol IN ITEMS gsp_text_storage_alloc gsp_text_storage_calloc)
-        if(NOT gsp_text_imports MATCHES "[ \t]${symbol}[\r\n]")
+    set(gsp_storage_symbols "")
+    if(CONFIG_ESP_GSP_TEXT_STORAGE_PSRAM)
+        list(APPEND gsp_storage_symbols gsp_text_storage_alloc gsp_text_storage_calloc)
+    endif()
+    if(CONFIG_ESP_GSP_SCENE_STORAGE_PSRAM)
+        list(APPEND gsp_storage_symbols gsp_scene_storage_calloc)
+    endif()
+    foreach(symbol IN LISTS gsp_storage_symbols)
+        if(NOT gsp_storage_imports MATCHES "[ \t]${symbol}[\r\n]")
             message(FATAL_ERROR
-                "ESP_GSP_TEXT_STORAGE_PSRAM requires an updated ESP-GSP archive "
-                "with consumer text allocation support (${symbol} is missing). "
+                "The selected PSRAM placement requires an updated ESP-GSP archive "
+                "with consumer allocation support (${symbol} is missing). "
                 "Rebuild/update the prebuilt component or disable this option.")
         endif()
     endforeach()
@@ -370,6 +374,14 @@ if(gsp_use_prebuilt)
     set_property(TARGET ${COMPONENT_LIB}
         PROPERTY ESP_GSP_PREBUILT_LIBRARY "${GSP_PREBUILT_LIB}")
 else()
+    # Experimental A8 acceleration is a source-build option. Published
+    # archives keep software rounding and the existing configuration ABI.
+    if(CONFIG_ESP_GSP_PPA_A8_BLEND AND NOT ESP_GSP_BUILD_PREBUILT)
+        target_compile_definitions(${COMPONENT_LIB} PRIVATE
+            GSP_PPA_A8_BLEND=1
+            GSP_PPA_A8_DIRECT=$<BOOL:${CONFIG_ESP_GSP_PPA_A8_DIRECT}>
+            GSP_PPA_A8_MIN_PIXELS=${CONFIG_ESP_GSP_PPA_A8_MIN_PIXELS})
+    endif()
     # Keep QOI branch targets word aligned on P4.
     if(IDF_TARGET STREQUAL "esp32p4" AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
         set_property(SOURCE "${CMAKE_CURRENT_LIST_DIR}/src/codec/gsp_codec_qoi.c"

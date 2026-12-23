@@ -20,6 +20,8 @@ typedef struct {
 
 typedef struct {
     uint32_t tween_tick;
+    uint32_t tween_starts;
+    uint32_t tween_errors;
     bool rgb888;
     bench_vector_stats_t vectors[8];
     bench_vector_stats_t effects;

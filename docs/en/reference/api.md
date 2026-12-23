@@ -117,6 +117,12 @@ application receives the OK action after the final text is already available
 through `esp_gsp_keyboard_text()`. Use the corresponding generated action and
 bind symbols from the scene header rather than copying the example names.
 
+Each attachment starts with an empty edit buffer. When switching single-line
+fields, call `esp_gsp_set_cursor(ui, text_bind)` to move the caret. Pass
+`ESP_GSP_NO_CURSOR` to hide it. For text ending in spaces, use
+`esp_gsp_set_text()` to preserve their width. The initial compiled run
+only records visible glyphs.
+
 ## Diagnostics
 
 `esp_gsp_debug.h` is optional instrumentation, not application state. It

@@ -62,6 +62,7 @@ bool bridge_inproc_closed(esp_gsp_handle_t ui);
 
 struct esp_gsp_update_receipt;
 struct esp_gsp_update_receipt **bridge_updates_slot(esp_gsp_handle_t ui);
+bool bridge_component_batch_enabled(esp_gsp_handle_t ui);
 bool bridge_updates_enabled(esp_gsp_handle_t ui);
 void bridge_updates_poll(esp_gsp_handle_t ui);
 void bridge_updates_close(esp_gsp_handle_t ui);

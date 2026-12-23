@@ -21,7 +21,7 @@ See [compiler selection](../guide/workflow.md#compiler-selection) for version pi
 
 ### The native simulator does not start
 
-Run `python -m gsp.execute --version '<ESP-GSP version>' sim --capabilities`
+Run `python -m gsp.execute --version 1.13.0 sim --capabilities`
 from a terminal so loader errors remain visible. Use the component version from
 `idf_component.yml`; for a manually installed binary, invoke its actual path.
 Use the archive for the exact host platform and install only the runtime
@@ -159,8 +159,8 @@ wait for all background image decoding to finish.
 Confirm that:
 
 - `lcd.touch` is assigned before startup;
-- the touch controller reports coordinates in the configured logical
-  orientation;
+- `lcd.touch` reports physical panel coordinates before presenter rotation.
+  Check all four corners for a second rotation or axis swap in the BSP.
 - the target is visible and not covered by a later object;
 - a child control or viewport has not legitimately captured the gesture;
 - explicit interrupt mode has a usable, unclaimed interrupt source.

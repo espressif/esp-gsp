@@ -18,7 +18,11 @@
 
 static const char *TAG = "hw_touch";
 
+#if CONFIG_EXAMPLE_LCD_INTERFACE_ST77926
+#define TOUCH_I2C_SPEED_HZ 100000
+#else
 #define TOUCH_I2C_SPEED_HZ 400000
+#endif
 
 #if CONFIG_EXAMPLE_LCD_INTERFACE_MIPI_DSI
 #include "esp_lcd_touch_gt911.h"
@@ -47,6 +51,15 @@ static const char *TAG = "hw_touch";
 #define TOUCH_MIRROR_X 0
 #define TOUCH_MIRROR_Y 0
 
+#elif CONFIG_EXAMPLE_LCD_INTERFACE_ST77926
+#include "esp_lcd_touch_st77926.h"
+#define PIN_NUM_TOUCH_SDA 28
+#define PIN_NUM_TOUCH_SCL 27
+#define PIN_NUM_TOUCH_INT 22
+#define TOUCH_NAME "ST77926"
+#define TOUCH_MIRROR_X 0
+#define TOUCH_MIRROR_Y 0
+
 #elif CONFIG_EXAMPLE_LCD_INTERFACE_QSPI
 #include "esp_lcd_touch_cst816s.h"
 #define PIN_NUM_TOUCH_SDA 2
@@ -59,11 +72,18 @@ static const char *TAG = "hw_touch";
 #define TOUCH_MIRROR_Y 0
 
 #elif CONFIG_EXAMPLE_LCD_INTERFACE_QSPI_CO5300
+#if CONFIG_EXAMPLE_CO5300_REVISED_LCD_PINS
+#include "esp_lcd_touch_cst9220.h"
+#define PIN_NUM_TOUCH_SDA 56
+#define PIN_NUM_TOUCH_SCL 3
+#define TOUCH_NAME "CST9220"
+#else
 #include "esp_lcd_touch_cst9217.h"
 #define PIN_NUM_TOUCH_SDA 0
 #define PIN_NUM_TOUCH_SCL 1
-#define PIN_NUM_TOUCH_INT 6
 #define TOUCH_NAME "CST9217"
+#endif
+#define PIN_NUM_TOUCH_INT 6
 #define TOUCH_MIRROR_X 0
 #define TOUCH_MIRROR_Y 0
 
@@ -83,6 +103,8 @@ static const char *TAG = "hw_touch";
 
 esp_err_t hw_touch_init(esp_lcd_touch_handle_t *out_touch)
 {
+    ESP_RETURN_ON_FALSE(out_touch, ESP_ERR_INVALID_ARG, TAG, "touch handle");
+    *out_touch = NULL;
     ESP_LOGI(TAG, "Initializing touch controller (%s)", TOUCH_NAME);
 #if CONFIG_IDF_TARGET_ESP32S3 && CONFIG_EXAMPLE_LCD_INTERFACE_RGB
     gpio_num_t touch_sda = PIN_NUM_TOUCH_SDA;
@@ -104,6 +126,12 @@ esp_err_t hw_touch_init(esp_lcd_touch_handle_t *out_touch)
         .sda_io_num = touch_sda,
         .scl_io_num = touch_scl,
         .i2c_port = I2C_NUM_0,
+#if CONFIG_EXAMPLE_LCD_INTERFACE_ST77926
+        .glitch_ignore_cnt = 7,
+#endif
+#if CONFIG_EXAMPLE_LCD_INTERFACE_ST77926 || CONFIG_EXAMPLE_CO5300_REVISED_LCD_PINS
+        .flags.enable_internal_pullup = true,
+#endif
     };
     ESP_RETURN_ON_ERROR(i2c_new_master_bus(&bus_config, &bus), TAG,
                         "I2C bus");
@@ -116,17 +144,25 @@ esp_err_t hw_touch_init(esp_lcd_touch_handle_t *out_touch)
     esp_lcd_panel_io_i2c_config_t io_config =
         ESP_LCD_TOUCH_IO_I2C_GT1151_CONFIG();
 #elif CONFIG_EXAMPLE_LCD_INTERFACE_QSPI_CO5300
-    esp_lcd_panel_io_i2c_config_t io_config =
-        ESP_LCD_TOUCH_IO_I2C_CST9217_CONFIG();
+#if CONFIG_EXAMPLE_CO5300_REVISED_LCD_PINS
+    esp_lcd_panel_io_i2c_config_t io_config = ESP_LCD_TOUCH_IO_I2C_CST9220_CONFIG();
+#else
+    esp_lcd_panel_io_i2c_config_t io_config = ESP_LCD_TOUCH_IO_I2C_CST9217_CONFIG();
+#endif
     io_config.transaction_timeout_ms = 100;
+#elif CONFIG_EXAMPLE_LCD_INTERFACE_ST77926
+    esp_lcd_panel_io_i2c_config_t io_config = ESP_LCD_TOUCH_IO_I2C_ST77926_CONFIG();
 #else
     esp_lcd_panel_io_i2c_config_t io_config =
         ESP_LCD_TOUCH_IO_I2C_CST816S_CONFIG();
 #endif
     io_config.scl_speed_hz = TOUCH_I2C_SPEED_HZ;
     esp_lcd_panel_io_handle_t io;
-    ESP_RETURN_ON_ERROR(esp_lcd_new_panel_io_i2c(bus, &io_config, &io),
-                        TAG, "touch io");
+    esp_err_t io_ret = esp_lcd_new_panel_io_i2c(bus, &io_config, &io);
+    if (io_ret != ESP_OK) {
+        i2c_del_master_bus(bus);
+        return io_ret;
+    }
 
     esp_lcd_touch_config_t touch_config = {
         .x_max = HW_LCD_H_RES,
@@ -149,9 +185,14 @@ esp_err_t hw_touch_init(esp_lcd_touch_handle_t *out_touch)
 #elif CONFIG_EXAMPLE_LCD_INTERFACE_RGB
     esp_err_t ret = esp_lcd_touch_new_i2c_gt1151(io, &touch_config,
                     out_touch);
+#elif CONFIG_EXAMPLE_CO5300_REVISED_LCD_PINS
+    esp_err_t ret = esp_lcd_touch_new_i2c_cst9220(io, &touch_config, out_touch);
 #elif CONFIG_EXAMPLE_LCD_INTERFACE_QSPI_CO5300
     esp_err_t ret = esp_lcd_touch_new_i2c_cst9217(io, &touch_config,
                     out_touch);
+#elif CONFIG_EXAMPLE_LCD_INTERFACE_ST77926
+    /* TDDI shares the panel reset. Leave rst_gpio_num unassigned. */
+    esp_err_t ret = esp_lcd_touch_new_i2c_st77926(io, &touch_config, out_touch);
 #else
     esp_err_t ret = esp_lcd_touch_new_i2c_cst816s(io, &touch_config,
                     out_touch);
@@ -159,7 +200,9 @@ esp_err_t hw_touch_init(esp_lcd_touch_handle_t *out_touch)
     if (ret != ESP_OK) {
         ESP_LOGW(TAG, "%s not responding; running without touch",
                  TOUCH_NAME);
+        *out_touch = NULL;
         esp_lcd_panel_io_del(io);
+        i2c_del_master_bus(bus);
         return ESP_ERR_NOT_FOUND;
     }
     return ESP_OK;

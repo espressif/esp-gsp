@@ -320,7 +320,7 @@ def capture_failure(peer, output: Path, step: dict | None) -> dict:
     return evidence
 
 
-def execute(peer, plan: dict, output: Path, manifest: dict, contract: dict) -> None:
+def execute(peer, plan: dict, output: Path, manifest: dict, contract: dict, *, finish=None) -> None:
     """Only drive input and observe runtime state; application C owns writes."""
     started = time.monotonic()
     deadline = started + plan.get("timeout_seconds", 30)
@@ -596,6 +596,8 @@ def execute(peer, plan: dict, output: Path, manifest: dict, contract: dict) -> N
             coverage = check_coverage(plan, report["steps"])
             if not coverage["complete"]:
                 raise RuntimeError(f"scenario checks not verified: {coverage['unverified']!r}")
+        if finish is not None:
+            finish()
         report["status"] = "pass"
     except BaseException as exc:
         report["status"] = "interrupted" if isinstance(exc, KeyboardInterrupt) else "fail"

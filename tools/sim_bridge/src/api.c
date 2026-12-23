@@ -11,6 +11,87 @@
 #include <stdlib.h>
 #include <string.h>
 
+bool esp_gsp_heap_stats(esp_gsp_heap_stats_t *out_stats)
+{
+    if (out_stats) {
+        memset(out_stats, 0, sizeof(*out_stats));
+    }
+    return false;
+}
+
+/* The bridge only sees published frames. Match each debug API's documented
+ * unavailable result without fabricating renderer or device measurements. */
+bool esp_gsp_image_memory_stats(esp_gsp_image_memory_stats_t *out_stats,
+                                size_t stats_size)
+{
+    (void)out_stats;
+    (void)stats_size;
+    return false;
+}
+
+bool esp_gsp_update_error_stats(esp_gsp_handle_t ui,
+                                esp_gsp_update_error_stats_t *out_stats,
+                                size_t stats_size)
+{
+    (void)ui;
+    (void)out_stats;
+    (void)stats_size;
+    return false;
+}
+
+bool esp_gsp_property_stats(esp_gsp_handle_t ui, esp_gsp_property_stats_t *out_stats,
+                            size_t stats_size)
+{
+    (void)ui;
+    if (out_stats && stats_size >= sizeof(uint32_t)) {
+        memset(out_stats, 0, stats_size);
+        out_stats->struct_size = (uint16_t)(stats_size < sizeof(*out_stats) ?
+                                            stats_size : sizeof(*out_stats));
+    }
+    return false;
+}
+
+#define UNAVAILABLE_STATS(name) \
+    void esp_gsp_##name##_stats(esp_gsp_handle_t ui, esp_gsp_##name##_stats_t *out_stats) \
+    { \
+        (void)ui; \
+        if (out_stats) { \
+            memset(out_stats, 0, sizeof(*out_stats)); \
+        } \
+    }
+UNAVAILABLE_STATS(transition)
+UNAVAILABLE_STATS(drag_snapshot)
+UNAVAILABLE_STATS(region)
+UNAVAILABLE_STATS(media)
+#undef UNAVAILABLE_STATS
+
+void esp_gsp_render_phases(esp_gsp_handle_t ui, uint64_t *out_render_us,
+                           uint64_t *out_submit_us)
+{
+    (void)ui;
+    if (out_render_us) {
+        *out_render_us = 0;
+    }
+    if (out_submit_us) {
+        *out_submit_us = 0;
+    }
+}
+
+void esp_gsp_service_stats(esp_gsp_handle_t ui, uint32_t *out_iterations,
+                           uint64_t *out_service_us, uint32_t *out_commands)
+{
+    (void)ui;
+    if (out_iterations) {
+        *out_iterations = 0;
+    }
+    if (out_service_us) {
+        *out_service_us = 0;
+    }
+    if (out_commands) {
+        *out_commands = 0;
+    }
+}
+
 void esp_gsp_render_stats(esp_gsp_handle_t ui, uint32_t *out_frames,
                           uint64_t *out_busy_us)
 {
@@ -554,6 +635,63 @@ esp_gsp_err_t esp_gsp_component_set_property(esp_gsp_handle_t ui, gsp_component_
     }
     uint32_t args[8] = {key, prop, value->type, value_bits(value)};
     return bridge_scalar(ui, GSP_BRIDGE_SET_PROPERTY, args, NULL);
+}
+
+static esp_gsp_err_t component_batch(esp_gsp_handle_t ui, bool semantic, const void *entries, size_t count)
+{
+    const gsp_component_update_t *typed = semantic ? NULL : entries;
+    const gsp_component_property_update_t *open = semantic ? entries : NULL;
+    if (!ui || (count && !entries)) {
+        return ESP_GSP_ERR_INVALID_ARG;
+    }
+    if (count > GSP_SIM_BRIDGE_BATCH_LIMIT) {
+        return ESP_GSP_ERR_INVALID_SIZE;
+    }
+    if (!bridge_component_batch_enabled(ui)) {
+        return ESP_GSP_ERR_NOT_SUPPORTED;
+    }
+    if (bridge_drawing(ui)) {
+        return ESP_GSP_ERR_INVALID_STATE;
+    }
+    /* Four decimal uint32_t fields plus brackets and commas. */
+    const size_t capacity = 64 + count * 48;
+    char *params = malloc(capacity);
+    if (!params) {
+        return ESP_GSP_ERR_NO_MEM;
+    }
+    size_t pos = snprintf(params, capacity, "{\"semantic\":%s,\"entries\":[", semantic ? "true" : "false");
+    for (size_t i = 0; i < count; ++i) {
+        uint32_t key = open ? open[i].component : typed[i].key;
+        uint32_t selector = open ? open[i].property : (uint32_t)typed[i].prop;
+        const gsp_value_t *value = open ? &open[i].value : &typed[i].value;
+        if ((!open && selector > GSP_COMPONENT_PROP_SELECTED) || (uint32_t)value->type > GSP_VALUE_COLOR) {
+            free(params);
+            return ESP_GSP_ERR_INVALID_ARG;
+        }
+        int n = snprintf(params + pos, capacity - pos,
+                         "%s[%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 "]",
+                         i ? "," : "", key, selector, (uint32_t)value->type, value_bits(value));
+        if (n < 0 || (size_t)n + 3 > capacity - pos) {
+            free(params);
+            return ESP_GSP_ERR_INVALID_SIZE;
+        }
+        pos += (size_t)n;
+    }
+    memcpy(params + pos, "]}", 3);
+    esp_gsp_err_t rc = bridge_command(ui, "component_batch", params);
+    free(params);
+    return rc;
+}
+
+esp_gsp_err_t esp_gsp_component_set_many(esp_gsp_handle_t ui, const gsp_component_update_t *updates, size_t count)
+{
+    return component_batch(ui, false, updates, count);
+}
+
+esp_gsp_err_t esp_gsp_component_set_properties(esp_gsp_handle_t ui,
+        const gsp_component_property_update_t *updates, size_t count)
+{
+    return component_batch(ui, true, updates, count);
 }
 
 static esp_gsp_err_t property_info(esp_gsp_handle_t ui, uint32_t op,

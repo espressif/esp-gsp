@@ -1,0 +1,79 @@
+{
+  "screen": "hello",
+  "w": 320,
+  "h": 480,
+  "screen_bg": "#101018",
+  "font": "../fonts/DejaVuSans.ttf",
+  "default_font_size": 20,
+  "objects": [
+    {
+      "type": "container",
+      "name": "root",
+      "parent": -1,
+      "x": 0,
+      "y": 0,
+      "w": 320,
+      "h": 480,
+      "bg_color": "#182030"
+    },
+    {
+      "type": "container",
+      "name": "card",
+      "parent_name": "root",
+      "x": 24,
+      "y": 148,
+      "w": 272,
+      "h": 84,
+      "bg_color": "#243050",
+      "radius": 12,
+      "border_color": "#4060B0",
+      "border_width": 2
+    },
+    {
+      "type": "label",
+      "parent_name": "card",
+      "x": 20,
+      "y": 14,
+      "w": 200,
+      "h": 26,
+      "text": "Hello, ESP-GSP",
+      "fg_color": "#FFFFFF"
+    },
+    {
+      "type": "label",
+      "parent_name": "card",
+      "x": 20,
+      "y": 48,
+      "w": 220,
+      "h": 20,
+      "text": "Compiled UI runtime",
+      "font_size": 14,
+      "fg_color": "#90A0C0"
+    },
+    {
+      "type": "label",
+      "parent_name": "root",
+      "x": 24,
+      "y": 260,
+      "w": 150,
+      "h": 20,
+      "text": "System load",
+      "font_size": 14,
+      "fg_color": "#C0C8E0"
+    },
+    {
+      "type": "progress",
+      "parent_name": "root",
+      "x": 24,
+      "y": 290,
+      "w": 272,
+      "h": 18,
+      "value": 0,
+      "bind": "load",
+      "name": "load",
+      "bg_color": "#586C88",
+      "fg_color": "#74DEA0",
+      "radius": 6
+    }
+  ]
+}

@@ -379,19 +379,17 @@ image and allocates an MCU-aligned cache surface while preserving the authored
 logical size. The hardware decoder can therefore write directly into PSRAM;
 rendering reads only the logical area through the aligned stride. The padded
 cache size is included in the scene budget and reported in the execution plan.
-On builds without PSRAM, the generated default disables the image cache and
-therefore does not advertise hardware JPEG to `codec: auto`. Supplying an
-explicit `IMAGE_CACHE_BYTES` internal-RAM budget opts back in; an expert
-`PROFILE` remains fully caller-controlled.
-Without the cache, encoded image submissions accept QOI matching the placeholder
-dimensions; prepared resources also support STORE/RLE. PNG/JPEG replacements
-require the decoded-image cache. The build reports `GSPC-RS-RUNTIME-IMAGE-CACHE`
-when runtime image targets are present while caching is disabled.
-To use PNG/JPEG, enable `CONFIG_ESP_GSP_ENABLE_IMAGE_CACHE` and, when using an
-explicit profile, set `image_cache_enabled: true`. Remove any
-`--default-disable-image-cache` override, then set `IMAGE_CACHE_BYTES` to a budget
-large enough for the decoded images. `65536` bytes is an example budget, not a
-minimum that fits every image.
+
+**GSP does not require PSRAM.** Automatic profiles count only PSRAM available
+to the heap. Without PSRAM or with `CONFIG_SPIRAM_USE_MEMMAP=y`, `gsp_add_bundle()`
+defaults to region decoding even if `CONFIG_ESP_GSP_ENABLE_IMAGE_CACHE` is enabled.
+Animation limits follow internal RAM. XIP alone does not make PSRAM allocatable.
+
+- With region decoding, encoded submissions accept QOI matching the placeholder dimensions. Prepared resources also support STORE/RLE.
+- For JPEG encoding or runtime PNG/JPEG replacement, leave caching enabled. Without a PSRAM heap, also set a positive `IMAGE_CACHE_BYTES` in `gsp_add_bundle()`. Budget for the **decoded** images used together and leave room for the application. `65536` bytes is an example, not a universal minimum.
+- If you register external memory yourself, use an explicit `PROFILE` to describe it. Set `image_cache_enabled: true` for caching. When invoking GSPC directly, omit `--default-disable-image-cache` and use `--image-cache-bytes` to set the budget.
+
+`GSPC-RS-RUNTIME-IMAGE-CACHE` means a runtime image target exists but caching is off. Check `profile.image_cache_enabled` in the generated `*.context.json`; a budget alone does not indicate whether the cache is enabled.
 
 ## Kconfig (ESP-IDF) capacity and policy tunables
 
@@ -533,8 +531,8 @@ admitted gradient stays pinned for the frame to avoid replacing it on every
 stripe. Resolved colors, interpolation geometry and clip interval are part of
 the key, so the optimization preserves existing pixels, including RGB565 dithering.
 
-Configuration ABI 4 requires rebuilding GSPC, the core, project-config bridge
-and callers together. Existing ABI-3 prebuilt archives do not match the new
-policy layout, and the build helper rejects an ABI-3 compiler. The GSPB/GSR
+Configuration ABI 5 adds `scene_image_window` before the capacity table.
+Use GSPC 0.14.0 and rebuild the core, project-config bridge and callers together.
+Do not mix ABI-4 objects or archives. CMake rejects ABI-4 compilers. The GSPB/GSR
 asset formats and configuration schema version remain unchanged, so existing
 schema-2 bundles remain usable after rebuilding.

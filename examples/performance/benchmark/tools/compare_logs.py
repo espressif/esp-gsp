@@ -10,7 +10,9 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import re
+import struct
 from pathlib import Path
+from statistics import median
 from vector_cases import VECTOR_CASES, expected_commands
 
 
@@ -21,6 +23,23 @@ RUN_RE = re.compile(
     r"^bench: run mode=(?P<mode>[a-z]+)"
     r"(?: cases=\d+| case=(?P<case>\S+).* dwell_ms=(?P<dwell>\d+))?$"
 )
+CASE_RE = re.compile(r"bench: case id=(\w+) category=(\w+) dwell_ms=(\d+)")
+PACED_FIELDS = (
+    r" case=(\w+) target_hz=(\d+) frames=(\d+) wall_us=(\d+)"
+    r" render_us=(\d+) submit_us=(\d+) updates=(\d+) skipped=(\d+)"
+    r" commits=(\d+) late=(\d+) p95_gap_us=(\d+) max_gap_us=(\d+) errors=0 render_errors=0 valid=1")
+PACED_RE = re.compile("bench: paced" + PACED_FIELDS)
+CADENCE_MARKER = re.compile(r"bench:[ \t]*cadence")
+CADENCE_RE = re.compile(
+    r"bench: cadence case=(\w+) unchanged=(\d+) p50_gap_us=(\d+) max_late_run=(\d+) max_skip_run=(\d+)", re.ASCII)
+POSITION_CASES = {"CACHED", "SCROLL", "READER", "CARDS", "OPACITY"}
+CADENCE_CONFIG = {"cancel_timing": "visual_end", "cadence": "v1"}
+# Separate firmware counters must agree with the case-specific work units.
+ACTIVITY_RE = {
+    "P_QOI": re.compile(r"bench: dynamic qoi accepted=(\d+) errors=0"),
+    "P_SCALE": re.compile(r"bench: image scale updates=(\d+) commands=(\d+) errors=0"),
+    "P_CLOCK": re.compile(r"bench: clock period_ms=\d+ target_hz=[\d.]+ updates=(\d+) commands=(\d+) errors=0"),
+}
 PRESSURE_RE = re.compile(
     r"^bench: pressure\[(?P<name>.+)\] mode=(?P<mode>full|native|transition)"
     r" period_ms=(?P<period>\d+) ticks=(?P<ticks>\d+)"
@@ -31,7 +50,7 @@ RESOLVED_CONFIG_RE = re.compile(
     r"(?:^|\s)present_target: target:\s+(?P<values>.+)$"
 )
 INVALID_RUNTIME_RE = re.compile(
-    r"(?:lcd\.rgb: LCD underrun|Guru Meditation Error|"
+    r"(?:lcd\.rgb: LCD underrun|spi_master: DMA TX underflow|Guru Meditation Error|"
     r"Task watchdog got triggered|Interrupt wdt timeout|"
     r"(?i:stack overflow in task|stack protection fault|stack canary watchpoint triggered)|"
     r"bench: physical input detected|bench: unexpected scene change|"
@@ -64,6 +83,7 @@ AGGREGATE_WALL_RE = re.compile(
 AGGREGATE_RAW_RE = re.compile(
     r"^bench: aggregate raw frames=(?P<frames>\d+)"
     r"\s+wall_us=(?P<wall_us>\d+)\s+busy_us=(?P<busy_us>\d+)"
+    r"(?:\s+(?:render_busy_ratio|utilization)=(?P<ratio>\d+\.\d+)%)?"
 )
 LEGACY_RE = re.compile(
     r"^bench: legacy dwell-weighted busy score\s+"
@@ -162,6 +182,98 @@ DROPDOWN_RE = re.compile(r"^bench: dropdown selections=(\d+) errors=(\d+)$")
 
 
 @dataclasses.dataclass(frozen=True)
+class Case:
+    case_id: str
+    category: str
+    dwell_ms: int | None
+    target_hz: int | None = None
+    lvgl_category: str = ""
+    ew_category: str = ""
+
+
+def case_manifest(protocol: int) -> dict[str, Case]:
+    """Read the firmware's ordered workload, including retired pages only for old logs."""
+    path = Path(__file__).resolve().parents[1] / "main/bench_cases.inc"
+    cases = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        app = re.fullmatch(r'APP\((\w+),\s*"([^"]+)",\s*(\d+),\s*"([^"]*)",\s*"([^"]*)"\)', line)
+        page = re.fullmatch(r'(BENCH_CASE|RETIRED)\((\w+),\s*\w+,\s*"([^"]+)",\s*"([^"]+)",\s*(\w+)\)', line)
+        if app and protocol >= 31:
+            key, name, hz, lv, ew = app.groups()
+            case = Case(key, "paced", 3000, int(hz), lv, ew)
+        elif page and (page[1] == "BENCH_CASE" or protocol <= 30):
+            _, key, name, category, dwell = page.groups()
+            # Composite and drawer durations are firmware macros.
+            ms = dwell.rstrip("U")
+            case = Case(key, category, int(ms) if ms.isdecimal() else None)
+        else:
+            continue
+        if name in cases:
+            raise ValueError(f"{path}: duplicate case title {name!r}")
+        cases[name] = case
+    if (len(cases) != (68 if protocol >= 31 else 58) or
+            len({case.case_id for case in cases.values()}) != len(cases) or
+            sum(case.target_hz is not None for case in cases.values()) != (23 if protocol >= 31 else 0)):
+        raise ValueError(f"{path}: incomplete or duplicate case manifest")
+    return cases
+
+
+def paced_metrics(match: re.Match, case: Case) -> dict:
+    """Check the same frame, update and commit invariants for both log formats."""
+    hz, frames, wall, render, submit, updates, skipped, commits, late, p95, maximum = map(int, match.groups()[1:])
+    if match[1] != case.case_id or hz != case.target_hz:
+        raise ValueError(f"{case.case_id}: invalid paced case or target")
+    # N-1 commit intervals, each strictly late only beyond 1.5 periods.
+    budget = 1_500_000 // hz
+    gaps = frames - 1
+    above_rank = gaps // 20  # nearest-rank P95; with fewer than 20 gaps P95 is max
+    # The maximum, and at least above_rank other intervals >= P95, must
+    # fit inside the same wall window. No invented interval before commit 1.
+    minimum_span = maximum + above_rank * p95 + gaps - above_rank - 1
+    if (frames != commits or not 2 <= frames <= updates or wall < 3_000_000 or render + submit > wall or
+            updates + skipped != 3 * hz or not 0 < p95 <= maximum <= wall or
+            minimum_span > wall or (not above_rank and p95 != maximum) or
+            late > gaps or maximum + max(0, late - 1) * (budget + 1) > wall or
+            bool(late) != (maximum > budget) or (p95 > budget) != (late > above_rank)):
+        raise ValueError(f"{case.case_id}: inconsistent paced counters or timestamps")
+    return dict(target_hz=hz, frames=frames, wall_us=wall, render_us=render, submit_us=submit,
+                updates=updates, skipped=skipped, commits=commits, late=late,
+                late_pct=100 * late / (commits - 1), p95_commit_gap_us=p95, max_commit_gap_us=maximum)
+
+
+def cadence_metrics(line: str, case_id: str, paced: dict) -> dict:
+    match = CADENCE_RE.fullmatch(line)
+    if not match or match[1] != case_id:
+        raise ValueError(f"{case_id}: missing, malformed or misplaced cadence record")
+    unchanged, p50, late_run, skip_run = map(int, match.groups()[1:])
+    updates, skipped = paced["updates"], paced["skipped"]
+    gaps, late = paced["commits"] - 1, paced["late"]
+    p95, maximum = paced["p95_commit_gap_us"], paced["max_commit_gap_us"]
+    budget = 1_500_000 // paced["target_hz"]
+    # In sorted order, the last `late` gaps must exceed the budget. The
+    # nearest-rank values and maximum also bound the minimum total gap time.
+    minimum_span = sum(max(1, budget + 1 if i > gaps - late else 0,
+                           p50 if i >= (gaps + 1) // 2 else 0, p95 if i >= gaps - gaps // 20 else 0,
+                           maximum if i == gaps else 0)
+                       for i in range(1, gaps + 1))
+    # At most one run on each side of every separator, including both ends.
+    if (not 0 < p50 <= p95 or (gaps == 1 and p50 != maximum) or
+            (p50 > budget) != (late > gaps // 2) or minimum_span > paced["wall_us"] or
+            not late_run <= late <= late_run * (gaps - late + 1) or
+            not skip_run <= skipped <= skip_run * (updates + 1) or
+            unchanged >= updates or (unchanged and case_id not in POSITION_CASES)):
+        raise ValueError(f"{case_id}: inconsistent cadence counters or timestamps")
+    result = dict(unchanged=unchanged, slot_execution_pct=100 * updates / (updates + skipped),
+                  p50_commit_gap_us=p50, p95_minus_p50_us=p95 - p50,
+                  max_late_run=late_run, max_skip_run=skip_run)
+    if case_id in POSITION_CASES:
+        changes = updates - unchanged
+        result.update(position_changes=changes, commits_per_change_pct=100 * paced["commits"] / changes,
+                      commits_exceed_changes=paced["commits"] > changes)
+    return result
+
+
+@dataclasses.dataclass(frozen=True)
 class Page:
     wall_fps: float
     busy_fps: float
@@ -222,6 +334,14 @@ class CpuSample:
         return self.idle_us - self.idle_adjust_us
 
     @property
+    def busy_us(self) -> int:
+        return self.total_us * self.cores - self.idle_used_us
+
+    @property
+    def raw_busy_percent(self) -> float:
+        return 100 * self.busy_us / (self.total_us * self.cores)
+
+    @property
     def busy_adjustment_percentage_points(self) -> float:
         return 100.0 * self.idle_adjust_us / (self.total_us * self.cores)
 
@@ -263,11 +383,36 @@ class Run:
     viewport_pages: dict[str, dict[str, int]] = dataclasses.field(default_factory=dict)
     cpu_pages: dict[str, CpuSample] = dataclasses.field(default_factory=dict)
     cpu_aggregate: CpuSample | None = None
+    raw_pages: dict[str, RawPage] = dataclasses.field(default_factory=dict)
+    workload: dict[str, Case] = dataclasses.field(default_factory=dict)
+    paced: dict[str, dict] = dataclasses.field(default_factory=dict)
+    work_units: dict[str, int] = dataclasses.field(default_factory=dict)
+    boot: tuple[str, dict] | None = None
 
     @property
     def weighted_fps(self) -> float:
         """Compatibility accessor for callers consuming historical logs."""
         return self.score_fps
+
+    def throughput(self, name: str | None = None, *, wall: bool = False) -> float | None:
+        """Use raw counters for deltas; keep firmware-rounded values for display."""
+        if name is not None:
+            if name in self.raw_pages:
+                raw = self.raw_pages[name]
+                return raw.frames * 1e6 / (raw.elapsed_us if wall else raw.busy_us)
+            page = self.pages[name]
+            return page.wall_fps if wall else page.busy_fps
+        duration = self.raw_wall_us if wall else self.raw_busy_us
+        if self.raw_frames is not None and duration:
+            return self.raw_frames * 1e6 / duration
+        return self.wall_fps if wall else self.score_fps
+
+
+def frame_metrics(cpu: CpuSample, frames: int, wall: int, render: int, submit: int) -> dict:
+    """Shared unrounded values for CSV and repeat comparisons."""
+    return dict(wall_fps=frames * 1e6 / wall,
+                cpu_pct=cpu.raw_busy_percent, cpu_us_per_frame=cpu.busy_us / frames,
+                render_us_per_frame=render / frames, submit_us_per_frame=submit / frames)
 
 
 def parse_cpu_fields(fields: str, path: Path, cores: int, *, aggregate: bool,
@@ -371,8 +516,161 @@ def validate_cpu_records(path: Path, cpu_records: list[str], aggregate_cpu_recor
     return cpu_pages, cpu_aggregate
 
 
+def clean_log(text: str) -> str:
+    return ANSI_RE.sub("", text).replace("\r", "")
+
+
 def parse_log(path: Path) -> Run:
-    text = ANSI_RE.sub("", path.read_text(errors="replace")).replace("\r", "")
+    return parse_log_text(path, clean_log(path.read_text(errors="replace")))
+
+
+def boot_identity(path: Path, text: str) -> tuple[str, dict]:
+    """Separate build identity from the environment that must match across builds."""
+    if len(VERSION_RE.findall(text)) != 1 or sum(bool(RUN_RE.match(s)) for s in text.splitlines()) != 1:
+        raise ValueError(f"{path}: expected one application boot and one run")
+
+    def identity(pattern: str) -> str:
+        values = re.findall(pattern, text)
+        if len(values) != 1:
+            raise ValueError(f"{path}: missing or repeated {pattern}")
+        return values[0]
+
+    elf = identity(r"ELF file SHA256:\s*([a-fA-F0-9]{8,64})").lower()
+    env = {"idf": identity(r"app_init: ESP-IDF:\s*(\S+)"),
+           "cpu_hz": int(identity(r"cpu_start: cpu freq:\s*(\d+) Hz"))}
+    for key, pattern in (("psram_mhz", r"esp_psram: Speed:\s*(\d+)MHz"),
+                         ("flash_mhz", r"SPI Speed\s*:\s*(\d+)MHz"),
+                         ("revision", r"efuse_init: Chip rev:\s*(\S+)")):
+        if match := re.search(pattern, text):
+            env[key] = match[1]
+    return elf, env
+
+
+def matches_tenth(expected: float, reported: float, *, single: bool = False) -> bool:
+    # Firmware stores page metrics as float, but computes aggregates as double.
+    # Allow either rounding direction at a decimal tie, not a whole extra tenth.
+    if single:
+        expected = struct.unpack("f", struct.pack("f", expected))[0]
+    return abs(expected - reported) <= 0.050000001
+
+
+def validate_workload(path: Path, body: str, pages: dict[str, Page], config: dict[str, str],
+                      manifest: dict[str, Case]) -> dict[str, Case]:
+    """Bind each measured page to exactly one stable ID, category and dwell."""
+    workload = {}
+    name = None
+    for line in body.splitlines():
+        if line.startswith("bench: page "):
+            if name is not None:
+                raise ValueError(f"{path}: missing case identity on {name!r}")
+            name = line.removeprefix("bench: page ")
+        elif line.startswith("bench: case "):
+            match = CASE_RE.fullmatch(line)
+            if not match or name not in pages or name in workload or name not in manifest:
+                raise ValueError(f"{path}: missing or duplicate case metadata")
+            case = manifest[name]
+            if (match[1], match[2]) != (case.case_id, case.category):
+                raise ValueError(f"{path}: case identity or category mismatch on {name!r}")
+            ms = int(match[3])
+            expected = int(config["run_dwell_ms"]) if "run_dwell_ms" in config else case.dwell_ms
+            if expected is None and config.get("protocol") in {"31", "32"}:
+                if case.case_id == "P_COMPOSITES":
+                    tab_ms = {"esp32c61": 20000, "esp32c3": 15000}.get(config.get("target"), 12000)
+                    if config.get("keyboard_window_ms") != str(tab_ms):
+                        raise ValueError(f"{path}: inconsistent composite tab duration")
+                    expected = 3 * tab_ms
+                elif case.case_id == "P_DRAWER":
+                    expected = 7000
+            if (not ms or ms // 1000 != pages[name].seconds or
+                    (expected is not None and ms != expected)):
+                raise ValueError(f"{path}: inconsistent case dwell on {name!r}")
+            workload[name] = dataclasses.replace(case, dwell_ms=ms)
+            name = None
+    if name is not None or list(workload) != list(pages):
+        raise ValueError(f"{path}: incomplete or unordered case metadata")
+    return workload
+
+
+def validate_paced(path: Path, body: str, workload: dict[str, Case], cadence: bool,
+                   raw_pages: dict[str, RawPage] | None = None, *, partial: bool = False) -> dict[str, dict]:
+    """Pair each paced record with its own cadence, never across a page or lap."""
+    paced = {}
+    current = cpu_name = None
+    if partial:
+        # A timed capture can stop in any line. A cut-off cadence still needs
+        # its own immediately preceding paced record, never one from the lap above.
+        body, _, fragment = body.rpartition("\n")
+        if CADENCE_MARKER.search(fragment):
+            previous = PACED_RE.fullmatch(body.rpartition("\n")[2])
+            prefix = f"bench: cadence case={previous[1]} " if previous else ""
+            if not previous or not (prefix.startswith(fragment) or fragment.startswith(prefix)):
+                raise ValueError(f"{path}: orphan or mismatched trailing cadence")
+    lines = iter(body.splitlines())
+    for line in lines:
+        if line.startswith("bench: page "):
+            current = line.removeprefix("bench: page ")
+            cpu_name = None
+        elif line.startswith("bench: cpu["):
+            cpu = CPU_RE.fullmatch(line)
+            if not cpu or cpu["name"] != current:
+                raise ValueError(f"{path}: misplaced CPU record")
+            cpu_name = current
+        elif line.startswith("bench: paced"):
+            match = PACED_RE.fullmatch(line)
+            if not match or cpu_name is None or current in paced or current not in workload:
+                raise ValueError(f"{path}: malformed, misplaced or duplicate paced record")
+            result = paced_metrics(match, workload[current])
+            if cadence:
+                record = next(lines, None)
+                if record is not None or not partial:
+                    result.update(cadence_metrics(record or "", match[1], result))
+            if raw_pages is not None:
+                raw = raw_pages[current]
+                if (result["frames"], result["wall_us"], result["render_us"], result["submit_us"]) != (
+                        raw.frames, raw.elapsed_us, raw.render_us, raw.submit_us):
+                    raise ValueError(f"{path}: paced counters differ from detail on {current!r}")
+            paced[current] = result
+        elif CADENCE_MARKER.search(line):
+            raise ValueError(f"{path}: misplaced or duplicate cadence record")
+    expected = [name for name, case in workload.items() if case.target_hz]
+    if list(paced) != (expected[:len(paced)] if partial else expected):
+        raise ValueError(f"{path}: incomplete paced case coverage")
+    return paced
+
+
+def validate_activity(path: Path, body: str, workload: dict[str, Case]) -> dict[str, int]:
+    """Repaint traffic alone never proves the selected driver ran."""
+    work = {}
+    evidence = set()
+    current = None
+    for line in body.splitlines():
+        if line.startswith("bench: page "):
+            current = line.removeprefix("bench: page ")
+        elif line.startswith("bench: work["):
+            match = re.fullmatch(r"bench: work\[(.+)\] units=([1-9]\d*) errors=0", line)
+            if (not match or match[1] != current or current not in workload or
+                    workload[current].target_hz or current in work):
+                raise ValueError(f"{path}: invalid or duplicate workload activity on {current!r}")
+            work[current] = int(match[2])
+        elif line.startswith(("bench: dynamic qoi ", "bench: image scale ", "bench: clock ")):
+            pattern = ACTIVITY_RE.get(workload[current].case_id) if current in work else None
+            match = pattern.fullmatch(line) if pattern else None
+            if not match or current in evidence:
+                raise ValueError(f"{path}: malformed or repeated activity on {current!r}")
+            units = int(match[1])
+            if units != work[current] or (match.lastindex == 2 and int(match[2]) != 4 * units):
+                raise ValueError(f"{path}: inconsistent activity on {current!r}")
+            evidence.add(current)
+    if set(work) != {name for name, case in workload.items() if not case.target_hz}:
+        raise ValueError(f"{path}: missing workload activity")
+    for name, case in workload.items():
+        if case.case_id in ACTIVITY_RE and name not in evidence:
+            raise ValueError(f"{path}: missing activity counters on {name!r}")
+    return work
+
+
+def parse_log_text(path: Path, text: str) -> Run:
+    """Validate normalized monitor text from a file or one measured lap."""
     invalid = INVALID_RUNTIME_RE.search(text)
     if invalid:
         raise ValueError(
@@ -393,7 +691,7 @@ def parse_log(path: Path) -> Run:
     previous_summary = text.rfind(summary_marker, 0, summary_offset)
     warmup_marker = "bench: warm-up lap done, measuring"
     measured_start = text.rfind(warmup_marker, 0, summary_offset)
-    transition_start = max(previous_summary, measured_start)
+    transition_start = max(previous_summary, measured_start, text.rfind("bench: measurement end", 0, summary_offset))
     if transition_start < 0:
         transition_start = 0
     transition_text = text[transition_start:summary_offset]
@@ -406,6 +704,7 @@ def parse_log(path: Path) -> Run:
     raw_frames: int | None = None
     raw_wall_us: int | None = None
     raw_busy_us: int | None = None
+    busy_ratio: float | None = None
     config_values: dict[str, str] = {}
     drawer_result: tuple[int, int, int] | None = None
     page_flow_result: tuple[int, int, int] | None = None
@@ -432,10 +731,14 @@ def parse_log(path: Path) -> Run:
             continue
         match = VIEWPORT_RE.match(line)
         if match:
+            if match["name"] in viewport_pages:
+                raise ValueError(f"{path}: duplicate viewport on {match['name']!r}")
             viewport_pages[match["name"]] = {key: int(value) for key, value in match.groupdict().items() if key != "name"}
             continue
         match = UI_RE.match(line)
         if match:
+            if match["name"] in ui_pages:
+                raise ValueError(f"{path}: duplicate UI timing on {match['name']!r}")
             ui_pages[match["name"]] = UiPage(int(match["steps"]), int(match["step_us"]))
             continue
         match = PAGE_FLOW_RE.match(line)
@@ -456,11 +759,17 @@ def parse_log(path: Path) -> Run:
             continue
         match = PRESSURE_RE.match(line)
         if match:
+            if match["name"] in pressure_results:
+                raise ValueError(f"{path}: duplicate pressure on {match['name']!r}")
             pressure_results[match["name"]] = match.groupdict()
             continue
         match = DETAIL_RE.match(line)
+        if line.startswith("bench: detail[") and not match:
+            raise ValueError(f"{path}: malformed detail record")
         if match:
             values = match.groupdict()
+            if values["name"] in raw_pages:
+                raise ValueError(f"{path}: duplicate detail record on {values['name']!r}")
             raw_pages[values["name"]] = RawPage(
                 frames=int(values["frames"]),
                 elapsed_us=int(values["elapsed"]),
@@ -497,6 +806,8 @@ def parse_log(path: Path) -> Run:
         match = TRANSITION_RE.match(line)
         if match:
             values = match.groupdict()
+            if values["name"] in transitions:
+                raise ValueError(f"{path}: duplicate transition on {values['name']!r}")
             transitions[values["name"]] = Transition(
                 count=int(values["count"]),
                 errors=int(values["errors"]),
@@ -551,31 +862,44 @@ def parse_log(path: Path) -> Run:
                 int(match.group("drags")),
                 int(match.group("errors")),
             )
+    startup = True
+
+    def set_config(key: str, value: str) -> None:
+        if key in CADENCE_CONFIG and (not startup or key in config_values):
+            raise ValueError(f"{path}: misplaced or duplicate config {key}")
+        previous = config_values.setdefault(key, value)
+        if previous != value:
+            raise ValueError(f"{path}: conflicting config {key}={previous} and {value}")
+
     run_mode = "full"
+    run_headers = []
     for line in text.splitlines():
+        if line.startswith(("bench: page ", warmup_marker)):
+            startup = False
         match = RUN_RE.match(line)
         if match:
             run_mode = match.group("mode")
+            run_headers.append(line)
             if run_mode != "full":
-                config_values["run_mode"] = run_mode
+                set_config("run_mode", run_mode)
                 if match.group("case") is not None:
-                    config_values["run_case"] = match.group("case")
+                    set_config("run_case", match.group("case"))
                 if match.group("dwell") is not None:
-                    config_values["run_dwell_ms"] = match.group("dwell")
+                    set_config("run_dwell_ms", match.group("dwell"))
             continue
         match = CONFIG_RE.match(line)
         if match:
             for item in match.group("values").split():
                 if "=" in item:
                     key, value = item.split("=", 1)
-                    config_values[key] = value
+                    set_config(key, value)
             continue
         match = RESOLVED_CONFIG_RE.search(line)
         if match:
             for item in match.group("values").split():
                 if "=" in item:
                     key, value = item.split("=", 1)
-                    config_values[f"resolved_{key}"] = value
+                    set_config(f"resolved_{key}", value)
     config = tuple(sorted(config_values.items())) if config_values else None
     for line in summary.splitlines():
         if line.startswith("bench: aggregate cpu"):
@@ -583,11 +907,15 @@ def parse_log(path: Path) -> Run:
             continue
         match = AGGREGATE_UI_RE.match(line)
         if match:
+            if raw_ui_step_us is not None:
+                raise ValueError(f"{path}: duplicate UI-step aggregate")
             raw_ui_step_us = int(match["step_us"])
             continue
         match = ROW_RE.match(line)
         if match:
             values = match.groupdict()
+            if values["name"] in pages:
+                raise ValueError(f"{path}: duplicate summary row on {values['name']!r}")
             pages[values["name"]] = Page(
                 wall_fps=float(values["wall"]),
                 busy_fps=float(values["busy"]),
@@ -603,17 +931,25 @@ def parse_log(path: Path) -> Run:
         match = AGGREGATE_ACTIVE_RE.match(line) or \
             HISTORICAL_AGGREGATE_BUSY_RE.match(line)
         if match:
+            if active_fps is not None:
+                raise ValueError(f"{path}: duplicate active throughput")
             active_fps = float(match.group("fps"))
             continue
         match = AGGREGATE_WALL_RE.match(line)
         if match:
+            if wall_fps is not None:
+                raise ValueError(f"{path}: duplicate wall throughput")
             wall_fps = float(match.group("fps"))
             continue
         match = AGGREGATE_RAW_RE.match(line)
         if match:
+            if raw_frames is not None:
+                raise ValueError(f"{path}: duplicate aggregate raw counters")
             raw_frames = int(match.group("frames"))
             raw_wall_us = int(match.group("wall_us"))
             raw_busy_us = int(match.group("busy_us"))
+            if match["ratio"] is not None:
+                busy_ratio = float(match["ratio"])
             continue
         match = LEGACY_RE.match(line) or HISTORICAL_WEIGHTED_RE.match(line)
         if match:
@@ -627,13 +963,25 @@ def parse_log(path: Path) -> Run:
     # so only those three account for the samples.
     try:
         protocol = int(config_map.get("protocol", 0))
-    except ValueError:
-        protocol = 0
+    except ValueError as error:
+        raise ValueError(f"{path}: invalid benchmark protocol") from error
+    workload = {}
+    paced = {}
+    work_units = {}
+    boot = None
+    if protocol > 32:
+        raise ValueError(f"{path}: unsupported benchmark protocol {protocol}")
+    if protocol < 31 and ("bench: paced " in text or config_map.get("applications") == "v2"):
+        raise ValueError(f"{path}: paced pages require protocol 31 or 32")
+    if protocol == 32:
+        if (config_map.get("protocol") != "32" or
+                any(config_map.get(k) != v for k, v in CADENCE_CONFIG.items())):
+            raise ValueError(f"{path}: invalid protocol 32 cadence or cancel timing configuration")
+    elif CADENCE_CONFIG.keys() & config_map.keys() or CADENCE_MARKER.search(text):
+        raise ValueError(f"{path}: cadence and visual cancel timing require protocol 32")
     if protocol >= 18:
-        manifest = Path(__file__).resolve().parents[1] / "main/bench_cases.inc"
-        cases = dict(re.findall(
-            r'^BENCH_CASE\((\w+),\s*\w+,\s*"([^"]+)"',
-            manifest.read_text(encoding="utf-8"), re.MULTILINE))
+        manifest = case_manifest(protocol)
+        cases = {case.case_id: name for name, case in manifest.items()}
         if protocol < 23:
             cases.pop("P_EFFECTS", None)
         if protocol < 20:
@@ -648,12 +996,56 @@ def parse_log(path: Path) -> Run:
                      if not key.startswith("P_LOAD") and key != "P_DROPDOWN"}
         if run_mode == "full":
             expected_pages = set(cases.values())
-        elif run_mode == "soak" and config_map.get("run_case") in cases:
+        elif (run_mode == "soak" and config_map.get("run_case") in cases and
+              not manifest[cases[config_map["run_case"]]].target_hz):
             expected_pages = {cases[config_map["run_case"]]}
         else:
             raise ValueError(f"{path}: invalid benchmark case selection")
         if set(pages) != expected_pages:
             raise ValueError(f"{path}: incomplete or unexpected case coverage")
+        if protocol >= 31:
+            boot = boot_identity(path, text)
+            if not all(config_map.get(k) for k in ("target", "logical", "pixel", "panel",
+                                                   "rotation", "drawbuf", "target_hz")):
+                raise ValueError(f"{path}: incomplete hardware fingerprint")
+            if (len(re.findall(r"^bench: measured lap=[1-9]\d* complete$", transition_text, re.M)) != 1 or
+                    len(re.findall(r"^bench: measurement end$", summary, re.M)) != 1):
+                raise ValueError(f"{path}: expected a completed lap and one measurement trailer")
+            if run_mode == "full":
+                header = f"bench: run mode=full cases={len(manifest)}"
+            else:
+                title = cases[config_map["run_case"]]
+                case = manifest[title]
+                header = (f'bench: run mode=soak case={case.case_id} name="{title}" '
+                          f'category={case.category} dwell_ms={config_map.get("run_dwell_ms")}')
+            if (config_map.get("sample_start") != "after_setup" or config_map.get("applications") != "v2" or
+                    re.search(r"^apps:", text, re.M) or measured_start < 0 or run_headers != [header] or
+                    (run_mode == "full" and "run_dwell_ms" in config_map)):
+                raise ValueError(f"{path}: invalid unified benchmark configuration")
+            order = [name for name in manifest if name in expected_pages]
+            if any(list(records) != order for records in (pages, raw_pages, pressure_results, viewport_pages, ui_pages)):
+                raise ValueError(f"{path}: incomplete or unordered page records")
+            workload = validate_workload(path, transition_text, pages, config_map, manifest)
+            if run_mode == "full":
+                # A lone warm-up delimiter cannot establish that every case ran.
+                if (text.count(warmup_marker) != 1 or
+                        validate_workload(path, text[:measured_start], pages, config_map, manifest) != workload):
+                    raise ValueError(f"{path}: warm-up and measured workloads differ")
+            warmup = text[:measured_start]
+            if protocol == 32 and ("bench: paced" in warmup or CADENCE_MARKER.search(warmup)):
+                validate_paced(path, warmup, workload, cadence=True)
+            if protocol == 32 and CADENCE_MARKER.search(summary):
+                # The trailer is unique (checked above). Never borrow records
+                # from a subsequent lap or hide boot/runtime errors by trimming text.
+                measured_summary, tail = re.split(r"^bench: measurement end$", summary, flags=re.M)
+                if CADENCE_MARKER.search(measured_summary):
+                    raise ValueError(f"{path}: misplaced cadence in measured summary")
+                validate_paced(path, tail, workload, cadence=True, partial=True)
+            paced = validate_paced(path, transition_text, workload, cadence=protocol == 32, raw_pages=raw_pages)
+            work_units = validate_activity(path, transition_text, workload)
+            if set(transitions) != {name for name, case in workload.items()
+                                    if case.case_id.startswith(("TRANSITION_", "DRAG_"))}:
+                raise ValueError(f"{path}: incomplete or unexpected transition coverage")
         if any(page.frames == 0 for page in raw_pages.values()):
             raise ValueError(f"{path}: case produced no rendered frames")
         if set(pressure_results) != set(pages):
@@ -667,6 +1059,8 @@ def parse_log(path: Path) -> Run:
             if ticks == 0 or errors or requests != accepted + rejected:
                 raise ValueError(f"{path}: invalid pressure accounting on {name!r}")
             expected_mode = "transition" if name in transitions else config_map["pressure"]
+            if name in paced:
+                expected_mode = "native"
             if result["mode"] != expected_mode or \
                     result["period"] != config_map.get("pressure_ms"):
                 raise ValueError(f"{path}: pressure mode mismatch on {name!r}")
@@ -718,6 +1112,8 @@ def parse_log(path: Path) -> Run:
         if errors or up == 0 or prepends > 1 or appends > 1 or \
                 count != 32 + 4 * prepends + appends or first != 8 - 4 * prepends:
             raise ValueError(f"{path}: invalid message workload counters")
+        if "messages" not in raw_pages:
+            raise ValueError(f"{path}: missing message timing counters")
         if raw_pages["messages"].elapsed_us >= 3_000_000 and \
                 (down == 0 or prepends != 1 or appends != 1):
             raise ValueError(f"{path}: incomplete timed message workload")
@@ -733,7 +1129,8 @@ def parse_log(path: Path) -> Run:
                 if name not in pages:
                     continue
                 result = vector_results.get(name)
-                if result is None or result[0] == 0 or result[1] != expected_commands(case, result[0]) or result[2] != 0:
+                if (result is None or result[0] == 0 or result[1] != expected_commands(case, result[0])
+                        or result[2] != 0 or (protocol >= 31 and result[0] != work_units[name])):
                     raise ValueError(f"{path}: missing or invalid vector workload on {name!r}")
             if protocol >= 22 and "vector eyes" in pages:
                 eyes = re.findall(r"^bench: eyes open=(\d+) closed=(\d+) errors=(\d+)$", transition_text, re.MULTILINE)
@@ -782,7 +1179,7 @@ def parse_log(path: Path) -> Run:
         if rotation_result is None:
             raise ValueError(f"{path}: missing image rotation workload result")
         updates, commands = rotation_result
-        if updates == 0 or commands != updates * 2:
+        if updates == 0 or commands != updates * 2 or (protocol >= 31 and updates != work_units["image rotation"]):
             raise ValueError(
                 f"{path}: invalid image rotation workload result"
                 f" (updates={updates}, commands={commands})")
@@ -793,6 +1190,17 @@ def parse_log(path: Path) -> Run:
             raise ValueError(
                 f"{path}: invalid transition sample {name!r}"
                 f" (count={transition.count}, errors={transition.errors})")
+        if protocol >= 30 and not 0 <= transition.p50_us <= transition.p95_us <= transition.max_us:
+            raise ValueError(f"{path}: inconsistent transition latency for {name}")
+        if protocol >= 31:
+            # The nearest-rank P95 of at most 16 values is their maximum.
+            # Only a wrapped window can omit the all-time maximum.
+            if (transition.count != work_units[name] or transition.frames > raw_pages[name].frames or
+                    not matches_tenth(transition.frames / transition.count, transition.frames_avg) or
+                    transition.max_us > raw_pages[name].elapsed_us or
+                    transition.latency_avg_us > transition.max_us or
+                    (transition.count <= 16 and transition.p95_us != transition.max_us)):
+                raise ValueError(f"{path}: inconsistent transition counters on {name!r}")
         selected = transition.snapshot + transition.direct + \
             transition.inplace + transition.path_failures
         if protocol < 8:
@@ -808,14 +1216,15 @@ def parse_log(path: Path) -> Run:
             # snapshots are unavailable. Only paths that still fail to render
             # are recorded as both a path failure and a no-visual sample.
             expected_no_visual = transition.path_failures
-        elif name == "drag cancel":
-            # A cancel may either animate back to the current scene or finish
-            # immediately when the platform has no visual drag path.
+        elif name == "drag cancel" and protocol < 32:
+            # Historical release-only timing did not cover the return animation.
             expected_no_visual = None
         else:
             expected_no_visual = 0
-        if expected_no_visual is not None and \
-                transition.no_visual != expected_no_visual:
+        if protocol == 32 and name == "drag cancel" and transition.frames < transition.count:
+            raise ValueError(f"{path}: insufficient visual frames for drag cancel")
+        if (transition.no_visual > transition.count or
+                expected_no_visual is not None and transition.no_visual != expected_no_visual):
             raise ValueError(
                 f"{path}: unexpected no-visual count on {name!r}")
     if drawer_result is not None:
@@ -882,6 +1291,8 @@ def parse_log(path: Path) -> Run:
                 f"{path}: invalid grid interaction"
                 f" (binds={binds}, drags={drags}, errors={errors})")
     if protocol >= 9:
+        if raw_frames is None:
+            raise ValueError(f"{path}: missing aggregate raw counters")
         if set(raw_pages) != set(pages):
             raise ValueError(
                 f"{path}: per-page raw counter set does not match summary")
@@ -889,6 +1300,15 @@ def parse_log(path: Path) -> Run:
             raw = raw_pages[name]
             if raw.elapsed_us == 0 or raw.busy_us == 0 or raw.frames == 0:
                 raise ValueError(f"{path}: zero raw counter on {name!r}")
+            # Render/submit are nested in busy time. Service runs separately
+            # on the same task; UI steps straddle the timer callbacks.
+            if (raw.render_us + raw.submit_us > raw.busy_us or
+                    raw.busy_us + raw.service_us > raw.elapsed_us or
+                    (not raw.service_steps and (raw.service_us or raw.commands))):
+                raise ValueError(f"{path}: inconsistent page timing on {name!r}")
+            dwell_ms = int(config_map.get("run_dwell_ms", page.seconds * 1000))
+            if protocol >= 29 and (page.seconds != dwell_ms // 1000 or raw.elapsed_us < dwell_ms * 1000):
+                raise ValueError(f"{path}: inconsistent page dwell on {name!r}")
             expected = (
                 raw.frames * 1_000_000.0 / raw.elapsed_us,
                 raw.frames * 1_000_000.0 / raw.busy_us,
@@ -903,7 +1323,7 @@ def parse_log(path: Path) -> Run:
                 page.submit_ms, page.service_us or 0.0,
                 page.commands_s or 0.0,
             )
-            if any(abs(a - b) > 0.11 for a, b in zip(expected, reported)):
+            if any(not matches_tenth(a, b, single=True) for a, b in zip(expected, reported)):
                 raise ValueError(
                     f"{path}: summary row does not match raw data on {name!r}")
     if raw_frames is not None:
@@ -911,11 +1331,13 @@ def parse_log(path: Path) -> Run:
             raise ValueError(f"{path}: invalid zero aggregate raw time")
         raw_wall_fps = raw_frames * 1000000.0 / raw_wall_us
         raw_active_fps = raw_frames * 1000000.0 / raw_busy_us
-        if wall_fps is None or abs(raw_wall_fps - wall_fps) > 0.11:
+        if wall_fps is None or not matches_tenth(raw_wall_fps, wall_fps):
             raise ValueError(f"{path}: wall aggregate does not match raw data")
-        if active_fps is None or abs(raw_active_fps - active_fps) > 0.11:
+        if active_fps is None or not matches_tenth(raw_active_fps, active_fps):
             raise ValueError(
                 f"{path}: active aggregate does not match raw data")
+        if busy_ratio is not None and not matches_tenth(raw_busy_us * 100.0 / raw_wall_us, busy_ratio):
+            raise ValueError(f"{path}: render busy ratio does not match raw data")
         if protocol >= 9 and (
                 sum(item.frames for item in raw_pages.values()) != raw_frames or
                 sum(item.elapsed_us for item in raw_pages.values()) !=
@@ -933,16 +1355,78 @@ def parse_log(path: Path) -> Run:
         cpu_pages, cpu_aggregate = validate_cpu_records(
             path, cpu_records, aggregate_cpu_records, config_map, raw_pages, raw_wall_us)
     if active_fps is not None:
-        return Run(versions[-1], active_fps, "aggregate_active_fps",
+        return Run(versions[-1], active_fps, "lap_active_fps" if protocol >= 31 else "aggregate_active_fps",
                    wall_fps, legacy_fps, pages, transitions, config, raw_frames,
                    raw_wall_us, raw_busy_us, ui_pages, raw_ui_step_us, viewport_pages,
-                   cpu_pages, cpu_aggregate)
+                   cpu_pages, cpu_aggregate, raw_pages if protocol >= 9 else {}, workload, paced, work_units, boot)
     return Run(versions[-1], legacy_fps, "legacy_weighted_busy_score",
                None, legacy_fps, pages, transitions, config, None, None, None)
 
 
 def percent(current: float, baseline: float) -> float:
     return (current / baseline - 1.0) * 100.0
+
+
+def format_delta(current: float | None, baseline: float | None) -> str:
+    return f"{percent(current, baseline):+.1f}%" if baseline and current is not None else "—"
+
+
+def cancel_note(config: dict) -> str:
+    if config.get("protocol") == "32":
+        return "Drag cancel: release to gsp_transition_cancel return (visual end at the backend, not scanout)."
+    return "Drag cancel: release-only timing, not the return animation duration."
+
+
+def cadence_table(groups: dict[str, list[dict]]) -> list[str]:
+    """Use the same per-run ratios for a single pair and independent boot medians."""
+    first = next(iter(groups.values()))[0]
+    names = [name for name, row in first.items() if "slot_execution_pct" in row]
+    if not names:
+        return []
+    lines = ["", "Paced cadence (per-group medians). Slots = updates / scheduled slots. "
+             "Changes count integer position changes only, not verified pixel changes.",
+             "Repeated positions may need fewer commits. * Some run had more commits than changes, "
+             "not an efficiency gain.", "",
+             "| Case | Group | Slots % | Unchanged | Changes | Commits/change % | Late gaps | P50 µs | P95−P50 µs | "
+             "Longest late run | Longest skipped run |", "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for name in names:
+        for label, runs in groups.items():
+            rows = [run[name] for run in runs]
+
+            def mid(key):
+                return median(row[key] for row in rows)
+
+            unchanged = changes = ratio = "—"
+            if "position_changes" in rows[0]:
+                unchanged = f"{mid('unchanged'):g}"
+                changes = f"{mid('position_changes'):g}"
+                ratio = f"{mid('commits_per_change_pct'):.2f}"
+                if any(row["commits_exceed_changes"] for row in rows):
+                    ratio += "*"
+            lines.append(f"| {name} | {label} | {mid('slot_execution_pct'):.2f} | {unchanged} | {changes} | {ratio} | "
+                         f"{mid('late'):g} | {mid('p50_commit_gap_us'):g} | {mid('p95_minus_p50_us'):g} | "
+                         f"{mid('max_late_run'):g} | {mid('max_skip_run'):g} |")
+    return lines
+
+
+def print_cases(device: str, baseline: Run, current: Run) -> None:
+    print(f"\n### {device}: `{baseline.version}` → `{current.version}`\n")
+    print("| Case | Target Hz | Baseline wall FPS | Current wall FPS | Delta | "
+          "Baseline CPU % | Current CPU % | CPU Δ pp | Commit P95 Δ | Late Δ pp |")
+    print("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+    for name, case in baseline.workload.items():
+        old = baseline.throughput(name, wall=True)
+        new = current.throughput(name, wall=True)
+        old_cpu, new_cpu = (run.cpu_pages[name].raw_busy_percent for run in (baseline, current))
+        gap = late = "—"
+        if case.target_hz:
+            a, b = baseline.paced[name], current.paced[name]
+            gap = format_delta(b["p95_commit_gap_us"], a["p95_commit_gap_us"])
+            late = f"{b['late_pct'] - a['late_pct']:+.2f}"
+        print(f"| {name} | {case.target_hz or '—'} | {old:.2f} | {new:.2f} | {format_delta(new, old)} | "
+              f"{old_cpu:.2f} | {new_cpu:.2f} | {new_cpu - old_cpu:+.2f} | {gap} | {late} |")
+    for line in cadence_table({"Baseline": [baseline.paced], "Current": [current.paced]}):
+        print(line)
 
 
 def main() -> int:
@@ -962,18 +1446,22 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    print("| Device | Baseline | Current | Metric | Baseline | Current | Delta |"
-          " Wall baseline | Wall current | Wall delta |")
-    print("|---|---:|---:|---|---:|---:|---:|---:|---:|---:|")
     parsed: list[tuple[str, Run, Run]] = []
     for device, baseline_path, current_path in args.pair:
         baseline = parse_log(Path(baseline_path))
         current = parse_log(Path(current_path))
+        if dict(baseline.config or ()).get("protocol") != dict(current.config or ()).get("protocol"):
+            raise ValueError(f"{device}: benchmark protocol mismatch")
+        if baseline.boot and current.boot:
+            if baseline.boot[1] != current.boot[1]:
+                raise ValueError(f"{device}: board revision, clock or ESP-IDF mismatch")
+            if baseline.cpu_pages == current.cpu_pages and baseline.raw_pages == current.raw_pages:
+                raise ValueError(f"{device}: duplicate measurement; use independent boots")
         if baseline.metric != current.metric:
             raise ValueError(
                 f"{device}: metric mismatch ({baseline.metric} vs "
                 f"{current.metric}); do not compare different statistics")
-        if set(baseline.pages) != set(current.pages):
+        if set(baseline.pages) != set(current.pages) or baseline.workload != current.workload:
             raise ValueError(
                 f"{device}: page set mismatch; do not compare"
                 " different workloads")
@@ -992,28 +1480,38 @@ def main() -> int:
                 f"{device}: benchmark configuration mismatch; do not"
                 " compare different target/display configurations")
         parsed.append((device, baseline, current))
-        delta = percent(current.score_fps, baseline.score_fps)
+    historical = [pair for pair in parsed if not pair[1].workload]
+    if historical:
+        print("| Device | Baseline | Current | Metric | Baseline | Current | Delta |"
+              " Wall baseline | Wall current | Wall delta |")
+        print("|---|---:|---:|---|---:|---:|---:|---:|---:|---:|")
+    for device, baseline, current in historical:
+        delta = format_delta(current.throughput(), baseline.throughput())
         if baseline.wall_fps is not None and current.wall_fps is not None:
-            wall_delta = percent(current.wall_fps, baseline.wall_fps)
+            wall_delta = format_delta(current.throughput(wall=True), baseline.throughput(wall=True))
             wall_values = (
                 f"{baseline.wall_fps:.1f} | {current.wall_fps:.1f} | "
-                f"{wall_delta:+.1f}%")
+                f"{wall_delta}")
         else:
             wall_values = "— | — | —"
         print(
             f"| {device} | `{baseline.version}` | `{current.version}` | "
             f"{baseline.metric} | {baseline.score_fps:.1f} | "
-            f"{current.score_fps:.1f} | {delta:+.1f}% | {wall_values} |"
+            f"{current.score_fps:.1f} | {delta} | {wall_values} |"
         )
 
-    if any(baseline.cpu_aggregate and current.cpu_aggregate for _, baseline, current in parsed):
+    if any(baseline.cpu_aggregate and current.cpu_aggregate for _, baseline, current in historical):
         print("\n| Device | Baseline CPU busy | Current CPU busy | Change (percentage points) |")
         print("|---|---:|---:|---:|")
-        for device, baseline, current in parsed:
+        for device, baseline, current in historical:
             if baseline.cpu_aggregate and current.cpu_aggregate:
                 old = baseline.cpu_aggregate.busy_percent
                 new = current.cpu_aggregate.busy_percent
                 print(f"| {device} | {old:.2f}% | {new:.2f}% | {new - old:+.2f} |")
+
+    for device, baseline, current in parsed:
+        if baseline.workload:
+            print_cases(device, baseline, current)
 
     if args.details:
         for device, baseline, current in parsed:
@@ -1023,24 +1521,19 @@ def main() -> int:
             print("|---|---:|---:|---:|---:|---:|---:|")
             service_profile = dict(baseline.config or ()).get("service_profile")
             for name, old in baseline.pages.items():
-                new = current.pages.get(name)
-                if new is None:
-                    print(f"| {name} | {old.busy_fps:.1f} | missing | — | "
-                          "— | — | — |")
-                    continue
-                delta = percent(new.busy_fps, old.busy_fps)
+                new = current.pages[name]
+                delta = format_delta(current.throughput(name), baseline.throughput(name))
                 if (service_profile == "off" or
                         old.service_us is None or new.service_us is None):
                     service = "— | — | —"
                 else:
-                    service_delta = percent(new.service_us, old.service_us) \
-                        if old.service_us != 0 else 0.0
+                    service_delta = format_delta(new.service_us, old.service_us)
                     service = (f"{old.service_us:.1f} | "
                                f"{new.service_us:.1f} | "
-                               f"{service_delta:+.1f}%")
+                               f"{service_delta}")
                 print(
                     f"| {name} | {old.busy_fps:.1f} | {new.busy_fps:.1f} | "
-                    f"{delta:+.1f}% | {service} |"
+                    f"{delta} | {service} |"
                 )
             if baseline.ui_pages and current.ui_pages:
                 print(f"\n#### {device} UI-step work (includes viewport snapshots)\n")
@@ -1048,9 +1541,9 @@ def main() -> int:
                 print("|---|---:|---:|---:|---:|---:|")
                 for name, old in baseline.ui_pages.items():
                     new = current.ui_pages[name]
-                    delta = percent(new.step_us, old.step_us)
-                    print(f"| {name} | {old.step_us} | {new.step_us} | {delta:+.1f}% | {old.steps} | {new.steps} |")
-            if baseline.cpu_pages and current.cpu_pages:
+                    delta = format_delta(new.step_us, old.step_us)
+                    print(f"| {name} | {old.step_us} | {new.step_us} | {delta} | {old.steps} | {new.steps} |")
+            if baseline.cpu_pages and current.cpu_pages and not baseline.workload:
                 print(f"\n#### {device} all-core CPU busy\n")
                 print("| Page | Baseline CPU busy | Current CPU busy | Change (percentage points) |")
                 print("|---|---:|---:|---:|")
@@ -1060,18 +1553,19 @@ def main() -> int:
                           f"{new.busy_percent - old.busy_percent:+.2f} |")
             if baseline.transitions:
                 print(f"\n#### {device} transition latency\n")
+                if "drag cancel" in baseline.transitions:
+                    print(cancel_note(dict(baseline.config or ())) + "\n")
                 print("| Transition | Count/errors | Baseline p95 us | "
                       "Current p95 us | Delta | Baseline frames | "
                       "Current frames | Current paths S/D/I/T/F |")
                 print("|---|---:|---:|---:|---:|---:|---:|---:|")
                 for name, old in baseline.transitions.items():
                     new = current.transitions[name]
-                    latency_delta = percent(new.p95_us, old.p95_us) \
-                        if old.p95_us != 0 else 0.0
+                    latency_delta = format_delta(new.p95_us, old.p95_us)
                     print(
                         f"| {name} | {new.count}/{new.errors} | "
                         f"{old.p95_us} | {new.p95_us} | "
-                        f"{latency_delta:+.1f}% | {old.frames_avg:.1f} | "
+                        f"{latency_delta} | {old.frames_avg:.1f} | "
                         f"{new.frames_avg:.1f} | "
                         f"{new.snapshot}/{new.direct}/{new.inplace}/"
                         f"{new.streamed}/{new.path_failures} |"
@@ -1080,4 +1574,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except (ValueError, OSError) as error:
+        raise SystemExit(str(error)) from None

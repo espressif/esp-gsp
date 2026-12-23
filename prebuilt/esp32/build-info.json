@@ -1,7 +1,7 @@
 {
   "archive": {
     "file": "libesp-gsp.a",
-    "sha256": "e3b8005248cc83fb754c9a219dee83ac45352db7702a111b68a19a11d84cd491"
+    "sha256": "6bf1bbf4f8800774ce65b1ab1632894c7c155b0776a098104a9a9ac51d719601"
   },
   "build": {
     "assertions": "enabled",
@@ -21,7 +21,7 @@
   },
   "component": {
     "name": "espressif/esp-gsp",
-    "version": "1.12.2"
+    "version": "1.13.0"
   },
   "esp_idf": {
     "commit": "fff9895c82d744c7237be8847347bdd1b07c6643",
@@ -30,7 +30,7 @@
   },
   "schema_version": 1,
   "source": {
-    "commit": "2c6a1094def652ce29a41741f0185afdbd125e40",
+    "commit": "60d0fadb9b9e2364c03eaa9fb4593026dc4b9741",
     "dirty": false
   },
   "target": {

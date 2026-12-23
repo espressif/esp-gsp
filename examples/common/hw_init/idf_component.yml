@@ -3,7 +3,7 @@ description: Shared LCD/touch bring-up for the esp-gsp examples.
 dependencies:
   idf: ">=6.0"
   espressif/esp_display_present:
-    version: "^1.1.2"
+    version: "^2.0.0"
     public: true
   espressif/esp_lcd_touch:
     version: "^1"
@@ -23,6 +23,10 @@ dependencies:
     version: "^2.1.0"
     rules:
       - if: "target == esp32s31"
+  espressif/esp_lcd_touch_cst9220:
+    version: "^0.1.2"
+    rules:
+      - if: "target == esp32s31"
   waveshare/esp_lcd_touch_cst9217:
     version: "^2.0.0"
     rules:
@@ -37,3 +41,15 @@ dependencies:
     version: "^2"
   espressif/esp_lcd_ili9341:
     version: "^2"
+  esp_lcd_st77926:
+    git: https://github.com/espressif/esp-iot-solution.git
+    version: 11ba5269a35a5a37f1fdb9982352b26091bf7f94
+    path: components/display/lcd/esp_lcd_st77926
+    rules:
+      - if: "target == esp32c61"
+  esp_lcd_touch_st77926:
+    git: https://github.com/espressif/esp-iot-solution.git
+    version: 11ba5269a35a5a37f1fdb9982352b26091bf7f94
+    path: components/display/lcd_touch/esp_lcd_touch_st77926
+    rules:
+      - if: "target == esp32c61"

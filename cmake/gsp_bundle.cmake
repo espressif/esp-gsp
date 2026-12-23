@@ -90,6 +90,16 @@ function(gsp_enable_freetype)
     message(STATUS "esp-gsp: FreeType enabled by application")
 endfunction()
 
+# Memory-mapped PSRAM alone cannot serve heap_caps allocations. Keep
+# explicit PROFILE overrides and SDKs without the MEMMAP choice unchanged.
+function(_esp_gsp_profile_psram out_var explicit_profile)
+    if(CONFIG_SPIRAM AND (NOT CONFIG_SPIRAM_USE_MEMMAP OR explicit_profile))
+        set(${out_var} ON PARENT_SCOPE)
+    else()
+        set(${out_var} OFF PARENT_SCOPE)
+    endif()
+endfunction()
+
 function(_esp_gsp_jpeg_enabled out_var)
     if(DEFINED CONFIG_ESP_GSP_ENABLE_JPEG AND NOT CONFIG_ESP_GSP_ENABLE_JPEG)
         set(${out_var} OFF PARENT_SCOPE)
@@ -166,8 +176,8 @@ function(gsp_add_bundle target)
     esp_gsp_component_inputs(component_args component_deps "${ARG_COMPONENTS_DIR}")
     if(NOT ARG_SCENES)
         set(gsp_default_scene_dir "${PROJECT_DIR}/scenes")
-        file(GLOB ARG_SCENES CONFIGURE_DEPENDS
-            "${gsp_default_scene_dir}/*.json")
+        esp_gsp_glob_literal(scene_dir_pattern "${gsp_default_scene_dir}")
+        file(GLOB ARG_SCENES CONFIGURE_DEPENDS LIST_DIRECTORIES FALSE "${scene_dir_pattern}/*.json")
         list(SORT ARG_SCENES)
         if(NOT ARG_SCENES)
             message(FATAL_ERROR
@@ -225,12 +235,13 @@ function(gsp_add_bundle target)
     set(bundle_config_args "")
     set(gspc_source_deps "")
     if(gspc_command STREQUAL "${gsp_root}/ci/gspc-dev")
+        esp_gsp_glob_literal(gspc_pattern "${gsp_root}/tools/gspc")
         file(GLOB_RECURSE gspc_source_deps CONFIGURE_DEPENDS
-            "${gsp_root}/tools/gspc/*.rs"
-            "${gsp_root}/tools/gspc/Cargo.toml"
-            "${gsp_root}/tools/gspc/Cargo.lock"
-            "${gsp_root}/tools/gspc/*/Cargo.toml"
-            "${gsp_root}/tools/gspc/*/build.rs")
+            "${gspc_pattern}/*.rs"
+            "${gspc_pattern}/Cargo.toml"
+            "${gspc_pattern}/Cargo.lock"
+            "${gspc_pattern}/*/Cargo.toml"
+            "${gspc_pattern}/*/build.rs")
         list(APPEND gspc_source_deps
             "${gsp_root}/formats/gsp_format.yaml")
     endif()
@@ -305,8 +316,9 @@ function(gsp_add_bundle target)
             AND ARG_IMAGE_CACHE_BYTES)
         message(FATAL_ERROR "gsp_add_bundle: IMAGE_CACHE_BYTES conflicts with CONFIG_ESP_GSP_ENABLE_IMAGE_CACHE=n. Enable decoded-image caching or omit IMAGE_CACHE_BYTES to use region decoding.")
     endif()
+    _esp_gsp_profile_psram(profile_psram "${ARG_PROFILE}")
     if((DEFINED CONFIG_ESP_GSP_ENABLE_IMAGE_CACHE AND NOT CONFIG_ESP_GSP_ENABLE_IMAGE_CACHE)
-            OR (NOT CONFIG_SPIRAM AND NOT ARG_IMAGE_CACHE_BYTES))
+            OR (NOT profile_psram AND NOT ARG_IMAGE_CACHE_BYTES))
         list(APPEND bundle_config_args --default-disable-image-cache)
     endif()
     if(ARG_DYNAMIC_FONT)
@@ -357,7 +369,7 @@ function(gsp_add_bundle target)
         set(profile_args
             --platform-soc "${IDF_TARGET}"
             --pixel-format "${ARG_PIXEL_FORMAT}")
-        if(CONFIG_SPIRAM)
+        if(profile_psram)
             list(APPEND profile_args --psram)
         endif()
         # JPEG/JPEG_A8 always needs a decoded-image cache. Hardware
@@ -366,7 +378,7 @@ function(gsp_add_bundle target)
         # without changing the compiler's hardware-only auto-JPEG policy.
         set(decoded_cache_available FALSE)
         if(CONFIG_ESP_GSP_ENABLE_IMAGE_CACHE AND
-                (CONFIG_SPIRAM OR ARG_IMAGE_CACHE_BYTES))
+                (profile_psram OR ARG_IMAGE_CACHE_BYTES))
             set(decoded_cache_available TRUE)
         endif()
         _esp_gsp_jpeg_profile_args(jpeg_profile_args
@@ -484,7 +496,8 @@ function(gsp_add_bundle target)
             list(APPEND i18n_args --i18n-strict)
         endif()
         if(IS_DIRECTORY "${i18n_abs}")
-            file(GLOB i18n_deps CONFIGURE_DEPENDS "${i18n_abs}/*.json")
+            esp_gsp_glob_literal(i18n_pattern "${i18n_abs}")
+            file(GLOB i18n_deps CONFIGURE_DEPENDS LIST_DIRECTORIES FALSE "${i18n_pattern}/*.json")
         else()
             set(i18n_deps "${i18n_abs}")
         endif()
@@ -499,6 +512,8 @@ function(gsp_add_bundle target)
         set_property(TARGET ${target} PROPERTY ESP_GSP_ASSET_PROFILE_DEPS "${profile_deps}")
     endif()
 
+    esp_gsp_check_command_paths(${gspc_command} ${scene_paths} ${component_deps}
+        ${profile_deps} ${dynamic_font_deps} ${i18n_args} ${i18n_deps})
     add_custom_command(
         OUTPUT "${bundle_path}" "${api_header}" "${gen_dir}/${ARG_SYMBOL}_gsp.api.json"
                ${context_outputs} ${scene_api_headers}
@@ -634,11 +649,12 @@ function(gsp_add_assets target)
             set(ARG_PIXEL_FORMAT rgb565)
         endif()
         set(profile_args --platform-soc "${IDF_TARGET}" --pixel-format "${ARG_PIXEL_FORMAT}")
-        if(CONFIG_SPIRAM)
+        _esp_gsp_profile_psram(profile_psram "")
+        if(profile_psram)
             list(APPEND profile_args --psram)
         endif()
         set(decoded_cache_available FALSE)
-        if(CONFIG_ESP_GSP_ENABLE_IMAGE_CACHE AND CONFIG_SPIRAM)
+        if(CONFIG_ESP_GSP_ENABLE_IMAGE_CACHE AND profile_psram)
             set(decoded_cache_available TRUE)
         endif()
         _esp_gsp_jpeg_profile_args(jpeg_profile_args
@@ -648,13 +664,15 @@ function(gsp_add_assets target)
     _esp_gsp_apply_jpeg_disable_constraint(profile_args)
     _esp_gsp_apply_animation_deflate_constraint(profile_args)
     if(gspc_command STREQUAL "${gsp_root}/ci/gspc-dev")
+        esp_gsp_glob_literal(gspc_pattern "${gsp_root}/tools/gspc")
         file(GLOB_RECURSE source_deps CONFIGURE_DEPENDS
-            "${gsp_root}/tools/gspc/*.rs" "${gsp_root}/tools/gspc/*/Cargo.toml")
+            "${gspc_pattern}/*.rs" "${gspc_pattern}/*/Cargo.toml")
         list(APPEND dependencies ${source_deps} "${gsp_root}/tools/gspc/Cargo.lock")
     endif()
     set(gen_dir "${CMAKE_CURRENT_BINARY_DIR}/gsp_assets_${ARG_SYMBOL}")
     set(package "${gen_dir}/${ARG_SYMBOL}.gspb")
     set(header "${gen_dir}/${ARG_SYMBOL}.h")
+    esp_gsp_check_command_paths(${gspc_command} ${dependencies})
     add_custom_command(OUTPUT "${package}" "${header}"
         COMMAND ${gspc_command} assets "${manifest}" ${profile_args}
                 --symbol "${ARG_SYMBOL}" -o "${package}" --depfile "${gen_dir}/${ARG_SYMBOL}.d"

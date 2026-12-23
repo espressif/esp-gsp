@@ -56,11 +56,11 @@ state. Verify callbacks, state projection and return/re-entry. A Toggle's
 numeric `value` 0/100 before a settled screenshot. A property write from the
 automation channel does not prove an application callback works.
 
-The source checkout contains `examples/usage/design_reference` and
-`tools/design/check.py` for a fresh build, input/assertion trace, seven frozen
+If the development checkout includes `examples/usage/design_reference` and
+`tools/design/check.py`, they support a fresh build, input/assertion trace, seven frozen
 reference captures, regional visual comparisons and C-state observations.
 `tools/design/README.md` defines its verification manifest. This is an optional
-source development tool; do not assume it is installed with a managed component
+development tool. Do not assume it is present in a public release
 or force its example structure onto an existing application.
 
 Separate scene/API/PC evidence from an owning ESP-IDF build and real-device

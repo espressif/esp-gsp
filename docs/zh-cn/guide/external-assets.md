@@ -332,7 +332,7 @@ gspc font-link build/app.gspb --output-dir build/linked --catalog build/fonts.gs
 使用 capabilities 报告 `font_catalog_version: 1` 的模拟器构建：
 
 ```sh
-gsp_sim_host --bundle build/linked/app.gspb --font-catalog build/fonts.gspb \
+python -m gsp.execute --version 1.13.0 sim --bundle build/linked/app.gspb --font-catalog build/fonts.gspb \
   --dynamic-font assets/ui.ttf --headless --frames 2
 ```
 

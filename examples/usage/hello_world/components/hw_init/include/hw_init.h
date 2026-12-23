@@ -65,6 +65,12 @@ extern "C" {
 #define HW_USE_TOUCH       0   /* knob-driven board, no touch */
 #define HW_LCD_SWAP_BYTES  1
 #define HW_LCD_TE_GPIO     (-1)
+#elif CONFIG_EXAMPLE_LCD_INTERFACE_ST77926
+#define HW_LCD_H_RES       320
+#define HW_LCD_V_RES       480
+#define HW_USE_TOUCH       1
+#define HW_LCD_SWAP_BYTES  1
+#define HW_LCD_TE_GPIO     (-1)
 #elif CONFIG_EXAMPLE_LCD_INTERFACE_QSPI
 #define HW_LCD_H_RES       360
 #define HW_LCD_V_RES       360

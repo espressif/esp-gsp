@@ -368,7 +368,7 @@ not expand its character set or replace an embedded font.
 With a simulator build that reports `font_catalog_version: 1` in capabilities:
 
 ```sh
-gsp_sim_host --bundle build/linked/app.gspb --font-catalog build/fonts.gspb \
+python -m gsp.execute --version 1.13.0 sim --bundle build/linked/app.gspb --font-catalog build/fonts.gspb \
   --dynamic-font assets/ui.ttf --headless --frames 2
 ```
 

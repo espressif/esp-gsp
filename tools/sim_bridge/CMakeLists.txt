@@ -99,8 +99,9 @@ function(gsp_add_backend target)
         esp_gsp_register_context("${context_outputs}")
     endif()
     if(gspc_command STREQUAL "${component_root}/ci/gspc-dev")
+        esp_gsp_glob_literal(gspc_pattern "${component_root}/tools/gspc")
         file(GLOB_RECURSE compiler_sources CONFIGURE_DEPENDS
-            "${component_root}/tools/gspc/*.rs" "${component_root}/tools/gspc/*/Cargo.toml")
+            "${gspc_pattern}/*.rs" "${gspc_pattern}/*/Cargo.toml")
         list(APPEND gspc_dependencies ${compiler_sources}
             "${component_root}/tools/gspc/Cargo.toml" "${component_root}/tools/gspc/Cargo.lock"
             "${component_root}/formats/gsp_format.yaml" "${component_root}/config/esp_gsp_config_schema.yml")
@@ -108,6 +109,7 @@ function(gsp_add_backend target)
     # Compatibility and context outputs are selected at configure time.
     # Recheck them when the compiler changes, even at the same path.
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${gspc_dependencies})
+    esp_gsp_check_command_paths(${gspc_command} ${scenes} ${component_deps} "${profile}")
     esp_gsp_scene_outputs(scene_headers scene_byproducts "${generated}" TRUE NINJA_NAMES_ONLY ${scenes})
     set(depfile "${generated}/app.d")
     # GSPC's depfile includes referenced fonts, images and component inputs.

@@ -48,11 +48,14 @@ idf.py set-target esp32s3 build
 
 ## PC preview
 
-Install the matching `esp-gsp-tools` package, then run from the component root:
+Install `esp-gsp-tools` in your ESP-IDF environment before configuring the
+example. Once the dependencies are installed, preview **your copy** from the
+extracted example directory.
 
 ```sh
-python3 tools/sim_bridge/run.py --project examples/scenarios/washing_machine/pc
+python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py --project pc
 ```
+
 
 The PC backend shares the application controller with the device.
 Do not launch the bundle with a bare `gsp_sim_host`: without this backend it

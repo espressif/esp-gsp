@@ -3,7 +3,7 @@
 #
 # SPDX-License-Identifier: LicenseRef-Espressif-Modified-MIT
 
-"""Validate runner evidence and export a public benchmark matrix (standard library only).
+"""Validate historical protocol 30 evidence and export the 58-case public matrix.
 
 Inputs: --plan, repeatable --runs-dir, --output-dir; --parser-dir defaults here.
 Two independent, complete 58-case boots per board/mode are required for pooled
@@ -35,10 +35,13 @@ REPEATS = 2
 SHA = re.compile(r"[a-f0-9]{64}\Z")
 TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9_+ .-]{0,63}\Z")
 PRIVATE = re.compile(r"(?:/home/|/dev/|/tmp/|[A-Za-z]:\\|\b\d{4}-\d{2}-\d{2}\b|\b20\d{6}\b|(?:[0-9a-f]{2}:){5}[0-9a-f]{2})", re.I)
+# ESP-IDF tasks can log between the printf calls in print_startup_memory.
+INFO_LINES = r"(?:I \(\d+\) [\w.-]+: [^\n]*\n)*"
 MEMORY = re.compile(
-    r"Memory \[(?P<stage>[^\]]+)\]:\n"
-    r"\s+internal:\s+free=(?P<ifree>\d+) min=(?P<imin>\d+) largest=(?P<ilargest>\d+) bytes\n"
-    r"\s+psram:\s+free=(?P<pfree>\d+) min=(?P<pmin>\d+) largest=(?P<plargest>\d+) bytes")
+    r"Memory \[(?P<stage>[^\]\n]+)\]:\n"
+    rf"{INFO_LINES}[ \t]+internal:[ \t]+free=(?P<ifree>\d+) min=(?P<imin>\d+) largest=(?P<ilargest>\d+) bytes\n"
+    rf"{INFO_LINES}[ \t]+psram:[ \t]+free=(?P<pfree>\d+) min=(?P<pmin>\d+) largest=(?P<plargest>\d+) bytes"
+    rf"(?:\n{INFO_LINES}[ \t]+internal_dma:[ \t]+largest=(?P<dma>\d+) bytes)?")
 STAGES = {"app_main entry": "app_entry", "LCD initialized": "lcd_initialized",
           "touch initialized": "touch_initialized", "GSP started": "gsp_started"}
 FINGERPRINT_KEYS = {
@@ -47,9 +50,9 @@ FINGERPRINT_KEYS = {
     "keyboard_window_ms", "keyboard_capacity", "diagnostics", "target", "logical",
     "pixel", "panel", "mode", "fb", "rotation", "te", "drawbuf", "tebuf",
     "transition_snapshots", "pressure", "pressure_ms", "touch", "queue_metric",
-    "hud", "reset", "bundle_crc", "cpu", "cpu_clock", "cpu_bits", "cpu_cores",
+    "hud", "reset", "bundle_crc", "sample_start", "applications", "cpu", "cpu_clock", "cpu_bits", "cpu_cores",
     "cpu_tasks", "cpu_scope", "cpu_adjust", "cpu_tick_hz", "cpu_tolerance_us", "ui_timing", "service_profile",
-    "image_cache", "scale_source"}
+    "image_cache", "scale_source", "message_revision", "present_metrics", "l1d_preload"}
 CONFIG_KEYS = (
     "CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ", "CONFIG_FREERTOS_NUMBER_OF_CORES",
     "CONFIG_SPIRAM", "CONFIG_SPIRAM_SPEED_MHZ", "CONFIG_SPIRAM_XIP_FROM_PSRAM",
@@ -105,7 +108,8 @@ def public_config(values: dict[str, str]) -> dict[str, str]:
     # Fixed keys and constrained values; never export arbitrary log configuration.
     return {key: value for key, value in values.items() if key in FINGERPRINT_KEYS
             and re.fullmatch(r"[A-Za-z0-9_./%-]{1,64}", value) and not PRIVATE.search(value)
-            and ("/" not in value or re.fullmatch(r"\d+(?:/\d+)+", value))}
+            and ("/" not in value or re.fullmatch(r"\d+(?:/\d+)+", value)
+                 or (key == "resolved_panel" and value == "IO/GRAM"))}
 
 
 def read_sdkconfig(path: Path) -> tuple[dict[str, str], dict[str, Any]]:
@@ -269,6 +273,41 @@ def measured_text(text: str) -> str:
     return text[start:end]
 
 
+def detail_counters(match: re.Match[str], timing: bool) -> dict[str, Any]:
+    return {"frames": int(match["frames"]), "wall_us": int(match["elapsed"]),
+            "render_busy_us": int(match["busy"]), "render_us": int(match["render"]),
+            "submit_us": int(match["submit"]), "service_iterations": int(match["steps"]) if timing else None,
+            "service_us": int(match["service"]) if timing else None,
+            "queue_commands": int(match["commands"]) if timing else None}
+
+
+def sample_counters(cases: list[dict[str, Any]]) -> dict[str, tuple[Any, ...]]:
+    """Identify a validated lap by exact case counters, including CPU window positions."""
+    counters = {}
+    for case in cases:
+        cpu = case["cpu"]
+        counters[case["case_id"]] = (
+            case["frames"], case["wall_us"], case["render_busy_us"], case["render_us"], case["submit_us"],
+            case["service_iterations"], case["service_us"], case["queue_commands"],
+            cpu["start_us"], cpu["end_us"], cpu["total_us"], cpu["core_idle_us"],
+            cpu["core_idle_adjust_us"], cpu["snapshot_us"])
+    return counters
+
+
+def sample_sha256(cases: list[dict[str, Any]]) -> str:
+    payload = json.dumps(sample_counters(cases), sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode()).hexdigest()
+
+
+def case_manifest(parser: Any) -> dict[str, tuple[str, str]]:
+    if hasattr(parser, "case_manifest"):
+        return {name: (case.case_id, case.category) for name, case in parser.case_manifest(30).items()}
+    # --parser-dir can point at the original protocol 30 tools.
+    manifest = Path(parser.__file__).resolve().parents[1] / "main" / "bench_cases.inc"
+    return {name: (case_id, category) for case_id, name, category in re.findall(
+        r'^(?:BENCH_CASE|RETIRED)\((\w+),\s*\w+,\s*"([^\"]+)",\s*"([^\"]+)"', manifest.read_text(), re.M)}
+
+
 def read_repeat(record: dict[str, Any], build: dict[str, Any], board: dict[str, Any], mode: str, parser: Any) -> dict[str, Any]:
     ready = build["ready"]
     require(record.get("app_sha256") == ready["app_sha256"] and record.get("elf_sha256") == ready["elf_sha256"], "run_firmware_mismatch")
@@ -295,7 +334,8 @@ def read_repeat(record: dict[str, Any], build: dict[str, Any], board: dict[str, 
     require(all(config.get(key) == str(value) for key, value in expected.items()), "display_or_cpu_configuration_mismatch")
     metadata: dict[str, dict[str, Any]] = {}
     page_name = None
-    for line in measured_text(text).splitlines():
+    body = measured_text(text)
+    for line in body.splitlines():
         if line.startswith("bench: page "):
             page_name = line.removeprefix("bench: page ")
         match = re.fullmatch(r"bench: case id=(\w+) category=(\w+) dwell_ms=(\d+)", line)
@@ -305,21 +345,19 @@ def read_repeat(record: dict[str, Any], build: dict[str, Any], board: dict[str, 
     require(set(metadata) == set(run.pages) and len({item["case_id"] for item in metadata.values()}) == CASES,
             "complete_case_identity_metadata_missing")
     if getattr(parser, "__file__", None):
-        manifest = Path(parser.__file__).resolve().parents[1] / "main" / "bench_cases.inc"
-        expected_cases = {name: (case_id, category) for case_id, name, category in re.findall(
-            r'^BENCH_CASE\((\w+),\s*\w+,\s*"([^\"]+)",\s*"([^\"]+)"', manifest.read_text(), re.M)}
+        expected_cases = case_manifest(parser)
         require(len(expected_cases) == CASES and set(expected_cases) == set(metadata) and
                 all((value["case_id"], value["category"]) == expected_cases[name] for name, value in metadata.items()),
                 "case_manifest_identity_or_category_mismatch")
     details: dict[str, dict[str, Any]] = {}
     timing = config.get("service_profile") != "off"
-    for line in measured_text(text).splitlines():
+    for line in body.splitlines():
         match = parser.DETAIL_RE.match(line)
         if not match:
             continue
         name = match["name"]
         require(name not in details, "duplicate_case_raw_counters")
-        raw = {key: int(value) for key, value in match.groupdict().items() if key != "name"}
+        raw = detail_counters(match, timing)
         peak = re.search(r" internal_peak=(\d+) psram_peak=(\d+)(?:\s|$)", line)
         raw["memory"] = {"internal_incremental_sampled_peak_bytes": int(peak[1]) if peak else None,
                          "psram_incremental_sampled_peak_bytes": int(peak[2]) if peak else None}
@@ -329,18 +367,14 @@ def read_repeat(record: dict[str, Any], build: dict[str, Any], board: dict[str, 
     for name, page in run.pages.items():
         raw = details[name]
         ui = run.ui_pages.get(name)
-        cases.append({"case": token(name), **metadata[name], "frames": raw["frames"], "wall_us": raw["elapsed"],
-            "render_busy_us": raw["busy"], "render_us": raw["render"], "submit_us": raw["submit"],
-            "wall_fps": raw["frames"] * 1e6 / raw["elapsed"],
-            "active_fps": raw["frames"] * 1e6 / raw["busy"],
+        cases.append({"case": token(name), **metadata[name], **raw,
+            "wall_fps": raw["frames"] * 1e6 / raw["wall_us"],
+            "active_fps": raw["frames"] * 1e6 / raw["render_busy_us"],
             "reported_wall_fps": page.wall_fps, "reported_active_fps": page.busy_fps,
             "render_ms_per_frame": page.render_ms, "submit_ms_per_frame": page.submit_ms,
             "service_mean_us": page.service_us, "queue_commands_per_s": page.commands_s,
-            "service_iterations": raw["steps"] if timing else None,
-            "service_us": raw["service"] if timing else None,
-            "queue_commands": raw["commands"] if timing else None,
             "ui_steps": ui.steps if ui else None, "ui_step_us": ui.step_us if ui else None,
-            "memory": raw["memory"], "cpu": cpu_dict(run.cpu_pages[name]),
+            "cpu": cpu_dict(run.cpu_pages[name]),
             "transition": dataclasses.asdict(run.transitions[name]) if name in run.transitions else None})
     memory = {}
     for match in MEMORY.finditer(text):
@@ -350,9 +384,12 @@ def read_repeat(record: dict[str, Any], build: dict[str, Any], board: dict[str, 
             memory[stage] = {kind: {metric + "_bytes": int(match[prefix + metric])
                             for metric in ("free", "min", "largest")}
                             for kind, prefix in (("internal", "i"), ("psram", "p"))}
+            if match["dma"] is not None:
+                memory[stage]["internal_dma"] = {"largest_bytes": int(match["dma"])}
     frames, wall, busy = run.raw_frames, run.raw_wall_us, run.raw_busy_us
     require(frames and wall and busy, "aggregate_raw_missing")
     return {"state": "validated_repeat", "run_index": integer(record["index"]), "log_sha256": digest,
+            "_sample_sha256": sample_sha256(cases),
             "fingerprint": public_config(config), "_fingerprint": tuple(sorted(config.items())),
             "case_count": CASES, "frames": frames, "wall_us": wall, "render_busy_us": busy,
             "wall_fps": frames * 1e6 / wall, "active_fps": frames * 1e6 / busy,
@@ -468,13 +505,13 @@ def aggregate(plan: dict[str, Any], runs_dir: Path | list[Path], parser: Any) ->
                 group["state"] = "incomplete" if code == "evidence_missing_or_invalid_json" else "failed"
                 failures.append({"board": label, "mode": mode, "run_index": None, "reason": code})
                 continue
-            seen_logs, seen_indexes = set(), set()
+            seen_samples, seen_indexes = set(), set()
             selected = [record for record in records if isinstance(record, dict) and record.get("mode") == mode]
             for number, record in enumerate(sorted(selected, key=lambda value: (0, value["index"]) if type(value.get("index")) is int else (1, 0)), 1):
                 try:
                     run = read_repeat(record, build, board, mode, parser)
-                    require(run["log_sha256"] not in seen_logs and run["run_index"] not in seen_indexes, "duplicate_boot_evidence")
-                    seen_logs.add(run["log_sha256"])
+                    require(run["_sample_sha256"] not in seen_samples and run["run_index"] not in seen_indexes, "duplicate_boot_evidence")
+                    seen_samples.add(run["_sample_sha256"])
                     seen_indexes.add(run["run_index"])
                     if group["repeats"]:
                         require(run["_fingerprint"] == group["repeats"][0]["_fingerprint"], "repeat_fingerprint_mismatch")
@@ -503,6 +540,7 @@ def aggregate(plan: dict[str, Any], runs_dir: Path | list[Path], parser: Any) ->
                     failures.append({"board": label, "mode": mode, "run_index": None, "reason": reason})
             for run in group["repeats"]:
                 run.pop("_fingerprint", None)
+                run.pop("_sample_sha256", None)
         # Retention authorization applies to one complete four-boot transaction.
         # No mode is pooled when any of those four independently parsed runs fails.
         board_groups = groups[first_group:]
@@ -528,7 +566,7 @@ def aggregate(plan: dict[str, Any], runs_dir: Path | list[Path], parser: Any) ->
                 "service_mean_us": "Queued-command/input service time per render-task iteration; unavailable when service profiling is disabled.",
                 "ui_step_us": "UI-core work including timers, physics and viewport snapshots; unavailable when instrumentation is disabled.",
                 "snapshot_us": "Sum of boundary CPU snapshot capture durations; overhead is not subtracted.",
-                "startup_memory": "Observed free/minimum-free/largest-block bytes at named stages; minimum-free is the heap lifetime watermark at that stage.",
+                "startup_memory": "Observed free/minimum-free/largest-block bytes at named stages; minimum-free is the heap lifetime watermark at that stage. Optional internal_dma reports the largest contiguous internal DMA block.",
                 "incremental_sampled_peak_bytes": "Case-start free heap minus lowest sampled free heap in that case; an incremental sampled increase, not total heap usage or exact peak.",
                 "static_memory": "ELF linker memory-type allocation; internal SRAM includes instruction/data/bss once. Linked External RAM may include XIP text/rodata and is not dynamic PSRAM heap usage. Excludes runtime heap/frame-buffer allocations.",
                 "configuration_settings": "sdkconfig values, including component defaults; asset requirements can raise the render stack beyond its configured default, with the actual allocation reported in startup logs. PSRAM stack placement, external-memory task creation permission, memory clocks and framebuffer count are disclosed when present; missing settings are unavailable, not inferred false.",

@@ -101,6 +101,26 @@ applied state or frees inputs still in use. Cancelling or expiring the last goal
 tracking a frame withdraws its display-confirmation hold, preserving the ordinary
 buffer ownership fences; late feedback cannot change a terminal receipt.
 
+### Keep a reading and a progress bar in sync
+
+Two setters called in one timer tick can reach different frames. Generate the
+bar value and its label from the same sample and submit one group. For example,
+with a `hello` scene, `load` and `reading` binds and raw IDs enabled, replace
+the command array in the example above with the following pair.
+
+```c
+static const esp_gsp_update_command_t changes[] = {
+    { .kind = ESP_GSP_UPDATE_VALUE, .bind = GSP_HELLO_BIND_LOAD, .value = 75 },
+    { .kind = ESP_GSP_UPDATE_TEXT, .bind = GSP_HELLO_BIND_READING, .text = "75%" },
+};
+```
+
+Include digits and `%` in the label's `font_charset`. Use `APPLIED` to check both
+operations or `RENDERED` to require a matching frame. A mixed group can fail
+partway through. On failure, inspect the receipt and resend both values from
+one fresh sample. For a pause button, check the pixels during several timer
+periods and after resuming. Reading the bar alone cannot verify the label.
+
 ## Ownership and lifetime
 
 The native service allocates tracking state on first use. At most 16 pending goals

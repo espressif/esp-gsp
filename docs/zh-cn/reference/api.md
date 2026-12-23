@@ -91,6 +91,10 @@ ESP_ERROR_CHECK(esp_gsp_keyboard_attach(
 
 字符键和删除键更新框架持有的编辑缓冲；应用收到 OK 动作时，最终文字已经可通过 `esp_gsp_keyboard_text()` 读取。将示例中的 action/bind 符号替换为当前场景生成的名称。
 
+每次连接键盘时，编辑缓冲区都会清空。切换单行输入框时，调用
+`esp_gsp_set_cursor(ui, text_bind)` 移动光标，传入 `ESP_GSP_NO_CURSOR` 隐藏光标。
+初始编译结果只记录可见字形。需要保留末尾空格的宽度时，用 `esp_gsp_set_text()` 写入文本。
+
 ## 诊断接口
 
 `esp_gsp_debug.h` 提供帧、渲染、转场、区域、服务和媒体统计，以及测试输入注入。

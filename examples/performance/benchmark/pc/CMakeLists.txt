@@ -28,7 +28,15 @@ set(ESP_GSP_EXAMPLE_ASSETS_SENTINEL "scenes/bench_industrial.png")
 set(ESP_GSP_EXAMPLE_ASSETS_DESTINATION "${CMAKE_CURRENT_LIST_DIR}/..")
 set(ESP_GSP_EXAMPLE_ASSETS_FONTS "DejaVuSans.ttf")
 add_subdirectory("${ESP_GSP_COMPONENT_DIR}/tools/sim_bridge" sim_bridge)
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+include(../scenes/benchmark.cmake)
+bench_prepare_scene("${Python3_EXECUTABLE}" ../scenes/bench_800.json primary_scene)
+add_compile_definitions(BENCH_PC_BRIDGE=1)
 gsp_add_backend(benchmark_backend
-    SOURCES ../main/bench_workload.c platform_pc.c
+    SOURCES ../main/bench_apps.c platform_pc.c
     INCLUDE_DIRECTORIES ../main
-    SCENES ../scenes/bench_800.json ../scenes/bench_alt_800.json)
+    SCENES "${primary_scene}" ../scenes/bench_alt_800.json)
+if(UNIX)
+    target_link_libraries(benchmark_backend PRIVATE m)
+    target_link_libraries(benchmark_backend_module PRIVATE m)
+endif()

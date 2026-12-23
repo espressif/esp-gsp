@@ -4,7 +4,7 @@
 idf_build_get_property(bench_board_profile GSP_BENCH_BOARD_PROFILE)
 idf_build_get_property(bench_board_idf_target IDF_TARGET)
 
-if(bench_board_profile STREQUAL "C5_CO5300")
+if(bench_board_profile STREQUAL "C5_CO5300" OR bench_board_profile STREQUAL "C5_BADGE")
     set(board_target esp32c5)
     set(board_source hw_lcd_c5_co5300.c)
     set(board_private_requires esp_lcd_co5300 esp_psram)

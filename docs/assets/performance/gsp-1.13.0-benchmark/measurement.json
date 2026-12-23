@@ -1,0 +1,203 @@
+{
+  "schema": "gsp-hardware-benchmark-measurement-v1",
+  "protocol": 30,
+  "cases_per_measured_boot": 58,
+  "independent_boots_per_mode": 2,
+  "gsp": {
+    "version": "1.13.0"
+  },
+  "gspc": {
+    "version": "0.14.0",
+    "build_commit": "c36baf7463418cdd6fe3fd142fa318a514a16f8f"
+  },
+  "sdk": {
+    "base_commit": "1c8a2feb8132737d08425a00a05b729c861c32e6"
+  },
+  "builds": [
+    {
+      "board": "C3_SPI",
+      "mode": "native",
+      "app_sha256": "b29dc5e9c435d71bbbfc0fb9aec72cb85eecf43560d9fb00ad86af0028422ea1",
+      "elf_sha256": "5ca242f3853078ce72aa17caf348ef8a0dacbeca7af5dcf20bf7bb9007faade9",
+      "sdkconfig_sha256": "53612f381de984ee2a447e156ce2000c87569379655b644079a0439a950d7d08"
+    },
+    {
+      "board": "C3_SPI",
+      "mode": "full",
+      "app_sha256": "3cec0fec4b00ef102585db881264f172f03d3d41384bb68be4db1a1cf9e1fab2",
+      "elf_sha256": "fbbdc2e48c9b50ef287fd64cce41ab0da4e0516e16c0e25c3869bcd043477ee7",
+      "sdkconfig_sha256": "53612f381de984ee2a447e156ce2000c87569379655b644079a0439a950d7d08"
+    },
+    {
+      "board": "C5_BADGE",
+      "mode": "native",
+      "app_sha256": "85ee50fdf2ed1e3943d0e71a85af05df11fb6c87cf92972ab254679909153f93",
+      "elf_sha256": "fdd3bfeb69314bc47c68a16d8d4302f28d8b557169a61faaf85ee3bf94e65c16",
+      "sdkconfig_sha256": "79efd7e21e1307d5d07a0b60a08a34f664753b636726acf97c7270902ddad188"
+    },
+    {
+      "board": "C5_BADGE",
+      "mode": "full",
+      "app_sha256": "12b23077814f9a7bb03c087e1edf3fdb8c3513196f4378ce211fd09cba2cf796",
+      "elf_sha256": "0d9d4499b470d200e60eab226e5b81c9b354ffdbe1596e92a21530c8dfa42a5f",
+      "sdkconfig_sha256": "79efd7e21e1307d5d07a0b60a08a34f664753b636726acf97c7270902ddad188"
+    },
+    {
+      "board": "C61_ST77926",
+      "mode": "native",
+      "app_sha256": "f3f2abe92222d1361c931eee15040920bab5a62391cc5ac3503bd7906b8b3add",
+      "elf_sha256": "4fb129d0a563cfae39a69f3aff93fd70e64e6a03858a431ea12e2e32cb1d8be8",
+      "sdkconfig_sha256": "c41cb18b5c6749a61cca6abb24c1acecf6b3564e85cb5d01ee881f6f862bf53b"
+    },
+    {
+      "board": "C61_ST77926",
+      "mode": "full",
+      "app_sha256": "e2259f050ea17dd10d7f7e78f5989382bdbb4e6415c83e734a5bf83677ed7836",
+      "elf_sha256": "28450c4170a1508a558ecb4f51ef2d5b08c0f44ad224c52e6650fe420c87f9ab",
+      "sdkconfig_sha256": "c41cb18b5c6749a61cca6abb24c1acecf6b3564e85cb5d01ee881f6f862bf53b"
+    },
+    {
+      "board": "S3_SPI",
+      "mode": "native",
+      "app_sha256": "a1b985c463af9eb56aa66631db6251f43fe4f8f410a7f45a516981ac51774454",
+      "elf_sha256": "12e3587e671404e0b2e28ec9d22f3fef9777493b03bdaa8dff74cddaae9df754",
+      "sdkconfig_sha256": "cd64a1b6aedbf9b7705631a5f61c4acdde8f4000da7d34d69d2c03bb638a0997"
+    },
+    {
+      "board": "S3_SPI",
+      "mode": "full",
+      "app_sha256": "546801c2613211ca7d3a0729b94aa2ea141205ef9b4a8d352c3a2165257e488f",
+      "elf_sha256": "d2f09295c8e65009e232479afb0e2a7c41117813fa0fad720d1decae18d15a3d",
+      "sdkconfig_sha256": "cd64a1b6aedbf9b7705631a5f61c4acdde8f4000da7d34d69d2c03bb638a0997"
+    },
+    {
+      "board": "S3_QSPI",
+      "mode": "native",
+      "app_sha256": "f58a4f50d069ca05ca7b271adea8b4a17f31c76f0635b4f868d89090a54ae130",
+      "elf_sha256": "044654edfabd988107054ff319413bc8f2d59712fe4483f44e9e77d6ab4a467c",
+      "sdkconfig_sha256": "0166e1c03e695c6bcf7388dee5eb79e04479eb0d3ddfcb75804edd494b7200ca"
+    },
+    {
+      "board": "S3_QSPI",
+      "mode": "full",
+      "app_sha256": "17a3d3e2c407c577b523af86ec3d7b03c1cf4d39886e1769bce7289a6def7707",
+      "elf_sha256": "36a225468bcbfc4f203efdc0738749680dab24803dfd825bc46c1b04bc0e256b",
+      "sdkconfig_sha256": "0166e1c03e695c6bcf7388dee5eb79e04479eb0d3ddfcb75804edd494b7200ca"
+    },
+    {
+      "board": "S3_RGB",
+      "mode": "native",
+      "app_sha256": "bfe530539fa7e621c46ba88ed7946c2f463dfa85b017ace8545a7edc59bf3d03",
+      "elf_sha256": "f7f41c6818d02152235bd19e027b800110f4383ebf18fcd6b812e0f88a4327d9",
+      "sdkconfig_sha256": "7c87dfbaa756c9b7f295b59315734f368a4cd4ea3c43e8bfa9118c143329a93e"
+    },
+    {
+      "board": "S3_RGB",
+      "mode": "full",
+      "app_sha256": "3c9aa8d5983301e726df9ed6c129f7b1cbab2f014dbef40a66b02b2b0465e470",
+      "elf_sha256": "c0305fe2806f3a72f6e3151112d640bb38e7e1c83e744d9275df7abe4a7e9114",
+      "sdkconfig_sha256": "7c87dfbaa756c9b7f295b59315734f368a4cd4ea3c43e8bfa9118c143329a93e"
+    },
+    {
+      "board": "S31_CO5300",
+      "mode": "native",
+      "app_sha256": "9e5b22cf5c055c8db016bc5f23f7b6f7b1ae42869671741f4d145d1479a94f90",
+      "elf_sha256": "663d776c70c73e324a452628abaf06221f2f2e43df274bb90411fff34bc7e187",
+      "sdkconfig_sha256": "fec490941190a11fea4e5ec26e03e9de4eda3e02fae14a90033a6c908349c85c"
+    },
+    {
+      "board": "S31_CO5300",
+      "mode": "full",
+      "app_sha256": "adbe1640f9a1a5972a7dfce4a910d4226d2b8dcaf66ea66050247311934b1bca",
+      "elf_sha256": "b3661f6889c41b78b5a9ff4c4bd8d537e022e012ed82170537bfdee840eed850",
+      "sdkconfig_sha256": "fec490941190a11fea4e5ec26e03e9de4eda3e02fae14a90033a6c908349c85c"
+    },
+    {
+      "board": "S31_RGB480",
+      "mode": "native",
+      "app_sha256": "5c8839fad8e51e18f0e5f08b3763c45694890474e511989e6d4d79d707f9833c",
+      "elf_sha256": "7a5e59d65df8929df4ddaf8f50aab5de56d1d2bf2b68a7896844bb0901bf78dc",
+      "sdkconfig_sha256": "164b7284c585072d12395ab60c9fa0890b7acfb29f6fa10c62180fcf51befc8a"
+    },
+    {
+      "board": "S31_RGB480",
+      "mode": "full",
+      "app_sha256": "efee5800995c3c9b42269b7c6dbe3472f6862baa54ad4812f89d9b81becce39e",
+      "elf_sha256": "5234220b751005c2042125bdab7ecc1e59e6d8fd52e73e5d5e417ddfa04456c9",
+      "sdkconfig_sha256": "164b7284c585072d12395ab60c9fa0890b7acfb29f6fa10c62180fcf51befc8a"
+    },
+    {
+      "board": "S31_RGB565",
+      "mode": "native",
+      "app_sha256": "f3e810adb4fa067ba9a6c9ab8b2474d6994542ba67872b6d295dbb146326b827",
+      "elf_sha256": "7c077d220c6642a59d51a746a3812458856be2b307a6974047eab281f567beea",
+      "sdkconfig_sha256": "2ec3b3d99a98c8cf96a0563c9a9244da97d616c69360f309b1e77b14fd1278b1"
+    },
+    {
+      "board": "S31_RGB565",
+      "mode": "full",
+      "app_sha256": "5a46b092fe3284ef8090d411cdf50d304c735fa55097233e1d6ba2f338562c4e",
+      "elf_sha256": "619f1fb0fc3063fc0d03f06efed525e40679eb0e4a37e9a83b96b7e0683261a4",
+      "sdkconfig_sha256": "2ec3b3d99a98c8cf96a0563c9a9244da97d616c69360f309b1e77b14fd1278b1"
+    },
+    {
+      "board": "S31_RGB888",
+      "mode": "native",
+      "app_sha256": "3df450f7909f33b4587587f4460897d1213f6b97b9bce536d81cedb9fa759469",
+      "elf_sha256": "b33f0a059bbf9a8d1f724d9f9f4d747044ad52e852b83ff9513635dabb2d88b5",
+      "sdkconfig_sha256": "cedc62145c2bb05a7bdbcc3383cf76fcdf255480be3329c5601f6c55316ac7a5"
+    },
+    {
+      "board": "S31_RGB888",
+      "mode": "full",
+      "app_sha256": "d94d7f9368c38644bc2031282cae9b02302e92c6ff54bdbee195ce27311c9941",
+      "elf_sha256": "d07309cd2d19d7b9a71e21939d5f65c8ec1003116ce6c6baa1f06bfa988b008e",
+      "sdkconfig_sha256": "cedc62145c2bb05a7bdbcc3383cf76fcdf255480be3329c5601f6c55316ac7a5"
+    },
+    {
+      "board": "P4_EYE_SPI",
+      "mode": "native",
+      "app_sha256": "a2dd3296d701019e67e3186bf91060eecef5d03a56c4273bd9ccf73274ce0e3b",
+      "elf_sha256": "8a57c77e657cf8e65cf376ca1a81790380071ccdc7f34c724656cca55106b300",
+      "sdkconfig_sha256": "490e7a1b2587094bf556953e124ab066126333c5a3ac7c1d9cb8f7a374dbf4c8"
+    },
+    {
+      "board": "P4_EYE_SPI",
+      "mode": "full",
+      "app_sha256": "a63e1c5b74ca8bc9cb9725177cf2b9819a1cce2b48255ab5c6f9c460c342e46b",
+      "elf_sha256": "9705d34a4ec5e2dee4d5a34a70765bff3803da59a4db4be90970a5ac7300aa4b",
+      "sdkconfig_sha256": "490e7a1b2587094bf556953e124ab066126333c5a3ac7c1d9cb8f7a374dbf4c8"
+    },
+    {
+      "board": "P4_V1_DSI",
+      "mode": "native",
+      "app_sha256": "091df6ed93c0530cca3768284598eee68d0747abce4d1a39b0c44c6510bae726",
+      "elf_sha256": "4aa874c32316be34cde18d81e8e0d1440be448c23170546493736fae56b008ee",
+      "sdkconfig_sha256": "eaec653bdc45e2c4be915e21ffa238a3bc85980d26d805ad9a1a7acce7ba872d"
+    },
+    {
+      "board": "P4_V1_DSI",
+      "mode": "full",
+      "app_sha256": "c31b367716177092e1e8bac0a4b18b35c6f706f9f6f4f8efe0479ffe06f848ec",
+      "elf_sha256": "22516a63518cddbee11da0d5f2e7eb382453aab48c5464902eecbd22a2c1613e",
+      "sdkconfig_sha256": "eaec653bdc45e2c4be915e21ffa238a3bc85980d26d805ad9a1a7acce7ba872d"
+    },
+    {
+      "board": "P4_V3_DSI",
+      "mode": "native",
+      "app_sha256": "23adb610150071e5ac984b21f1aa14db584a25d30d48cbce81b4e3261920d8a7",
+      "elf_sha256": "f18e1f9db0fc8993058336d7a1ac6cb083ad4a5b17ba99d1da8e93aeccb88aeb",
+      "sdkconfig_sha256": "315d8637cac7978c0b8a0ff2d2ed9e0653d9c6c482c294244fa89f896ea521de"
+    },
+    {
+      "board": "P4_V3_DSI",
+      "mode": "full",
+      "app_sha256": "2e2076b2916001d53c4328eb7ea2bf7d6e39d68437841cd746e26b3efcaae9c0",
+      "elf_sha256": "36801b2b9a00824ee4b923e19dcbcd92a4e27b42b4d0978d4e2835fa659539ec",
+      "sdkconfig_sha256": "315d8637cac7978c0b8a0ff2d2ed9e0653d9c6c482c294244fa89f896ea521de"
+    }
+  ],
+  "present": {
+    "version": "2.1.0"
+  }
+}

@@ -5,41 +5,43 @@ ESP-GSP 的独立模拟器以预编译可执行文件提供，支持交互式浏
 
 ## 获取模拟器
 
-模拟器不是固件构建依赖，需要单独获取。推荐通过 `esp-gsp-tools` 工具链管理器
-安装和调用：
+独立模拟器可单独安装，构建设备固件时无需安装。按[工具命令](compatibility.md#工具命令)
+配置 `esp-gsp-tools` 后，在同一终端运行 `gsp_sim_host --capabilities`。
+模拟器使用 `idf_component.yml` 中的 ESP-GSP 组件版本，编译器使用 `.gspc_version` 指定的 GSPC 版本。
 
-```sh
-python -m pip install -U esp-gsp-tools
-python -m gsp.execute --version '<ESP-GSP version>' sim --capabilities
-```
-
-`<ESP-GSP version>` 使用 `idf_component.yml` 中的 `version` 字段（ESP-GSP
-组件版本），与 `.gspc_version` 中的 GSPC 版本相互独立。管理器会自动下载并缓存
-指定版本。
-
-如需手动安装，在[预编译文件下载](compatibility.md#预编译文件下载)中选择对应平台，
-解压模拟器，并将 `GSP_SIM_EXECUTABLE` 设为可执行文件的路径。
-
-下文命令使用 `gsp_sim_host` 代表模拟器可执行文件。通过管理器调用时，替换为
-`python -m gsp.execute --version '<ESP-GSP version>' sim`。
+离线使用时，在[预编译文件下载](compatibility.md#预编译文件下载)中选择平台并解压。
+进入解压目录，在 Linux 或 macOS 上运行 `./sim --capabilities`，在 Windows PowerShell
+中运行 `.\sim.exe --capabilities`。下文命令中的 `gsp_sim_host` 请换成该可执行文件的路径。
+使用预览脚本时，可将 `GSP_SIM_EXECUTABLE` 设为该文件的完整路径。
 
 ## 快速开始
+
+先[打包示例场景](../configuration/simulator-preview.md#手动打包与启动)得到 `app.gspb`。
+下方命令分别运行。在终端按 Ctrl+C 可停止当前预览。
 
 ```sh
 # 交互式浏览器预览（持续运行）
 gsp_sim_host --bundle app.gspb --frames 0
 
-# Headless 截图
+# 只保存首帧
+gsp_sim_host --bundle app.gspb --headless --frames 1 --dump first.png --dump-format png
+
+# 点按开关后截图
 gsp_sim_host --bundle app.gspb --headless \
-    --tap 120 80 --dump frame.png --dump-format png
+    --tap 160 180 --wait 15 --dump frame.png --dump-format png
 
 # API 驱动自动化
-gsp_sim_host --bundle app.gspb --frames 0 --api-enable
+gsp_sim_host --bundle app.gspb --frames 0 --api-enable --api-json app_gsp.api.json
 
-# 带应用后端的全栈模拟
+# 等待另一个进程连接应用后端端口
 gsp_sim_host --bundle app.gspb --frames 0 \
-    --backend-listen tcp://127.0.0.1:9001 --api-enable
+    --backend-listen tcp://127.0.0.1:8684 --backend-required \
+    --api-enable --api-json app_gsp.api.json
 ```
+
+最后一条命令只打开监听端口。请在另一个终端运行[后端 Python 示例](#后端-python-示例)。
+连接前画面暂停，状态写入和重置由后端独占。要同时启动 C 业务代码和预览，
+请用[原生 C 桥接脚本](../configuration/simulator-preview.md#复用-c-ui-业务代码)。
 
 ## 浏览器预览
 
@@ -53,20 +55,19 @@ gsp_sim_host: browser preview listening at http://127.0.0.1:3222/
 | 功能 | 说明 |
 |---|---|
 | 实时画面 | Canvas 渲染通过 WebSocket 接收的帧数据 |
-| 指针输入 | 鼠标点击和拖拽映射为模拟器输入 |
-| 缩放控制 | 支持 25%–400% 视口缩放 |
-| 场景导航 | 上一场景（◀）、下一场景（▶）、重置（↺）按钮 |
-| 日志面板 | 分标签显示回调事件、宿主日志和运行时诊断 |
+| 指针输入 | 单指点击和拖动，或鼠标左键操作 |
+| 缩放 | 默认适应窗口，最大原尺寸。**−** 和 **+** 手动缩放 25%–400%，**1:1** 恢复原尺寸 |
+| 场景导航 | 上一场景（‹）、下一场景（›）和重置 |
+| 日志 | 在事件与 C/WASI 输出间切换，可用左右方向键选择标签 |
+| 使用帮助 | 查看当前控制权，复制包含版本、画面和输入状态的 JSON。剪贴板不可用时展开预览信息手动复制 |
 
-启用 Backend 时，场景导航按钮会被服务端以 `backend_exclusive` 拒绝。
-Browser 的应用状态写操作始终被以 `not_allowed` 拒绝。当 `--input-mode` 为 `api-exclusive` 时，鼠标点击被
-拒绝并报 `input_busy` 错误。这些情况都会在日志面板中显示。
+启用 Backend 时，浏览器不能切换场景或重置。录制或回放输入时，所有通道都不能重置。
+自动化程序可通过 `capabilities` 分别读取 `browser_scene_control_allowed` 和 `browser_reset_allowed`。
+`--input-mode api-exclusive` 和 `--replay-input` 期间，浏览器可查看实时帧，指针输入暂停。
+手动测试时去掉回放参数并使用 `--input-mode shared`。有关控制权限和错误码，见下文的 API 说明。
 
-Browser 仍可发送点击、拖拽等输入并接收实时帧。支持多个浏览器同时连接，每个连接
-独立维护关键帧状态和订阅列表。
-
-宿主只打印 URL，**不会自动打开浏览器**。手动打开该地址即可。关闭浏览器不会停止
-宿主——用 Ctrl-C 或控制 API 的 `quit` 退出。
+宿主只打印 URL。手动打开该地址，可同时在多个浏览器预览。各连接独立维护关键帧和订阅。
+浏览器会尝试按原地址重连。关闭页面后，在终端按 Ctrl+C 或发送控制 API `quit` 停止宿主。
 
 ## 命令行参数参考
 
@@ -171,7 +172,7 @@ gsp_sim_host --bundle app.gspb --headless --replay-input touch.jsonl \
 | 参数 | 说明 |
 |---|---|
 | `--capabilities` | 无需 bundle，输出模拟器支持的功能集并退出 |
-| `--print-wasm-info` | 隐藏诊断参数；无需 bundle，输出内嵌 WASM 的 `staged`、`bytes`、`sha256`、`source` 后退出 |
+| `--print-wasm-info` | 隐藏诊断参数。无需 `--bundle`，输出内嵌 WASM 的 `staged`、`bytes`、`sha256`、`source` 后退出。`source` 固定为内嵌文件名 `gsp_sim.wasi.wasm`，用 `sha256` 核对构建输入。 |
 
 ### 高级调优
 
@@ -214,10 +215,10 @@ API 控制通道支持脚本驱动和 AI agent 自动化，使用 JSON-RPC 2.0 �
 支持的传输方式：stdio、回环 TCP（`tcp://127.0.0.1:PORT`）和 Unix 套接字
 （`unix:///path/to/sim.sock`）。
 
-需要按名自动化时，通过 `--api-header` 编译并加载对应的 bundle sidecar：
+按[手动打包步骤](../configuration/simulator-preview.md#手动打包与启动)生成场景包和名称映射文件，然后在同一目录启动模拟器。
 
 ```sh
-gsp_sim_host --bundle build/app.gspb --api-json build/app_gsp.api.json \
+gsp_sim_host --bundle app.gspb --api-json app_gsp.api.json \
     --api-listen tcp://127.0.0.1:8266 --frames 0
 ```
 
@@ -242,7 +243,7 @@ gsp_sim_host --bundle build/app.gspb --api-json build/app_gsp.api.json \
 | 方法 | 参数 | 说明 |
 |---|---|---|
 | `goto_scene` | `{ "scene": N, "transition": N }` | 切换到 0-based 索引的场景；`transition` 可省略 |
-| `reset` | — | 重新加载场景包 |
+| `reset` | — | 重新加载场景包。录制或回放输入期间不可用 |
 | `set_property` | `{ "name": "...", "property": "...", "value": ... }` | 按 sidecar 类型和范围设置命名属性 |
 | `get_property` | `{ "name": "...", "property": "...", "scene": N }` | 从已提交的运行时状态读取当前场景的命名标量属性 |
 | `wait_property` | `{ "name": "...", "property": "...", "value": ..., "max_frames": N }` | 在帧推进后等待属性达到指定类型和值 |
@@ -414,12 +415,13 @@ API 通道默认不订阅任何事件。
 `not_allowed` 与 `backend_exclusive` 是文档中的分类名，错误码均为 `-32601`。
 消息分别为 `method not allowed for this channel: ...` 和
 `method reserved for backend while backend is enabled: ...`。
-`widget_*`、`bridge_call`、`query_visibility`、`render_fence` 及远程数据/媒体
+`widget_*`、`bridge_call`、`component_batch`、`query_visibility`、`render_fence` 及远程数据/媒体
 扩展始终只允许 Backend，API/Browser 调用返回 `not_allowed`，不取决于 Backend
 是否启用。
 
 ### Python 客户端示例
 
+保持上面的 TCP 模拟器运行，在另一个终端执行以下脚本。使用入门场景时，脚本点击电源开关并把 `shot.png` 保存到模拟器的工作目录。
 示例复用 [rpc_client.py](../../../tools/sim_bridge/rpc_client.py)，不另行实现
 分帧。从仓库根目录以
 `PYTHONPATH=tools/sim_bridge python3 your_script.py` 运行（安装包使用对应组件
@@ -432,9 +434,9 @@ from rpc_client import connect
 with connect(port=8266) as api:
     caps = api.call("capabilities")
     print(caps)
-    print(api.call("tap", {"x": 160, "y": 120}))
-    print(api.call("wait", {"frames": 5}))
-    print(api.call("screenshot", {"path": "/tmp/shot.png", "format": "png"}))
+    print(api.call("tap", {"x": 160, "y": 180}))
+    print(api.call("wait", {"frames": 15}))
+    print(api.call("screenshot", {"path": "shot.png", "format": "png"}))
 ```
 
 ## 应用后端
@@ -477,14 +479,16 @@ Socket Backend 的 TCP/Unix 连接还支持基于 `Content-Length` 的 COPY 模�
 
 ### 后端 Python 示例
 
+保持[快速开始](#快速开始)中的最后一条命令运行，按 [Python 客户端示例](#python-客户端示例)设置 `PYTHONPATH`。
+在入门场景中，脚本把进度条 `load` 设为 75，然后等待事件。点击开关即可查看回调。
+换用自己的场景时，从同次打包的 `app_gsp.api.json` 中查找对应的 `bind_id`。
+
 ```python
 from rpc_client import connect
 
 with connect(port=8684) as backend:
     print(backend.call("capabilities"))
-    # 使用你生成场景中的 bind ID。
-    print(backend.call("set_text", {"bind_id": 1, "text": "Ready"}))
-    print(backend.call("set_value", {"bind_id": 2, "value": 75}))
+    print(backend.call("set_value", {"bind_id": 0, "value": 75}))
     while True:
         event = backend.notification(timeout=None)
         print(event["method"], event["params"])
@@ -593,10 +597,12 @@ bridge close 返回。完整语义见桥接库 README。
 
 ### 仅限 Backend 的方法
 
-宿主额外提供两个仅限 Backend 的方法：
+宿主还提供以下仅限 Backend 的方法。
 
 - **`bridge_call`** — 固定宽度标量查询、类型化写入、动画、Canvas 尺寸/格式/场景
   查询，以及 component RESOURCE bind 查询。不接受任何原生指针。
+- **`component_batch`** — 原子提交最多 16,384 项更新，支持枚举属性和语义属性键。
+  要求 `bridge_component_batch_version` 为 1。
 - **`component_set_text`** — 通过组件键写入文本。
 
 标准方法如 `set_value`、`set_text`、`set_component_i32` 在 Backend 通道上同样
@@ -615,20 +621,21 @@ bridge close 返回。完整语义见桥接库 README。
 启动器脚本默认使用其所在的组件目录（通常为
 `managed_components/espressif__esp-gsp`），构建产物输出到应用的工作目录下。
 GSPC 版本由 `.gspc_version` 决定；模拟器版本由组件的 `idf_component.yml` 决定。
-两者均通过已安装的 `esp-gsp-tools` 管理器调用。
+Registry 组件默认通过 `esp-gsp-tools` 调用这两个工具。
 
 **环境变量覆盖：**
 
 | 变量 | 用途 |
 |---|---|
 | `GSPC_EXECUTABLE` / `GSP_SIM_EXECUTABLE` | 覆盖工具路径 |
-| `GSP_SIM_VERSION` | 覆盖管理器使用的模拟器版本 |
+| `GSP_TOOLS_DIR` | 含有配套 `gspc` 和 `sim` 的离线目录 |
+| `GSP_SIM_VERSION` | 指定托管模拟器版本，跳过离线目录中的模拟器 |
 | `ESP_GSP_COMPONENT_DIR` | 覆盖组件路径 |
 
-对应的命令行参数优先于环境变量。启动器不会隐式选择 `PATH` 或开发构建目录中的
-工具版本。直接 CMake 和解压组件的用法见 bridge README。
+对应的命令行参数优先于环境变量。源码仓库没有版本标记时，启动器可以使用本地构建的 GSPC。
+直接 CMake 和解压组件的用法见 bridge README。
 
-`sim_host --capabilities` 会报告已加载 WASM 的 `keyboard_text_version` 和宿主
+`gsp_sim_host --capabilities` 会报告已加载 WASM 的 `keyboard_text_version` 和宿主
 进程的 `dynamic_backend_loader_supported`。当后者为 `false` 时，
 `sim_bridge/run.py` 会自动选择 Socket Backend，不会尝试加载本机动态库。
 

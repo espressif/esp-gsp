@@ -15,3 +15,18 @@ config THERMOSTAT_ENCODER_REVERSE
     bool "Reverse rotation direction"
     default n
 endmenu
+
+choice THERMOSTAT_READOUT
+    prompt "Thermostat readout"
+    default THERMOSTAT_READOUT_WHOLE
+
+config THERMOSTAT_READOUT_WHOLE
+    bool "Whole number"
+
+config THERMOSTAT_READOUT_SPLIT
+    bool "Independent digits (experimental)"
+
+config THERMOSTAT_READOUT_ROLL
+    bool "Rolling digits (experimental)"
+
+endchoice

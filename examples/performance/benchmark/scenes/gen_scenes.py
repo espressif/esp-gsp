@@ -26,7 +26,7 @@ except AttributeError:  # Pillow < 9.1
     RESAMPLE_LANCZOS = Image.LANCZOS
 
 RESOLUTIONS = [(1024, 600), (800, 480), (480, 800), (360, 360),
-               (320, 240), (240, 240), (466, 466), (480, 480)]
+               (320, 240), (320, 480), (240, 240), (466, 466), (480, 480)]
 FONT = "../fonts/DejaVuSans.ttf"
 
 LOREM = ("GSP / RENDER LAB. Retained scenes, native controls and explicit "
@@ -35,7 +35,7 @@ LOREM = ("GSP / RENDER LAB. Retained scenes, native controls and explicit "
          "ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789. " * 12)
 
 CASE_PATTERN = re.compile(
-    r'^BENCH_CASE\((\w+),\s*\w+,\s*"([^"]+)",\s*"([^"]+)"')
+    r'^(?:BENCH_CASE|RETIRED)\((\w+),\s*\w+,\s*"([^"]+)",\s*"([^"]+)"')
 CASE_LINES = (Path(__file__).resolve().parents[1] /
               "main/bench_cases.inc").read_text().splitlines()
 CASE_MATCHES = [match for line in CASE_LINES
@@ -888,7 +888,8 @@ def scene(width, height, rgb888=False):
         "column_count": grid_columns,
         "column_gap": grid_gap, "row_gap": grid_gap,
         "cell_template": "gallery_cell", "item_count": 24,
-        "scroll_snapshot": True,
+        # ST77926 needs aligned updates even for the exposed scroll strip.
+        "scroll_snapshot": (width, height) != (320, 480),
     })
 
     # P17 full-page motion: color tween + spinner.
@@ -1637,6 +1638,8 @@ def main():
         # The existing bench_480 is portrait 480x800. Preserve every old
         # filename and give the additional square fixtures explicit names.
         suffix = f"square_{width}" if width == height and width in (466, 480) else str(width)
+        if (width, height) == (320, 480):
+            suffix = "320x480"
         name = f"bench_{suffix}.json"
         generated[name] = json.dumps(main_scene, indent=2) + "\n"
         alt = f"bench_alt_{suffix}.json"

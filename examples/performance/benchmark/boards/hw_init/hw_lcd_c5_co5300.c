@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: CC0-1.0 */
-/* LCD-only adapter for the 466x466 CO5300 QSPI panel.
- * Uses a six-pixel horizontal gap and indirect PSRAM DMA. */
+/* LCD-only adapters for the C5 round panel and square Badge. */
 
+#include <sys/param.h>
 #include "hw_init.h"
 #include "driver/gpio.h"
 #include "driver/spi_master.h"
@@ -13,7 +13,19 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#if GSP_BENCH_BOARD_C5_BADGE
+#include "co5300_480_init.h"
+#define LCD_GAP_X 0
+#else
+#define LCD_GAP_X 6
+#endif
+
 static const char *TAG = "hw_c5_co5300";
+
+#ifndef HW_LCD_DRAWBUF_LINES
+/* Present allocates at least one row, even for a smaller byte target. */
+#define HW_LCD_DRAWBUF_LINES 1
+#endif
 
 esp_err_t hw_lcd_init(esp_display_present_target_config_t *out_target_config)
 {
@@ -29,9 +41,13 @@ esp_err_t hw_lcd_init(esp_display_present_target_config_t *out_target_config)
     bool bus_initialized = false;
     esp_lcd_panel_io_handle_t io = NULL;
     esp_lcd_panel_handle_t panel = NULL;
+    const size_t row_bytes = HW_LCD_H_RES * sizeof(uint16_t);
+    const size_t transfer_bytes = MIN(row_bytes * HW_LCD_V_RES,
+                                      MAX(CONFIG_ESP_DISPLAY_PRESENT_DEFAULT_TILE_BYTES,
+                                          row_bytes * HW_LCD_DRAWBUF_LINES));
     const spi_bus_config_t bus = CO5300_PANEL_BUS_QSPI_CONFIG(
                                      GPIO_NUM_1, GPIO_NUM_0, GPIO_NUM_8, GPIO_NUM_6, GPIO_NUM_9,
-                                     HW_LCD_H_RES * 16 * sizeof(uint16_t));
+                                     transfer_bytes);
     ESP_GOTO_ON_ERROR(spi_bus_initialize(SPI2_HOST, &bus, SPI_DMA_CH_AUTO), fail, TAG, "QSPI bus");
     bus_initialized = true;
     esp_lcd_panel_io_spi_config_t io_config = CO5300_PANEL_IO_QSPI_CONFIG(GPIO_NUM_7, NULL, NULL);
@@ -40,7 +56,13 @@ esp_err_t hw_lcd_init(esp_display_present_target_config_t *out_target_config)
     io_config.flags.psram_dma_direct = false;
     ESP_GOTO_ON_ERROR(esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)SPI2_HOST,
                       &io_config, &io), fail, TAG, "panel IO");
-    co5300_vendor_config_t vendor = {.flags.use_qspi_interface = true};
+    co5300_vendor_config_t vendor = {
+#if GSP_BENCH_BOARD_C5_BADGE
+        .init_cmds = s_co5300_480_init,
+        .init_cmds_size = sizeof(s_co5300_480_init) / sizeof(s_co5300_480_init[0]),
+#endif
+        .flags.use_qspi_interface = true,
+    };
     const esp_lcd_panel_dev_config_t config = {
         .reset_gpio_num = GPIO_NUM_3,
         .rgb_ele_order = LCD_RGB_ELEMENT_ORDER_RGB,
@@ -50,9 +72,10 @@ esp_err_t hw_lcd_init(esp_display_present_target_config_t *out_target_config)
     ESP_GOTO_ON_ERROR(esp_lcd_new_panel_co5300(io, &config, &panel), fail, TAG, "panel create");
     ESP_GOTO_ON_ERROR(esp_lcd_panel_reset(panel), fail, TAG, "panel reset");
     ESP_GOTO_ON_ERROR(esp_lcd_panel_init(panel), fail, TAG, "panel init");
-    ESP_GOTO_ON_ERROR(esp_lcd_panel_set_gap(panel, 6, 0), fail, TAG, "panel gap");
+    ESP_GOTO_ON_ERROR(esp_lcd_panel_set_gap(panel, LCD_GAP_X, 0), fail, TAG, "panel gap");
     ESP_GOTO_ON_ERROR(esp_lcd_panel_disp_on_off(panel, true), fail, TAG, "panel on");
-    ESP_LOGI(TAG, "CO5300 466x466 RGB565 QSPI40MHz gap=6,0 TE=off psram_dma_direct=0");
+    ESP_LOGI(TAG, "CO5300 %dx%d RGB565 QSPI40MHz gap=%d,0 TE=off psram_dma_direct=0",
+             HW_LCD_H_RES, HW_LCD_V_RES, LCD_GAP_X);
     *out_target_config = (esp_display_present_target_config_t) {
         .hw = {
             .panel = panel,

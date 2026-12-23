@@ -12,6 +12,17 @@ state is needed, and keep each project's Bundle and endpoints together.
 
 ### Choose the preview path
 
+With ESP-GSP MCP or DeepSeek Harness, use `gsp_project_context` to identify the
+selected build. With a compiler pin and one standalone `*.json` scene directly
+in `scenes/`, call `gsp_verify_interaction` with `{"mode":"preview"}`. Include
+`budget_flash_bytes` in this call to check the freshly compiled Bundle size. Confirm
+`configuration.scene` matches the requested file.
+For Studio source exports, use `gsp_verify` for the original
+Bundle size and `gsp_verify_interaction` with `{"mode":"preview"}` for a PNG
+at `visual.screenshot_path`. If `preview_only` is true, that image uses a
+temporary Bundle with extra metadata. A precompiled delivery can be previewed
+directly. Keep the original source and output intact.
+
 Use the standalone simulator when checking scene layout, declarative actions,
 or control behavior without application C logic. It can inspect and operate
 named scene objects, but it does not execute the owning ESP-IDF application's
@@ -53,15 +64,15 @@ the owning ESP-IDF application and use the board for those checks.
 Resolve `gsp_sim_host` before attempting preview. Try the following in order
 and use the first that succeeds:
 
-1. **`GSP_SIM_EXECUTABLE` environment variable** — if set, use it directly.
-2. **`esp-gsp-tools` manager** — read the ESP-GSP component version from
-   `idf_component.yml` and invoke through the manager:
-   ```sh
-   python -m gsp.execute --version '<ESP-GSP version>' sim --capabilities
-   ```
-   If the manager returns a working executable, use `python -m gsp.execute
-   --version '<ESP-GSP version>' sim` as the simulator command prefix.
-3. **Framework source checkout** — when working inside the ESP-GSP repository
+1. **`GSP_SIM_EXECUTABLE`** — use the configured program directly.
+   The release archive contains `sim` (`sim.exe` on Windows).
+2. **`GSP_TOOLS_DIR`** — look there and in its `bin/` subdirectory for
+   `gsp_sim_host` or `sim` (add `.exe` on Windows).
+3. **`esp-gsp-tools` manager** — read the ESP-GSP component version from
+   `idf_component.yml`. For this release, check `python -m gsp.execute --version 1.13.0 sim --capabilities`
+   and reuse that prefix without `--capabilities`. Substitute the project's
+   component version when it differs. GSPC has its own version.
+4. **Framework source checkout** — when working inside the ESP-GSP repository
    itself, the CI-built binary is at
    `tools/sim_host/target/release/gsp_sim_host`. Verify it exists and is
    executable before use.

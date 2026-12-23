@@ -7,11 +7,15 @@ project](#prerequisites) to display your own scene.
 ## Run the example on your computer
 
 Use an ESP-IDF 6.0 or later shell with ESP32-C3 support, Python 3.10+, CMake
-3.20+, and a native C11 compiler. Create the example from the Component Registry:
+3.20+ (3.21+ for Visual Studio or Xcode generators), and a native C11 compiler.
+Avoid square brackets in project paths. ESP-IDF can interpret `app[1]` as `app1`
+and miss local components.
+
+Create the example from the Component Registry:
 
 <!-- gsp-version:registry-example -->
 ```sh
-idf.py create-project-from-example "espressif/esp-gsp=1.12.2:usage/hello_world"
+idf.py create-project-from-example "espressif/esp-gsp=1.13.0:usage/hello_world"
 cd hello_world
 python -m pip install -U esp-gsp-tools
 ```
@@ -38,15 +42,23 @@ or headless captures, see the [simulator reference](reference/simulator.md).
 To integrate ESP-GSP into an existing project, export ESP-IDF 6.0 or later
 (6.1 or later for ESP32-S31). Choose the scene size and pixel format for your
 display. The BSP supplies an `esp_display_present_target_config_t` and, for
-touch input, an `esp_lcd_touch_handle_t` in the same logical orientation.
+touch input, an `esp_lcd_touch_handle_t` calibrated to the physical panel.
+GSP maps the reported points to the scene using the presenter rotation.
 
 ## 1. Add the component
 
-From the ESP-IDF project root:
+For an existing 1.12.x project, follow the
+[upgrade and rollback steps](guide/display.md#upgrading-from-esp-gsp-112)
+to check the Present version required by your BSP, verify your GSPC
+version and build in a separate directory.
+ESP-GSP requires `espressif/esp_display_present` `^2.0.0`. Projects that use
+Present only through ESP-GSP need no extra dependency.
+
+For a new project, run this command from the ESP-IDF project root.
 
 <!-- gsp-version:dependency-command -->
 ```sh
-idf.py add-dependency "espressif/esp-gsp^1.12.2"
+idf.py add-dependency "espressif/esp-gsp^1.13.0"
 ```
 <!-- /gsp-version:dependency-command -->
 
@@ -55,18 +67,16 @@ The equivalent entry in `main/idf_component.yml` is:
 <!-- gsp-version:dependency-manifest -->
 ```yaml
 dependencies:
-  espressif/esp-gsp: "^1.12.2"
+  espressif/esp-gsp: "^1.13.0"
 ```
 <!-- /gsp-version:dependency-manifest -->
 
 For a local checkout, use Component Manager `override_path` or
 `EXTRA_COMPONENT_DIRS` to select a single copy of ESP-GSP.
 
-The ESP32-S31 Registry package requires dual-core FreeRTOS. In `idf.py menuconfig`,
-clear **Run FreeRTOS only on first core** (`CONFIG_FREERTOS_UNICORE`) to use it.
-If your project requires single-core mode, select an ESP-GSP source checkout
-using one of the methods above. GSP uses scalar rendering for operations that
-would otherwise use PIE, which is available only on Core 1.
+Starting with 1.13.0, ESP32-S31 builds with `CONFIG_FREERTOS_UNICORE` select the
+scalar library automatically. Dual-core builds retain PIE acceleration. Rebuild after
+changing the setting. Earlier prebuilt packages require dual-core FreeRTOS.
 If a previous source build cached `ESP_GSP_BUILD_PREBUILT=ON`, pass
 `-D ESP_GSP_BUILD_PREBUILT=OFF` once or use a fresh build directory.
 
@@ -146,8 +156,11 @@ that task equivalent headroom, then measure `uxTaskGetStackHighWaterMark()`
 with your fonts, decoders and logging before reducing its stack.
 
 Keep bundle CRC verification enabled. Set `disable_bundle_crc` only when
-another trusted mechanism has already verified the assets. If startup stalls,
-keep the task watchdog enabled while investigating the cause.
+another trusted mechanism has already verified the assets.
+
+Hello World sets `CONFIG_ESP_TASK_WDT_INIT=n`. When adapting the example,
+check how your application starts the task watchdog. Keep it active while
+investigating startup stalls.
 
 ## 5. Start the UI
 
@@ -192,6 +205,8 @@ void app_main(void)
 Replace `board_display_init()` and `board_touch_init()` with your BSP's
 initialization functions. See the [example hardware setup](../../examples/common/hw_init)
 for panel configuration, framebuffers, rotation, byte order and touch mapping.
+On S31 RGB boards, including GC9503, GPIO33/34 carry LCD data. Use a separate
+console for logs, such as a USB-to-UART bridge.
 
 ## 6. Build and inspect the generated API
 
@@ -202,9 +217,33 @@ idf.py set-target esp32p4
 idf.py build
 ```
 
-Select your board's actual target. ESP32-H4 and ESP32-S31 use
-`idf.py --preview set-target <target>`. Check the panel pins and timing before
-running `idf.py -p PORT flash monitor`, replacing `PORT` with the board's port.
+Check the display before flashing. In an extracted [Hello World](../../examples/usage/hello_world/README.md)
+project, pin assignments are in `components/hw_init`.
+
+- **ESP32-C3 / ESP32-S3** — The defaults are GC9A01 SPI 240×240 without
+  touch and ST77916 QSPI 360×360 with Octal PSRAM, respectively.
+- **ESP32-C61** — Run
+  `idf.py set-target esp32c61`, then `idf.py build`. This profile uses a 320×480
+  ST77926 QSPI panel, 8 MB flash and 2 MB PSRAM. Initial setup fetches the
+  display and touch drivers via Git. If parallel builds report a Git
+  `index.lock` conflict, configure the projects one at a time or set
+  `IDF_COMPONENT_CACHE_PATH` to a separate absolute directory for each job.
+- **ESP32-P4** — The default is EK79007 MIPI-DSI 1024×600.
+- **ESP32-S31** — The default is 800×480 RGB. For Mosaico, run
+  `idf.py --preview set-target esp32s31`, then `idf.py --preview menuconfig`.
+  Under **Example HW Init**, select CO5300 and the wiring for your board revision.
+
+For the [Benchmark board profiles](../../examples/performance/benchmark/boards/hw_init/README.md),
+replace `usage/hello_world` with `performance/benchmark` in the Registry command.
+Run `cd benchmark` and use a fresh build directory for each profile.
+For the P4-EYE's ST7789 SPI 240×240, set `GSP_BENCH_BOARD_PROFILE=P4_EYE_SPI`
+and load `sdkconfig.defaults.p4_eye_spi` after `sdkconfig.defaults`.
+Use the matching table entry for the square `C5_BADGE`, `S31_MOSAICO` (QSPI)
+or `S31_GC9503` (RGB). All three have 480×480 panels.
+
+Verify panel pins and timing, then run `idf.py -p PORT flash monitor` with your
+board's port and the same `-B` directory used for the build, if any. Use
+`idf.py --preview` throughout on ESP32-S31 and on custom ESP32-H4 projects.
 
 After a build, open `bundle_gsp.h` for the setters and event predicates for
 your scene. In this example, `gsp_main_load_set_value()` updates the progress
@@ -216,14 +255,16 @@ To pin the compiler for this project, create a project-root `.gspc_version`:
 
 <!-- gsp-version:compiler-pin -->
 ```sh
-python -c "from pathlib import Path; Path('.gspc_version').write_text('0.13.0\n', encoding='utf-8')"
+python -c "from pathlib import Path; Path('.gspc_version').write_text('0.14.0\n', encoding='utf-8')"
 idf.py build
 ```
 <!-- /gsp-version:compiler-pin -->
 
 The project marker overrides the component marker. An explicit
 `GSPC_EXECUTABLE` takes precedence over both. When upgrading the component,
-check that any project pin remains compatible. See [compatibility](reference/compatibility.md).
+check the project pin, `GSP_TOOLS_DIR` and both executable overrides
+(`GSPC_EXECUTABLE`, `GSP_SIM_EXECUTABLE`). Confirm the
+[tool versions](reference/compatibility.md#tool-commands) before building.
 
 If the compiler reports a capacity shortage, open `idf.py menuconfig` and
 select `Component config -> ESP-GSP`. See the [Kconfig guide](reference/kconfig.md)

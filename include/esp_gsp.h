@@ -813,9 +813,9 @@ esp_gsp_err_t esp_gsp_set_image_borrowed(
 esp_gsp_err_t esp_gsp_set_image_owned(
     esp_gsp_handle_t gsp, uint16_t bind, void *data, size_t size);
 
-/** Shows a blinking caret at the end of a text bind's current content
- *  (soft-keyboard input fields); ESP_GSP_NO_CURSOR hides it. Track the
- *  content with esp_gsp_set_text as usual. */
+/** Shows a blinking caret at the end of a single-line text bind.
+ *  Pass ESP_GSP_NO_CURSOR to hide it. Use esp_gsp_set_text to include
+ *  trailing spaces, which have no glyphs in a precompiled run. */
 #define ESP_GSP_NO_CURSOR UINT16_MAX
 esp_gsp_err_t esp_gsp_set_cursor(esp_gsp_handle_t gsp, uint16_t bind);
 

@@ -4,6 +4,33 @@
 
 include_guard(GLOBAL)
 
+# Escape only the literal part of a file(GLOB) pattern. A directory such as
+# App[1] would otherwise match a neighboring App1 and skip the actual project.
+function(esp_gsp_glob_literal output path)
+    string(REGEX REPLACE "([?*]|\\[|\\])" "[\\1]" pattern "${path}")
+    set(${output} "${pattern}" PARENT_SCOPE)
+endfunction()
+
+# Some generators leave [..] unquoted even with VERBATIM. Check the paths
+# passed to the shell, including its working directory, before a neighbor
+# can be read or overwritten. Recheck if a conflicting path appears later.
+function(esp_gsp_check_command_paths)
+    if(NOT CMAKE_HOST_UNIX)
+        return()
+    endif()
+    foreach(input IN ITEMS "${CMAKE_BINARY_DIR}" "${CMAKE_CURRENT_BINARY_DIR}" ${ARGN})
+        if(IS_ABSOLUTE "${input}" AND input MATCHES "\\[[^/]+\\]")
+            file(GLOB aliases CONFIGURE_DEPENDS LIST_DIRECTORIES TRUE "${input}")
+            list(REMOVE_ITEM aliases "${input}")
+            if(aliases)
+                message(FATAL_ERROR
+                    "esp-gsp: ambiguous path '${input}' also matches '${aliases}'. "
+                    "Use paths without square brackets and reconfigure.")
+            endif()
+        endif()
+    endforeach()
+endfunction()
+
 function(esp_gsp_resolve_gspc gsp_root output_command output_dependencies output_source)
     if(EXISTS "${gsp_root}/tools/gspc/Cargo.toml")
         set(compiler_help "Build this source checkout with cargo build --release --manifest-path ${gsp_root}/tools/gspc/Cargo.toml -p gsp-cli, then set GSPC_EXECUTABLE=${gsp_root}/tools/gspc/target/release/gspc.")
@@ -34,7 +61,7 @@ function(esp_gsp_resolve_gspc gsp_root output_command output_dependencies output
         if(NOT CMAKE_SCRIPT_MODE_FILE)
             foreach(version_path IN ITEMS
                     "${project_root}/.gspc_version" "${gsp_root}/.gspc_version")
-                string(REGEX REPLACE "([?*]|\\[|\\])" "[\\1]" version_pattern "${version_path}")
+                esp_gsp_glob_literal(version_pattern "${version_path}")
                 file(GLOB version_files CONFIGURE_DEPENDS LIST_DIRECTORIES FALSE "${version_pattern}")
                 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${version_files})
             endforeach()
@@ -86,7 +113,7 @@ function(esp_gsp_resolve_gspc gsp_root output_command output_dependencies output
         if(DEFINED GSP_TOOLS_DIR AND NOT "${GSP_TOOLS_DIR}" STREQUAL "")
             set(gsp_tools_dir "${GSP_TOOLS_DIR}")
         elseif(DEFINED ENV{GSP_TOOLS_DIR} AND NOT "$ENV{GSP_TOOLS_DIR}" STREQUAL "")
-            set(gsp_tools_dir "$ENV{GSP_TOOLS_DIR}")
+            get_filename_component(gsp_tools_dir "$ENV{GSP_TOOLS_DIR}" ABSOLUTE BASE_DIR "${project_root}")
         endif()
         if(NOT "${gsp_tools_dir}" STREQUAL "")
             unset(gspc_in_tools_dir CACHE)

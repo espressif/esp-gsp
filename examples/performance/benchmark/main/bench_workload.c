@@ -109,6 +109,8 @@ void bench_workload_init(bench_workload_t *workload, bool rgb888)
 void bench_workload_reset_tweens(bench_workload_t *workload)
 {
     workload->tween_tick = 0;
+    workload->tween_starts = 0;
+    workload->tween_errors = 0;
 }
 
 esp_gsp_err_t bench_workload_reset_grid(esp_gsp_handle_t ui, esp_gsp_grid_t grid)
@@ -240,101 +242,18 @@ void bench_workload_drive_tweens(esp_gsp_handle_t ui, void *user_ctx)
     }
     uint32_t tick = ++workload->tween_tick;
     bool up = (tick & 1U) != 0;
-    static const uint16_t values[] = {
-        GSP_BIND_V0, GSP_BIND_V1, GSP_BIND_V2, GSP_BIND_V3,
-        GSP_BIND_V4, GSP_BIND_V5, GSP_BIND_V6, GSP_BIND_V7,
-    };
-    static const uint16_t arcs[] = {
-        GSP_BIND_A0, GSP_BIND_A1, GSP_BIND_A2,
-        GSP_BIND_A3, GSP_BIND_A4, GSP_BIND_A5,
-    };
-
-    if (page_visible(ui, GSP_BIND_P_RECT1)) {
-        (void)esp_gsp_animate(ui, GSP_BIND_RV0, up ? 0 : 100,
-                              up ? 100 : 0, 1000, ESP_GSP_EASE_IN_OUT);
-    } else if (page_visible(ui, GSP_BIND_P_RECTS)) {
-        for (uint8_t index = 0; index < 8; ++index) {
-            (void)esp_gsp_animate(ui, values[index], ((tick + index) & 1U) ? 0 : 100,
-                                  ((tick + index) & 1U) ? 100 : 0, 1000,
-                                  ESP_GSP_EASE_IN_OUT);
-        }
-    } else if (page_visible(ui, GSP_BIND_P_ARCS)) {
-        for (uint8_t index = 0; index < 6; ++index) {
-            (void)esp_gsp_animate(ui, arcs[index], ((tick + index) & 1U) ? 0 : 100,
-                                  ((tick + index) & 1U) ? 100 : 0, 1000,
-                                  ESP_GSP_EASE_OUT);
-        }
-    } else if (page_visible(ui, GSP_BIND_P_SHAPES)) {
-        uint32_t violet = native_color(workload, 0x420042U, 0x4008U);
-        uint32_t blue = native_color(workload, 0x004184U, 0x0210U);
-        (void)gsp_bench_theme_animate_shape_accent(
-            ui, up ? violet : blue, up ? blue : violet, 1000,
-            ESP_GSP_EASE_IN_OUT);
-    } else if (page_visible(ui, GSP_BIND_P_MOTION)) {
-        uint32_t violet = native_color(workload, 0x420042U, 0x4008U);
-        uint32_t blue = native_color(workload, 0x004184U, 0x0210U);
-        (void)esp_gsp_animate_color(ui, GSP_BIND_WALL,
-                                    up ? violet : blue,
-                                    up ? blue : violet, 1000,
-                                    ESP_GSP_EASE_IN_OUT);
-    } else if (page_visible(ui, GSP_BIND_P_OVER) ||
-               page_visible(ui, GSP_BIND_P_BIGTEXT)) {
-        uint16_t bind = page_visible(ui, GSP_BIND_P_OVER)
-                        ? GSP_BIND_WALL2 : GSP_BIND_WALL3;
-        uint32_t violet = native_color(workload, 0x290042U, 0x2808U);
-        uint32_t blue = native_color(workload, 0x082484U, 0x0930U);
-        (void)esp_gsp_animate_color(ui, bind, up ? violet : blue,
-                                    up ? blue : violet, 1000,
-                                    ESP_GSP_EASE_IN_OUT);
-    } else if (page_visible(ui, GSP_BIND_P_WALL)) {
-        uint32_t violet = native_color(workload, 0x420042U, 0x4008U);
-        uint32_t blue = native_color(workload, 0x004184U, 0x0210U);
-        (void)esp_gsp_animate_color(ui, GSP_BIND_WALL4,
-                                    up ? violet : blue,
-                                    up ? blue : violet, 1000,
-                                    ESP_GSP_EASE_IN_OUT);
-    } else if (page_visible(ui, GSP_BIND_P_CARDS)) {
-        static const uint16_t binds[] = {
-            GSP_BIND_CC0, GSP_BIND_CC1, GSP_BIND_CC2,
-            GSP_BIND_CC3, GSP_BIND_CC4, GSP_BIND_CC5,
-        };
-        uint32_t dark = native_color(workload, 0x29284AU, 0x2949U);
-        uint32_t light = native_color(workload, 0x948239U, 0x9407U);
-        for (uint8_t index = 0; index < 6; ++index) {
-            bool phase = ((tick + index) & 1U) != 0;
-            (void)esp_gsp_animate_color(ui, binds[index],
-                                        phase ? dark : light,
-                                        phase ? light : dark, 1000,
-                                        ESP_GSP_EASE_IN_OUT);
-        }
-    } else if (page_visible(ui, GSP_BIND_P_OPA)) {
-        static const uint16_t binds[] = {
-            GSP_BIND_OC0, GSP_BIND_OC1, GSP_BIND_OC2,
-            GSP_BIND_OC3, GSP_BIND_OC4, GSP_BIND_OC5,
-        };
-        uint32_t blue = native_color(workload, 0x6392BDU, 0x6497U);
-        uint32_t red = native_color(workload, 0xE75D5AU, 0xE2EBU);
-        for (uint8_t index = 0; index < 6; ++index) {
-            bool phase = ((tick + index) & 1U) != 0;
-            (void)esp_gsp_animate_color(ui, binds[index],
-                                        phase ? blue : red,
-                                        phase ? red : blue, 1000,
-                                        ESP_GSP_EASE_IN_OUT);
-        }
-    } else if (page_visible(ui, GSP_BIND_P_OPAL)) {
-        static const uint16_t binds[] = {
-            GSP_BIND_LC0, GSP_BIND_LC1, GSP_BIND_LC2,
-        };
-        uint32_t blue = native_color(workload, 0x4241C6U, 0x4218U);
-        uint32_t dark = native_color(workload, 0x181831U, 0x18C6U);
-        for (uint8_t index = 0; index < 3; ++index) {
-            bool phase = ((tick + index) & 1U) != 0;
-            (void)esp_gsp_animate_color(ui, binds[index],
-                                        phase ? blue : dark,
-                                        phase ? dark : blue, 1000,
-                                        ESP_GSP_EASE_IN_OUT);
-        }
+    bool shapes = page_visible(ui, GSP_BIND_P_SHAPES);
+    if (!shapes && !page_visible(ui, GSP_BIND_P_MOTION)) {
+        return;
     }
+    uint32_t violet = native_color(workload, 0x420042U, 0x4008U);
+    uint32_t blue = native_color(workload, 0x004184U, 0x0210U);
+    uint32_t from = up ? violet : blue, to = up ? blue : violet;
+    esp_err_t ret = shapes ?
+                    gsp_bench_theme_animate_shape_accent(ui, from, to, 1000, ESP_GSP_EASE_IN_OUT) :
+                    esp_gsp_animate_color(ui, GSP_BIND_WALL, from, to, 1000, ESP_GSP_EASE_IN_OUT);
+    workload->tween_starts += ret == ESP_OK;
+    workload->tween_errors += ret != ESP_OK;
 }
 
 unsigned bench_workload_message_actions(bench_message_clock_t *clock, uint32_t elapsed_ms,

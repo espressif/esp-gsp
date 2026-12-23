@@ -4231,9 +4231,29 @@ for subsequent runtime creation.
 
 </details>
 
+### `esp_gsp_deployable_bundle_same_display()`
+
+检查两个部署包中所有场景的逻辑宽度、高度和像素格式是否一致。
+
+- **头文件:** `include/esp_gsp_deployable.h`
+- **返回类型:** `bool`
+
+```c
+bool esp_gsp_deployable_bundle_same_display(const esp_gsp_deployable_bundle_t *candidate, const esp_gsp_deployable_bundle_t *reference);
+```
+
+<details><summary>完整接口契约（英文）</summary>
+
+True when every scene in both open bundles uses the same logical width,
+height and pixel format. Use this before suspending a working UI. A NULL
+handle or mixed scene layouts return false. This does not check memory,
+actions or other runtime requirements.
+
+</details>
+
 ### `esp_gsp_deployable_bundle_get_info()`
 
-读取 Deployable Bundle 的尺寸、像素格式和场景信息。
+读取部署包的场景数量、ABI 版本、图像槽需求、目标配置与内容标识。
 
 - **头文件:** `include/esp_gsp_deployable.h`
 - **返回类型:** `esp_gsp_err_t`
@@ -4351,8 +4371,9 @@ cache allocators, codec-library private allocations, animation frame buffers,
 region-decoder buffers, display buffers, stacks and allocator overhead.
 Input counts each owned submission once; callers must not TAKE one allocation
 twice. No allocation or heap traversal. Task context only.
-Pass sizeof(*out_stats). Returns false without modifying output for NULL or
-a size mismatch; otherwise returns true, including on portable hosts.
+Pass sizeof(*out_stats). Returns false without modifying output for NULL,
+a size mismatch, or on sim_bridge where the renderer is separate.
+Returns true on the device and on portable hosts running the renderer.
 
 </details>
 
@@ -4386,7 +4407,8 @@ esp_gsp_flush() still waits for a render attempt, not successful updates.
 
 Pass sizeof(*out_stats). On success the known prefix is copied, any extra
 bytes are zeroed, and struct_size is the copied size. Returns false without
-touching the output for NULL, a size below sizeof(uint32_t), or a busy record
+touching the output for an unsupported backend (including sim_bridge),
+NULL, a size below sizeof(uint32_t), or a busy record
 (retry later). Call while the handle is alive, outside ISR context.
 
 </details>
@@ -4404,7 +4426,8 @@ uint32_t esp_gsp_frame_count(esp_gsp_handle_t gsp);
 
 <details><summary>完整接口契约（英文）</summary>
 
-Monotonic count of rendered non-idle frames since startup.
+Rendered non-idle frames since startup. On sim_bridge, counts host frame
+publications, as in esp_gsp_render_stats().
 
 </details>
 

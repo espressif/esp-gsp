@@ -16,27 +16,7 @@ idf_component_register(
     PRIV_REQUIRES ${gsp_component} esp_timer esp_lcd hw_init
 )
 
-# The scene matching the selected panel; gsp_add_bundle compiles it
-# with gspc at build time, embeds the bundle (bundle_start/_end) and
-# exposes the generated headers — no committed artifacts, no manual
-# regenerate step.
-if(CONFIG_EXAMPLE_LCD_INTERFACE_MIPI_DSI)
-    set(hello_scene ../scenes/hello_1024.json)
-elseif(CONFIG_EXAMPLE_LCD_INTERFACE_RGB OR CONFIG_EXAMPLE_LCD_INTERFACE_RGB24)
-    if(CONFIG_EXAMPLE_DISPLAY_ROTATION_90 OR
-       CONFIG_EXAMPLE_DISPLAY_ROTATION_270)
-        set(hello_scene ../scenes/hello_480.json)
-    else()
-        set(hello_scene ../scenes/hello_800.json)
-    endif()
-elseif(CONFIG_EXAMPLE_LCD_INTERFACE_SPI_WITH_PSRAM)
-    set(hello_scene ../scenes/hello_320.json)
-elseif(CONFIG_EXAMPLE_LCD_INTERFACE_SPI_WITHOUT_PSRAM)
-    set(hello_scene ../scenes/hello_240.json)
-else()
-    set(hello_scene ../scenes/hello_360.json)
-endif()
-
+include(hello_scene.cmake)
 set(hello_pixel_format rgb565)
 if(GSP_HELLO_RGB888)
     if(NOT CONFIG_EXAMPLE_LCD_INTERFACE_MIPI_DSI AND

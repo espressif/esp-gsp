@@ -21,7 +21,8 @@
 static const char *TAG = "hw_lcd_rgb";
 
 #if CONFIG_EXAMPLE_LCD_INTERFACE_RGB24
-#define HW_LCD_PIXEL_CLOCK_HZ (20 * 1000 * 1000)
+/* Leave scanout headroom for the 24-bit panel during concurrent rendering. */
+#define HW_LCD_PIXEL_CLOCK_HZ (18000 * 1000)
 #define HW_LCD_DMA_BURST_SIZE 128
 #define HW_LCD_DATA_WIDTH     24
 #define HW_LCD_COLOR_FORMAT   LCD_COLOR_FMT_RGB888
@@ -187,6 +188,9 @@ esp_err_t hw_lcd_init(
         .hw = {
             .panel = panel,
             .panel_type = ESP_DISPLAY_PRESENT_PANEL_RGB,
+#if CONFIG_IDF_TARGET_ESP32S3
+            .rgb_bounce_buffer = panel_config.bounce_buffer_size_px > 0,
+#endif
             .input_pixel_format = HW_LCD_DATA_WIDTH == 24
             ? ESP_DISPLAY_PRESENT_PIXEL_FORMAT_RGB888
             : ESP_DISPLAY_PRESENT_PIXEL_FORMAT_RGB565,

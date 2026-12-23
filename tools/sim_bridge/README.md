@@ -11,7 +11,7 @@ supervises the session, but is not an RPC relay.
 
 ## Requirements and quick start
 
-Use the installed ESP-GSP component, Python 3.10+, CMake 3.20+, and a native C11 compiler
+Use the installed ESP-GSP component, Python 3.10+, CMake 3.20+ (3.21+ for Visual Studio or Xcode generators), and a native C11 compiler
 (GCC/Clang on Linux, Apple Clang on macOS, or MSVC on Windows). On Windows,
 run from the compiler's developer terminal. Install the recommended tool manager:
 
@@ -36,39 +36,45 @@ python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py --scenes sc
 python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py --project pc
 ```
 
-For offline environments, place matching `gspc` and `gsp_sim_host` binaries in
-one directory and set `GSP_TOOLS_DIR`.
+With `--watch`, saving a scene restarts the UI at the same URL. The runner
+reuses compiled simulator code in a temporary directory until it exits.
+Reload time runs from change detection to simulator readiness and excludes
+browser repaint.
 
-This assumes your application has the `pc/CMakeLists.txt` described below.
-To try a bundled example without creating an adapter, run from the same root:
+For offline use, extract `gspc` and `sim` (`gspc.exe` and `sim.exe` on Windows)
+into a separate directory for each pair. Set `GSP_TOOLS_DIR` to its absolute path
+or a path relative to the working directory. The runner checks the directory
+and then its `bin` subdirectory. Within each, `gsp_sim_host` takes precedence over
+`sim`. After moving a project, choose a fresh `--build-dir` for its CMake cache.
+
+If your application has no `pc/CMakeLists.txt` yet, copy an example from the
+application root. Run the copy step once so CMake can prepare fonts outside
+`managed_components`.
 
 ```sh
-python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py \
-  --project managed_components/espressif__esp-gsp/examples/usage/hello_world/pc
+python -c "import shutil; shutil.copytree('managed_components/espressif__esp-gsp/examples/usage/hello_world', 'hello_world')"
+python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py --project hello_world/pc
 ```
 
-Use `examples/performance/benchmark/pc` or `examples/usage/sim_bridge_media/pc`
-for the other backends. For an unpacked component, use its `tools/sim_bridge/run.py` path
-instead. Run from a writable application/work directory: default output is
-`./build/sim_bridge/<project-parent>/<project-name>`, not inside the component.
+For other backends, see [Benchmark](../../examples/performance/benchmark/README.md)
+and [media](../../examples/usage/sim_bridge_media/README.md). With an unpacked
+component, use its `tools/sim_bridge/run.py` path. The default build directory is
+`./build/sim_bridge/<project-parent>/<project-name>` in the working directory.
 The native build itself does not require an active ESP-IDF environment.
 
-Tool selection is automatic and version-pinned:
+The runner checks the following settings from left to right for a packaged component.
 
-- GSPC: `--gspc` → `GSPC_EXECUTABLE` → `esp-gsp-tools` using `.gspc_version`
-  in the application working directory, then the selected component.
-- Simulator: `--host` → `GSP_SIM_EXECUTABLE` (legacy alias:
-  `GSP_SIM_HOST_EXECUTABLE`) → `esp-gsp-tools` using the selected component's
-  `idf_component.yml` version. `--sim-version` / `GSP_SIM_VERSION` can override
-  that version when using the manager, but do not override an explicit binary.
-- Component: `--component-dir` → `ESP_GSP_COMPONENT_DIR` → the component
-  containing this script. Your PC CMake project must honor this selection.
+| Tool | Search order |
+| --- | --- |
+| GSPC | `--gspc` → `GSPC_EXECUTABLE` → `GSP_TOOLS_DIR` → matching PATH binary → `esp-gsp-tools` |
+| Simulator | `--host` → `GSP_SIM_EXECUTABLE` → `GSP_SIM_HOST_EXECUTABLE` → manager with `--sim-version` or `GSP_SIM_VERSION` → `GSP_TOOLS_DIR` → manager using `idf_component.yml` |
+| Component | `--component-dir` → `ESP_GSP_COMPONENT_DIR` → the component containing this script |
 
-CLI arguments take precedence over the corresponding environment variables.
-`GSP_SIM_EXECUTABLE` takes precedence over its legacy alias when both are set.
-An application `.gspc_version` contains one exact version number on one line
-(for example `0.2.8`), with no YAML key or version-range operator. Usually no
-application override is necessary; keep the component's recommended version.
+Your PC CMake project must honor the component selection. If the runner reaches
+`GSP_TOOLS_DIR` while resolving GSPC, that directory must provide the pinned compiler.
+For the compiler pin, check `.gspc_version` in the working directory, then in the
+component. With `--scenes`, a marker beside the first scene takes priority.
+The file contains one exact version number on one line.
 
 The simulator command is `python -m gsp.execute --version <component-version> sim`;
 GSPC uses its separate compiler version, not the component version. No implicit
@@ -334,7 +340,10 @@ Each run prints its `report.json` path under a unique `scenario-runs` directory
 in the build tree. The report records the tool contract, generated context and
 Bundle identity when present, actual step results and screenshot hashes. A
 failed assertion stops the sequence, preserves observed values/RPC errors, writes
-a failing report and exits nonzero. Ctrl-C records an interrupted execution.
+a failing report and exits nonzero. The runner keeps the simulator available
+while the Socket Backend shuts down. A nonzero Backend exit fails the scenario,
+including errors during POSIX shutdown. On Windows the runner can check only an
+exit that precedes forced termination. Ctrl-C records an interrupted execution.
 Pass `--report-dir <new-directory>` to also record build or startup failures
 after the scenario loads. To reuse a previous report location, add
 `--overwrite-report`. The directory must contain only its finished report and
@@ -423,8 +432,10 @@ the runner. In shared-library mode, `--duration` starts after host readiness;
 readiness does not guarantee that application initialization has completed.
 
 Use `--build-dir` to isolate concurrent builds, `--config Debug` to change
-configuration, and `--generator Ninja` to select a CMake generator. A build
-lock guards each directory; after a crash, inspect its PID before manually
+configuration, and `--generator Ninja` to select a CMake generator. The runner
+checks the current tool environment on each build. Pass `--gspc` to pin a
+compiler and reuse its Ninja configuration. A build lock guards each directory.
+After a crash, inspect the recorded PID before manually
 removing a stale `.sim_bridge_build.lock`. Do not rebuild a running backend's
 assets in place: use a separate build directory for that preview.
 
@@ -603,6 +614,13 @@ Callbacks may call supported GSP APIs synchronously. Keep them short. Timers
 use monotonic host time and coalesce missed ticks rather than replaying a burst.
 Host headless Backend runs are paced to wall clock as well.
 
+The bridge defaults to eight simultaneous application timers, matching the
+device default. When the target application changes its effective timer
+capacity, call `gsp_sim_bridge_set_timer_capacity()` after opening the bridge
+with the same value (1–32). For the default entry points, do this in
+`gsp_bridge_app_init()`. A full table logs once and returns `NULL` until a
+timer is deleted or the capacity is raised.
+
 The shared library is trusted native code. sim_host validates the query symbol,
 ABI number, exact descriptor size, embedded GSP version, reserved fields, and
 run entry before registering it as the Backend. Those checks defend against
@@ -623,6 +641,7 @@ advance frames as soon as the Backend connects.
 | Bind value/color/visibility/toggle reads | Host scalar extension |
 | Component info; value/color/visible/checked/enabled reads and writes | Supported; integer writes reuse `set_component_i32` |
 | Component text; scalar property get/set; RGB888 color helpers | Supported; original tagged scalar types retained |
+| Atomic `esp_gsp_component_set_many()` and `esp_gsp_component_set_properties()` | Up to 16,384 entries per call with `bridge_component_batch_version: 1` |
 | Atomic component position setter | Supported with `bridge_api_version: 3` |
 | Property metadata by semantic key or index | Supported with `bridge_api_version: 4`; signed 64-bit bounds preserved |
 | Named image scale get/set | Uses the existing unsigned Q16.16 scalar property operations |
@@ -640,7 +659,13 @@ advance frames as soon as the Backend connects.
 | Canvas push/push-dirty, draw callback, invalidate/invalidate-dirty, stop | Full-frame upload; draw callbacks use the PC offscreen adaptation below; requires media version 1 |
 | Canvas try-push/try-push-dirty | Eight-frame local queue, deferred upload and release; requires media version 1 |
 | Flush | Host render-attempt fence after local Canvas work has been polled; requires fence version 1 |
-| Generic enum-based component get/set, arbitrary batches, position reads/relative moves, input/render observers, device startup | Not implemented by this library |
+| Generic enum-based component get/set, position reads/relative moves, input/render observers, device startup | Not implemented by this library |
+
+Use the generated clock `*_set_time()` to update all three hands together.
+The bridge sends a single batch. The runtime validates every entry before
+queueing it, and the last write to a repeated property wins. A larger batch
+returns `ESP_GSP_ERR_INVALID_SIZE`. A host without the capability returns
+`ESP_GSP_ERR_NOT_SUPPORTED`. Neither case applies a partial update.
 
 `bridge_api_version: 2` is required for the RGB888 helpers,
 `esp_gsp_component_play_animation()` / `stop_animation()`, press-feedback
@@ -660,7 +685,11 @@ expose the image's scale property.
 
 `esp_gsp_frame_count()` and `esp_gsp_render_stats()` read the simulator's
 published-frame counter through `frame_info`. Use frame-count deltas over
-elapsed time for a preview FPS overlay. Render busy time is reported as zero.
+elapsed time for a preview FPS overlay. The bridge cannot measure device
+render time or CPU usage. Other debug counters and timings (including render
+busy time) are unavailable. Void queries return zeros. Heap and property
+queries report no data with `false`; image memory and update error queries
+return `false` without touching the output.
 
 Only exported implementations are linkable. Unsupported public C functions
 produce a link error, not a success stub. The shared headers describe the

@@ -20,19 +20,37 @@ if(bench_idf_target STREQUAL "esp32s31")
 endif()
 
 idf_component_register(
-    SRCS "app_main.c" "bench_present_modes.c" "bench_workload.c" "bench_cpu.c" "bench_mosaico_power.c"
+    SRCS "app_main.c" "bench_apps.c" "bench_workload.c" "bench_cpu.c" "bench_mosaico_power.c"
     INCLUDE_DIRS "."
     PRIV_REQUIRES ${gsp_component} esp_timer esp_lcd hw_init esp_display_present ${bench_console_requires}
 )
 
-idf_build_get_property(build_components BUILD_COMPONENTS)
-if("espressif__esp_display_present" IN_LIST build_components)
-    idf_component_get_property(present_dir espressif__esp_display_present COMPONENT_DIR)
-else()
-    idf_component_get_property(present_dir esp_display_present COMPONENT_DIR)
+# P4-EYE can fail while creating main_task, before app_main. Recheck the
+# startup HAL and esp-idf#19369 before expanding the tested SDK range.
+if(GSP_BENCH_BOARD_PROFILE STREQUAL "P4_EYE_SPI" AND CONFIG_IDF_TARGET_ESP32P4
+   AND CONFIG_ESP32P4_REV_MIN_FULL GREATER_EQUAL 300 AND CONFIG_SPIRAM_XIP_FROM_PSRAM
+   AND NOT CONFIG_FREERTOS_UNICORE AND NOT CONFIG_APP_BUILD_TYPE_PURE_RAM_APP
+   AND NOT CONFIG_CACHE_ARBITER_LIVELOCK_FIX AND IDF_VERSION_MAJOR EQUAL 6
+   AND ((IDF_VERSION_MINOR EQUAL 1 AND IDF_VERSION_PATCH EQUAL 1)
+        OR (IDF_VERSION_MINOR EQUAL 2 AND IDF_VERSION_PATCH EQUAL 0)))
+    option(GSP_BENCH_P4_EYE_L1D_WORKAROUND "Use conservative L1D preload arbitration on P4-EYE" ON)
+    if(GSP_BENCH_P4_EYE_L1D_WORKAROUND)
+        target_sources(${COMPONENT_LIB} PRIVATE "bench_p4_eye_cache.c")
+        target_compile_definitions(${COMPONENT_LIB} PRIVATE GSP_BENCH_P4_EYE_L1D_WORKAROUND=1)
+        target_link_options(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=cache_hal_init")
+    endif()
 endif()
-target_include_directories(${COMPONENT_LIB} PRIVATE
-    "${present_dir}/private_include")
+
+# Only square profiles and RGB565 on 800x480 RGB panels have a matching
+# benchmark scene for a quarter turn.
+if((CONFIG_EXAMPLE_DISPLAY_ROTATION_90 OR CONFIG_EXAMPLE_DISPLAY_ROTATION_270)
+   AND (CONFIG_EXAMPLE_LCD_INTERFACE_ST77926 OR CONFIG_EXAMPLE_LCD_INTERFACE_MIPI_DSI
+        OR CONFIG_EXAMPLE_LCD_INTERFACE_SPI_WITH_PSRAM
+        OR (CONFIG_EXAMPLE_LCD_INTERFACE_RGB24 AND GSP_BENCH_RGB888)))
+    message(FATAL_ERROR
+        "No rotated benchmark scene for this panel and format. "
+        "Select 0 or 180 degrees, or use Hello World for 90 or 270 degrees.")
+endif()
 
 set(bench_pixel_format rgb565)
 if(GSP_BENCH_BOARD_PROFILE STREQUAL "C5_CO5300")
@@ -41,7 +59,8 @@ if(GSP_BENCH_BOARD_PROFILE STREQUAL "C5_CO5300")
 elseif(GSP_BENCH_BOARD_PROFILE STREQUAL "P4_EYE_SPI")
     set(bench_scene ../scenes/bench_240.json)
     set(bench_alt_scene ../scenes/bench_alt_240.json)
-elseif(GSP_BENCH_BOARD_PROFILE STREQUAL "S31_MOSAICO" OR
+elseif(GSP_BENCH_BOARD_PROFILE STREQUAL "C5_BADGE" OR
+       GSP_BENCH_BOARD_PROFILE STREQUAL "S31_MOSAICO" OR
        GSP_BENCH_BOARD_PROFILE STREQUAL "S31_GC9503" OR
        CONFIG_EXAMPLE_LCD_INTERFACE_QSPI_CO5300)
     set(bench_scene ../scenes/bench_square_480.json)
@@ -71,6 +90,9 @@ elseif(CONFIG_EXAMPLE_LCD_INTERFACE_RGB OR
         set(bench_scene ../scenes/bench_800.json)
         set(bench_alt_scene ../scenes/bench_alt_800.json)
     endif()
+elseif(CONFIG_EXAMPLE_LCD_INTERFACE_ST77926)
+    set(bench_scene ../scenes/bench_320x480.json)
+    set(bench_alt_scene ../scenes/bench_alt_320x480.json)
 elseif(CONFIG_EXAMPLE_LCD_INTERFACE_SPI_WITH_PSRAM)
     set(bench_scene ../scenes/bench_320.json)
     set(bench_alt_scene ../scenes/bench_alt_320.json)
@@ -94,6 +116,13 @@ if(GSP_BENCH_SCENE_DIR)
     endif()
 endif()
 
+idf_build_get_property(bench_python PYTHON)
+include("${CMAKE_CURRENT_LIST_DIR}/../scenes/benchmark.cmake")
+bench_prepare_scene("${bench_python}" "${bench_scene}" bench_scene)
+target_link_options(${COMPONENT_LIB} INTERFACE
+    "-Wl,--wrap=esp_display_presenter_commit_frame_with_receipt"
+    "-Wl,--wrap=gsp_transition_cancel")
+
 # Keep C and the bundle embed in lockstep with the project option.
 if(GSP_BENCH_RGB888)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE GSP_BENCH_RGB888=1)
@@ -103,6 +132,7 @@ set(bench_bundle_options "")
 if(GSP_BENCH_DEPLOYABLE)
     list(APPEND bench_bundle_options DEPLOYABLE)
 endif()
+
 gsp_add_bundle(${COMPONENT_LIB}
     SCENES ${bench_scene} ${bench_alt_scene}
     PIXEL_FORMAT ${bench_pixel_format}

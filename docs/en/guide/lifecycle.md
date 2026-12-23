@@ -20,7 +20,7 @@ application startup paths.
 
 ## Load a UI bundle independently of firmware
 
-For a first USB upload on an ESP32-P4, ESP32-S3 or ESP32-S31 display board, follow the [device live reload example](../../../examples/usage/device_live_reload/README.md).
+Follow the [device live reload example](../../../examples/usage/device_live_reload/README.md) to push via native USB on C3, P4, S3 and S31, or via a UART0 bridge on C61, S3 RGB and S31 (`--uart`).
 
 Once the firmware includes a bundle loader, you can change layouts, styles and
 declarative animations by repacking the scenes. New native C callbacks still
@@ -114,7 +114,10 @@ value.
 
 Use `esp_gsp_component_set_many()` or
 `esp_gsp_component_set_properties()` when related scalar properties must
-become visible atomically.
+become visible atomically. For example, a generated clock's `*_set_time()`
+updates all three hands in one call. If the PC bridge returns
+`ESP_GSP_ERR_NOT_SUPPORTED`, update the simulator and its WASI module together.
+The PC bridge accepts up to 16,384 entries per call.
 
 ## Synchronization fence
 
@@ -269,9 +272,11 @@ confirmations for the old display. A failed first redraw can repeat the
 prepared callback on retry, so register callbacks and timers idempotently.
 
 The application owns standby wake deadlines. Each overdue UI timer fires
-once after resume and then follows its normal period. The ESP32-P4 standby
-example was verified with `esp_display_present` 1.2.4. Use 1.2.4 or later to
-recover partial updates after a cancelled frame or rejected panel submission.
+once after resume and then follows its normal period. When upgrading to
+ESP-GSP 1.13, follow the [Present 2.x migration steps](display.md#upgrading-from-esp-gsp-112).
+Use the matching prebuilt libraries and rebuild the application.
+Use two or three framebuffers for RGB/MIPI. A successful commit only queues work.
+Wait for the tracked receipt before treating a frame as displayed.
 
 - Configure the board's Light-sleep wake source separately from
   `touch_wake_from_isr`, which notifies the application when an attached
@@ -288,7 +293,9 @@ recover partial updates after a cancelled frame or rejected panel submission.
 
 See the
 [Light-sleep example](../../../examples/usage/light_sleep/README.md) for retained
-QSPI and rebuilt MIPI-DSI displays.
+QSPI panels (S3 ST77916 and C61 ST77926) and a rebuilt P4 MIPI-DSI display.
+Use the IDF sleep count to confirm Light-sleep. The UI resume count alone
+only confirms that the application resumed.
 
 ## Suspend and temporary applications
 

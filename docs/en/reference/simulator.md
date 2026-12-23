@@ -6,44 +6,45 @@ preview, CLI-scripted input, and a JSON-RPC automation API.
 
 ## Obtaining the simulator
 
-The simulator is not a firmware build dependency and must be obtained
-separately. The recommended method is the `esp-gsp-tools` toolchain manager:
+The standalone simulator is optional for firmware builds. Follow the
+[tool commands](compatibility.md#tool-commands) for `esp-gsp-tools` and run
+`gsp_sim_host --capabilities` in the same terminal. The simulator uses the ESP-GSP
+version in `idf_component.yml`. The compiler uses the GSPC version in `.gspc_version`.
 
-```sh
-python -m pip install -U esp-gsp-tools
-python -m gsp.execute --version '<ESP-GSP version>' sim --capabilities
-```
-
-`<ESP-GSP version>` is the `version` field from `idf_component.yml` (the
-ESP-GSP component version), independent of the GSPC version in
-`.gspc_version`. The manager downloads and caches the requested version
-automatically.
-
-For a manual installation, choose your platform from the
-[prebuilt downloads](compatibility.md#prebuilt-downloads), extract the simulator
-and set `GSP_SIM_EXECUTABLE` to the executable's path.
-
-Commands below use `gsp_sim_host` for the simulator executable. When
-invoking through the manager, substitute
-`python -m gsp.execute --version '<ESP-GSP version>' sim`.
+For offline use, extract the [prebuilt downloads](compatibility.md#prebuilt-downloads)
+for your platform. From the extracted directory, run `./sim --capabilities`
+on Linux or macOS, or `.\sim.exe --capabilities` in Windows PowerShell.
+Substitute that executable path for `gsp_sim_host` in the examples below.
+For the preview script, set `GSP_SIM_EXECUTABLE` to the full path to the file.
 
 ## Quick start
+
+[Pack the example scene](../configuration/simulator-preview.md#manual-pack-and-launch) to get `app.gspb`.
+Run each example separately. Press Ctrl+C to stop a running preview.
 
 ```sh
 # Interactive browser preview (runs until quit)
 gsp_sim_host --bundle app.gspb --frames 0
 
-# Headless screenshot
+# Save just the first frame
+gsp_sim_host --bundle app.gspb --headless --frames 1 --dump first.png --dump-format png
+
+# Tap the toggle and save a screenshot
 gsp_sim_host --bundle app.gspb --headless \
-    --tap 120 80 --dump frame.png --dump-format png
+    --tap 160 180 --wait 15 --dump frame.png --dump-format png
 
 # API-driven automation
-gsp_sim_host --bundle app.gspb --frames 0 --api-enable
+gsp_sim_host --bundle app.gspb --frames 0 --api-enable --api-json app_gsp.api.json
 
-# Full-stack simulation with application backend
+# Wait for a separate application backend to connect
 gsp_sim_host --bundle app.gspb --frames 0 \
-    --backend-listen tcp://127.0.0.1:9001 --api-enable
+    --backend-listen tcp://127.0.0.1:8684 --backend-required \
+    --api-enable --api-json app_gsp.api.json
 ```
+
+The last command starts a listener. Run the [Python backend](#backend-python-example) in a second terminal.
+Frames pause until it connects. Only the backend can change application state or reset the scene.
+To start your C code and preview together, use the [native C bridge](../configuration/simulator-preview.md#reuse-c-ui-business-logic).
 
 ## Browser preview
 
@@ -58,20 +59,22 @@ gsp_sim_host: browser preview listening at http://127.0.0.1:3222/
 | Feature | Description |
 |---|---|
 | Real-time canvas | Renders frame data received over WebSocket |
-| Pointer input | Mouse click and drag mapped to simulator input |
-| Zoom | 25 %–400 % viewport scaling |
-| Scene navigation | Previous (◀), Next (▶), and Reset (↺) buttons |
-| Log panel | Tabbed view of callback events, host logs, and runtime diagnostics |
+| Pointer input | Tap or drag with one finger or the primary mouse button |
+| Zoom | **Fit** shrinks to the window, up to actual size. Use **−** and **+** for 25%–400% or **1:1** for actual size |
+| Scene navigation | Previous (‹), Next (›), and Reset |
+| Logs | Switch between events and C/WASI output using the tabs or the left and right arrow keys |
+| Help | Check control ownership and copy version, display and input details as JSON. If clipboard access fails, expand the details to copy them manually |
 
-When the backend endpoint is enabled, scene navigation buttons and direct
-application-state writes are rejected by the server. When `--input-mode` is `api-exclusive`, mouse clicks are rejected
-with an `input_busy` error. Both conditions are reported in the log panel.
+With a backend enabled, the browser disables scene navigation and reset.
+Recording or replaying input disables reset on every channel. Check
+`browser_scene_control_allowed` and `browser_reset_allowed` separately in `capabilities`.
+With `--input-mode api-exclusive` or `--replay-input`,
+the preview stays live and browser pointer input is disabled. For manual testing,
+restart without replay and use `--input-mode shared`. See the API reference below for control permissions and errors.
 
-Open the printed URL manually; the host does not launch a browser. Closing a
-browser does not stop the host; use Ctrl-C or the control API `quit` method.
-
-Multiple browsers may connect simultaneously; each maintains independent
-keyframe state and subscriptions.
+Open the printed URL in one or more browsers. Each connection maintains independent
+keyframe state and subscriptions and retries at the same address after a disconnect.
+Closing a tab leaves the host running. Stop it with Ctrl+C or the control API `quit` method.
 
 ## Command-line reference
 
@@ -188,7 +191,7 @@ them. Use a fresh recording filename; a truncated trace is not a valid replay.
 | Parameter | Description |
 |---|---|
 | `--capabilities` | Print the simulator capability set and exit without requiring a bundle |
-| `--print-wasm-info` | Hidden diagnostic option: print embedded WASM `staged`, `bytes`, `sha256` and `source`, then exit without a bundle |
+| `--print-wasm-info` | Hidden diagnostic option. Without a bundle, print `staged`, `bytes`, `sha256` and `source` for the embedded WASM and exit. `source` is the embedded name `gsp_sim.wasi.wasm`. Use `sha256` to identify the build input. |
 
 ### Advanced tuning
 
@@ -233,11 +236,10 @@ JSON-RPC 2.0. Enable it with `--api-enable` (defaults to stdio) or
 `--api-listen <URL>`. Supported transports: stdio, loopback TCP
 (`tcp://127.0.0.1:PORT`), and Unix socket (`unix:///path/to/sim.sock`).
 
-For stable named automation, compile with `--api-header` and load the resulting
-bundle sidecar:
+Follow the [manual packaging steps](../configuration/simulator-preview.md#manual-pack-and-launch) to create the bundle and name map, then run this command in the same directory.
 
 ```sh
-gsp_sim_host --bundle build/app.gspb --api-json build/app_gsp.api.json \
+gsp_sim_host --bundle app.gspb --api-json app_gsp.api.json \
     --api-listen tcp://127.0.0.1:8266 --frames 0
 ```
 
@@ -263,7 +265,7 @@ rejected at startup. Named `bounds` describe the compiled initial layout;
 | Method | Parameters | Description |
 |---|---|---|
 | `goto_scene` | `{ "scene": N, "transition": N }` | Switch to a 0-based scene; `transition` is optional |
-| `reset` | — | Reload the scene bundle |
+| `reset` | — | Reload the scene bundle. Unavailable while recording or replaying input |
 | `set_property` | `{ "name": "...", "property": "...", "value": ... }` | Set a named property using sidecar type/range metadata |
 | `get_property` | `{ "name": "...", "property": "...", "scene": N }` | Read the active scene's named scalar property from committed runtime state |
 | `wait_property` | `{ "name": "...", "property": "...", "value": ..., "max_frames": N }` | Wait for the typed expected value after a frame step |
@@ -465,12 +467,14 @@ Events are delivered as JSON-RPC notifications (no `id`). Register with
 `not_allowed` and `backend_exclusive` are documentation labels, both with code
 `-32601`. Their messages are `method not allowed for this channel: ...` and
 `method reserved for backend while backend is enabled: ...`, respectively.
-`widget_*`, `bridge_call`, `query_visibility`, `render_fence` and remote data/media
+`widget_*`, `bridge_call`, `component_batch`, `query_visibility`, `render_fence` and remote data/media
 extensions are always Backend-only; API/Browser calls return `not_allowed`
 regardless of whether Backend is enabled.
 
 ### Python client example
 
+Leave the TCP simulator running and use another terminal for this script.
+With the Getting Started scene, it taps the power switch and saves `shot.png` in the simulator’s working directory.
 Examples share [rpc_client.py](../../../tools/sim_bridge/rpc_client.py). From the repository root run
 `PYTHONPATH=tools/sim_bridge python3 your_script.py` (use the component path for
 an installed package). The client preserves consecutive frames and interleaved
@@ -483,9 +487,9 @@ from rpc_client import connect
 with connect(port=8266) as api:
     caps = api.call("capabilities")
     print(caps)
-    print(api.call("tap", {"x": 160, "y": 120}))
-    print(api.call("wait", {"frames": 5}))
-    print(api.call("screenshot", {"path": "/tmp/shot.png", "format": "png"}))
+    print(api.call("tap", {"x": 160, "y": 180}))
+    print(api.call("wait", {"frames": 15}))
+    print(api.call("screenshot", {"path": "shot.png", "format": "png"}))
 ```
 
 ## Application backend
@@ -535,14 +539,17 @@ value `128`).
 
 ### Backend Python example
 
+Keep the last [quick start](#quick-start) command running and set `PYTHONPATH` as in the
+[Python client example](#python-client-example). In the Getting Started scene this sets the
+`load` progress bar to 75, then waits for events. Click the toggle to see a callback.
+For other scenes, look up the `bind_id` in the matching `app_gsp.api.json`.
+
 ```python
 from rpc_client import connect
 
 with connect(port=8684) as backend:
     print(backend.call("capabilities"))
-    # Use bind IDs from your generated scene.
-    print(backend.call("set_text", {"bind_id": 1, "text": "Ready"}))
-    print(backend.call("set_value", {"bind_id": 2, "value": 75}))
+    print(backend.call("set_value", {"bind_id": 0, "value": 75}))
     while True:
         event = backend.notification(timeout=None)
         print(event["method"], event["params"])
@@ -685,11 +692,13 @@ their contexts alive until bridge close returns. Full details are in
 
 ### Backend-only methods
 
-The host exposes two additional Backend-only methods:
+The host exposes these additional methods to the Backend:
 
 - `bridge_call` — fixed-width scalar queries, typed writes, animations,
   Canvas dimensions/format/scene queries, and component RESOURCE-bind
   lookup. No native pointers are accepted.
+- `component_batch` — submit up to 16,384 typed or semantic property updates
+  together. Requires `bridge_component_batch_version` 1.
 - `component_set_text` — write text addressed by component key.
 
 Standard methods such as `set_value`, `set_text`, and `set_component_i32`
@@ -712,23 +721,22 @@ The runner script defaults to the component directory containing it
 (normally `managed_components/espressif__esp-gsp`) and writes build
 artifacts under the application's working directory. The GSPC version
 comes from `.gspc_version`; the simulator version comes from the
-component's `idf_component.yml`. Both tools are invoked through the
-installed `esp-gsp-tools` manager.
+component's `idf_component.yml`. Registry builds use `esp-gsp-tools` by default.
 
 Environment variable overrides:
 
 | Variable | Purpose |
 |---|---|
 | `GSPC_EXECUTABLE` / `GSP_SIM_EXECUTABLE` | Override tool paths |
-| `GSP_SIM_VERSION` | Override the managed simulator version |
+| `GSP_TOOLS_DIR` | Offline directory with matching `gspc` and `sim` binaries |
+| `GSP_SIM_VERSION` | Select the managed simulator version and skip the offline simulator |
 | `ESP_GSP_COMPONENT_DIR` | Override the component path |
 
-CLI equivalents take precedence over environment variables. The runner
-never selects a binary implicitly from `PATH` or a development build
-directory. See the bridge README for direct CMake and
-unpacked-component use.
+CLI equivalents take precedence over environment variables. In a source checkout
+without a version marker, the runner can use a local GSPC build. See the
+bridge README for direct CMake and unpacked-component use.
 
-`sim_host --capabilities` reports `keyboard_text_version` for the loaded WASM
+`gsp_sim_host --capabilities` reports `keyboard_text_version` for the loaded WASM
 and `dynamic_backend_loader_supported` for the host process. When the loader
 value is `false`, `sim_bridge/run.py` automatically selects the Socket Backend
 instead of attempting to load a native shared library.

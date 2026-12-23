@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import locale
 import os
 from pathlib import Path
 import re
@@ -23,6 +24,24 @@ sys.dont_write_bytecode = True
 from build import ROOT, add_build_arguments, build_project, executable, validate_backend_manifest
 from rpc_client import connect
 import scenario
+
+
+def _configure_cli_output() -> None:
+    # Windows pipes and log files may default to a code page that cannot
+    # represent the project path. Leave the console's Unicode handling alone.
+    if sys.platform == "win32":
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure") and not stream.isatty():
+                stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+
+
+def _tool_text(data: bytes) -> str:
+    # GSP tools emit UTF-8. Native wrappers may report errors in the local encoding.
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        text = data.decode(locale.getpreferredencoding(False), errors="replace")
+    return text.replace("\r\n", "\n")
 
 
 def component_version(component: Path) -> str:
@@ -91,10 +110,10 @@ def gspc_command(override: str | None, component: Path, project_root: Path | Non
         raise RuntimeError(f"Empty compiler version pin: {version_file}")
     if offline is not None:
         try:
-            probe = subprocess.run([str(offline), "--version"], capture_output=True, text=True, check=False)
+            probe = subprocess.run([str(offline), "--version"], capture_output=True, check=False)
         except OSError as error:
             raise RuntimeError(f"Cannot run GSP_TOOLS_DIR compiler {offline}: {error}") from error
-        reported = probe.stdout.strip()
+        reported = _tool_text(probe.stdout).strip()
         if probe.returncode != 0 or reported != f"gspc {version}":
             raise RuntimeError(
                 f"GSP_TOOLS_DIR compiler {offline} reported {reported!r} (exit {probe.returncode}); "
@@ -103,8 +122,8 @@ def gspc_command(override: str | None, component: Path, project_root: Path | Non
         return [str(offline)]
     on_path = shutil.which("gspc")
     if on_path:
-        probe = subprocess.run([on_path, "--version"], capture_output=True, text=True, check=False)
-        if probe.returncode == 0 and probe.stdout.strip() == f"gspc {version}":
+        probe = subprocess.run([on_path, "--version"], capture_output=True, check=False)
+        if probe.returncode == 0 and _tool_text(probe.stdout).strip() == f"gspc {version}":
             return [str(Path(on_path).resolve())]
     return [sys.executable, "-m", "gsp.execute", "--version", version, "gspc"]
 
@@ -118,13 +137,14 @@ def parse_depfile(path: Path) -> set[Path]:
     paths: set[Path] = set()
     token: list[str] = []
     escaped = False
-    for ch in deps:
+    # GSPC doubles literal dollars and leaves Unicode whitespace in filenames.
+    for ch in deps.replace("$$", "$"):
         if escaped:
             token.append(ch)
             escaped = False
         elif ch == "\\":
             escaped = True
-        elif ch.isspace():
+        elif ch in " \t\r\n":
             if token:
                 paths.add(Path("".join(token)))
                 token.clear()
@@ -141,9 +161,14 @@ def pick_free_port() -> int:
         return int(sock.getsockname()[1])
 
 
-def file_signature(paths: set[Path]) -> dict[Path, tuple[int, int] | None]:
+def file_signature(paths: set[Path], observed: dict | None = None) -> dict[Path, tuple[int, int] | None]:
+    # Preserve stamps from before packing. A save during the build or
+    # simulator startup must still trigger the next poll.
     sig: dict[Path, tuple[int, int] | None] = {}
     for p in sorted(paths):
+        if observed is not None and p in observed:
+            sig[p] = observed[p]
+            continue
         try:
             st = p.stat()
             sig[p] = (st.st_mtime_ns, st.st_size)
@@ -209,10 +234,12 @@ def pack_preview_scenes(gspc: list[str], scenes: list[Path], out_dir: Path,
             cmd += ["--fallback-locale", str(args.fallback_locale)]
         if getattr(args, "i18n_strict", False):
             cmd += ["--i18n-strict"]
-    result = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    result = subprocess.run(cmd, capture_output=True, check=False)
     if result.returncode != 0:
-        detail = (result.stderr or result.stdout).strip()
+        detail = _tool_text(result.stderr or result.stdout).strip()
         raise RuntimeError(f"gspc pack failed ({result.returncode}):\n{detail}")
+    if result.stderr:
+        print(_tool_text(result.stderr), end="", file=sys.stderr, flush=True)
     tracked = {s.resolve() for s in scenes} | parse_depfile(depfile)
     if getattr(args, "components_dir", None):
         cdir = Path(args.components_dir).resolve()
@@ -412,11 +439,21 @@ def stop(proc: subprocess.Popen | None, *, tree: bool = False, child_pid: int | 
             pass
 
 
-def probe_simulator(command: list[str], timeout: float) -> subprocess.CompletedProcess:
-    proc = start(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+def simulator_env(args: argparse.Namespace) -> dict[str, str]:
+    env = os.environ.copy()
+    cache = getattr(args, "runtime_cache", None)
+    if cache:
+        env["_GSP_SIM_SESSION_CACHE"] = cache
+    else:
+        env.pop("_GSP_SIM_SESSION_CACHE", None)
+    return env
+
+
+def probe_simulator(command: list[str], timeout: float, *, env=None) -> subprocess.CompletedProcess:
+    proc = start(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
         stdout, stderr = proc.communicate(timeout=timeout)
-        return subprocess.CompletedProcess(command, proc.returncode, stdout, stderr)
+        return subprocess.CompletedProcess(command, proc.returncode, _tool_text(stdout), _tool_text(stderr))
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError("Simulator preflight timed out; check tool installation and startup") from exc
     finally:
@@ -427,9 +464,9 @@ def probe_simulator(command: list[str], timeout: float) -> subprocess.CompletedP
             proc.stderr.close()
 
 
-def simulator_preflight(host: list[str], component: Path, timeout: float) -> dict:
+def simulator_preflight(host: list[str], component: Path, timeout: float, *, env=None) -> dict:
     """Observe tool identity; equal versions do not prove API compatibility."""
-    result = probe_simulator([*host, "--capabilities"], timeout)
+    result = probe_simulator([*host, "--capabilities"], timeout, env=env)
     if result.returncode:
         raise RuntimeError(f"Simulator preflight failed ({result.returncode}): {result.stderr.strip()}")
     try:
@@ -539,7 +576,7 @@ def prepare_simulator(args: argparse.Namespace, component: Path, prepared=None):
         contract = prepared[1]
     else:
         print("Checking simulator...", flush=True)
-        contract = simulator_preflight(host, component, args.startup_timeout)
+        contract = simulator_preflight(host, component, args.startup_timeout, env=simulator_env(args))
     plan = getattr(args, "scenario_plan", None)
     if plan is not None and not contract["version_match"]:
         raise RuntimeError("scenario acceptance requires matching component and simulator versions")
@@ -560,7 +597,7 @@ def run_backend(args: argparse.Namespace, manifest: dict, *, prepared=None) -> i
             print("sim_bridge: simulator uses Socket Backend because shared-library loading is unavailable", flush=True)
         command = host_command(host, manifest, args, ready, loader_supported=loader_supported)
         try:
-            sim = start(command)
+            sim = start(command, env=simulator_env(args))
             info = wait_ready(sim, ready, args.startup_timeout, managed=not args.host)
             if info.get("backend_mode", "socket") == "socket":
                 backend_command = [manifest["executable"], "--endpoint", info["backend"]]
@@ -583,9 +620,25 @@ def run_backend(args: argparse.Namespace, manifest: dict, *, prepared=None) -> i
                 output = getattr(args, "scenario_output", None) or scenario.output_directory(manifest, args.report_dir)
                 args.scenario_output = output
                 print(f"Scenario report: {output / 'report.json'}", flush=True)
+
+                def finish_session():
+                    nonlocal backend
+                    if backend is not None:
+                        # Keep the host alive for the application's final RPCs.
+                        status = backend.poll()
+                        stop(backend, tree=True)
+                        # Windows forcibly terminates a still-running process.
+                        if os.name != "nt":
+                            status = backend.returncode
+                        backend = None
+                        if status:
+                            raise RuntimeError(f"Socket Backend exited with status {status}")
+                    if sim.poll() not in (None, 0):
+                        raise RuntimeError(f"sim_host exited with status {sim.returncode}")
+
                 with connect(port=int(match[1])) as peer:
                     args.scenario_started = True
-                    scenario.execute(peer, plan, output, manifest, contract)
+                    scenario.execute(peer, plan, output, manifest, contract, finish=finish_session)
                 print(f"Scenario passed: {output / 'report.json'}", flush=True)
                 return 0
             if info.get("api"):
@@ -623,6 +676,7 @@ def run_backend(args: argparse.Namespace, manifest: dict, *, prepared=None) -> i
 
 def run_scene_preview(args: argparse.Namespace) -> int:
     """Pack scene JSONs and run sim_host directly, optionally watching for edits."""
+    started = time.monotonic()
     validate_session(args)
     scenes = [Path(s).resolve() for s in args.scenes]
     for s in scenes:
@@ -648,20 +702,22 @@ def run_scene_preview(args: argparse.Namespace) -> int:
 
     with tempfile.TemporaryDirectory(prefix="gsp-scene-preview-") as temporary:
         temp_root = Path(temporary)
-        def compile_stage() -> tuple[Path, Path | None, set[Path], float]:
+
+        def compile_stage() -> tuple[Path, Path | None, set[Path]]:
             stage = Path(tempfile.mkdtemp(prefix="stage-", dir=temp_root))
-            t0 = time.monotonic()
             try:
-                bundle, api_json, tracked = pack_preview_scenes(gspc, scenes, stage, args)
+                return pack_preview_scenes(gspc, scenes, stage, args)
             except BaseException:
                 shutil.rmtree(stage)
                 raise
-            return bundle, api_json, tracked, (time.monotonic() - t0) * 1000.0
 
-        bundle, api_json, tracked, compile_ms = compile_stage()
+        last_sig = file_signature(set(scenes)) if args.watch else {}
+        bundle, api_json, tracked = compile_stage()
+        if args.watch:
+            last_sig = file_signature(tracked, last_sig)
         if args.headless:
             command = scene_host_command(host, bundle, api_json, args, None)
-            proc = start(command)
+            proc = start(command, env=simulator_env(args))
             try:
                 rc = proc.wait(timeout=args.startup_timeout)
             finally:
@@ -680,7 +736,7 @@ def run_scene_preview(args: argparse.Namespace) -> int:
             command = scene_host_command(
                 host, cur_bundle, cur_api, args, ready, visual_port=visual_port
             )
-            proc = start(command)
+            proc = start(command, env=simulator_env(args))
             try:
                 meta = wait_ready(
                     proc, ready, args.startup_timeout,
@@ -694,7 +750,8 @@ def run_scene_preview(args: argparse.Namespace) -> int:
         try:
             sim, info = launch(bundle, api_json)
             url = info.get("browser", "")
-            print(f"Preview ready ({compile_ms:.0f} ms): {url} [{label}]", flush=True)
+            elapsed_ms = (time.monotonic() - started) * 1000
+            print(f"Preview ready ({elapsed_ms:.0f} ms): {url} [{label}]", flush=True)
             if url and not args.no_browser and not browser_opened:
                 webbrowser.open(url)
                 browser_opened = True
@@ -705,7 +762,6 @@ def run_scene_preview(args: argparse.Namespace) -> int:
                     time.sleep(0.05)
                 return 0 if sim.poll() is None else sim.returncode
 
-            last_sig = file_signature(tracked)
             print(f"Watching {len(tracked)} file(s) for changes (Ctrl-C to stop)...", flush=True)
             deadline = time.monotonic() + args.duration if args.duration else None
             while sim.poll() is None and (deadline is None or time.monotonic() < deadline):
@@ -714,12 +770,14 @@ def run_scene_preview(args: argparse.Namespace) -> int:
                 if cur_sig == last_sig:
                     continue
                 last_sig = cur_sig
+                started = time.monotonic()
                 try:
-                    new_bundle, new_api, new_tracked, ms = compile_stage()
+                    new_bundle, new_api, new_tracked = compile_stage()
                 except RuntimeError as err:
                     print(f"[watch] rebuild failed (keeping current preview active):\n{err}",
                           file=sys.stderr, flush=True)
                     continue
+                new_sig = file_signature(new_tracked, cur_sig)
                 stop(sim, tree=True, child_pid=info.get("pid"))
                 sim = None
                 try:
@@ -733,8 +791,9 @@ def run_scene_preview(args: argparse.Namespace) -> int:
                 shutil.rmtree(bundle.parent)
                 bundle, api_json = new_bundle, new_api
                 tracked = new_tracked
-                last_sig = file_signature(tracked)
-                print(f"[watch] reloaded in {ms:.0f} ms -> {info.get('browser', url)} [{label}]",
+                last_sig = new_sig
+                elapsed_ms = (time.monotonic() - started) * 1000
+                print(f"[watch] reloaded in {elapsed_ms:.0f} ms -> {info.get('browser', url)} [{label}]",
                       flush=True)
             return 0 if sim is None or sim.poll() is None else sim.returncode
         finally:
@@ -817,7 +876,15 @@ def main() -> int:
         parser.error("duration must be nonnegative and startup-timeout must be positive")
     started = time.monotonic()
     manifest = prepared = None
+    cache = None
     try:
+        # Share compiled runtime code between --capabilities and launches
+        # in this invocation only. Never reuse a cache from the project.
+        try:
+            cache = tempfile.mkdtemp(prefix="gsp-sim-runtime-")
+            args.runtime_cache = os.path.abspath(cache)
+        except OSError as error:
+            print(f"sim_bridge: runtime cache unavailable: {error}", file=sys.stderr)
         if args.scenes:
             args.dynamic_font = dynamic_font_path(args.dynamic_font)
             args.font_catalog = font_asset_path(args.font_catalog, "Font catalog")
@@ -840,7 +907,14 @@ def main() -> int:
     except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as exc:
         report_scenario_startup_failure(args, exc, started, manifest, prepared)
         parser.exit(1, f"sim_bridge: {exc}\n")
+    finally:
+        if cache is not None:
+            try:
+                shutil.rmtree(cache)
+            except OSError as error:
+                print(f"sim_bridge: could not remove runtime cache: {error}", file=sys.stderr)
 
 
 if __name__ == "__main__":
+    _configure_cli_output()
     raise SystemExit(main())

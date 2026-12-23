@@ -1,0 +1,12 @@
+menu "GSP device live reload"
+
+    config GSP_PREVIEW_UART0
+        bool "Send previews over UART0" if IDF_TARGET_ESP32S31 || (IDF_TARGET_ESP32S3 && EXAMPLE_LCD_INTERFACE_RGB)
+        default y if IDF_TARGET_ESP32C61
+        help
+            Use the USB-to-UART bridge at 460800 baud. Disable the UART0
+            console and pass --uart to push.py. C61 always uses UART0.
+            S31 Mosaico and the S3 RGB board default to native USB Serial/JTAG.
+            On S3 QSPI, the backlight uses the UART0 RX pin (GPIO44).
+
+endmenu

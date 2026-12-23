@@ -37,6 +37,8 @@ typedef int bridge_socket;
 #define POINTER_LIMIT 256
 #define RPC_TIMEOUT_MS 5000
 #define FENCE_LIMIT 16
+#define TIMER_DEFAULT_CAPACITY 8
+#define TIMER_MAX_CAPACITY 32
 
 struct bridge_fence {
     bool active;
@@ -85,6 +87,7 @@ struct gsp_ui_core {
     struct bridge_media *media;
     struct bridge_images *images;
     struct esp_gsp_update_receipt *updates;
+    bool component_batch_enabled;
     bool updates_enabled;
     uint16_t scene;
     uint64_t scene_generation;
@@ -101,6 +104,8 @@ struct gsp_ui_core {
     struct bridge_pointer_sample pointers[POINTER_LIMIT];
     unsigned pointer_head, pointer_count;
     struct bridge_timer *timers;
+    uint32_t timer_capacity, timer_count;
+    bool timer_limit_reported;
 };
 
 struct bridge_media **bridge_media_slot(esp_gsp_handle_t ui)
@@ -114,6 +119,10 @@ struct bridge_images **bridge_images_slot(esp_gsp_handle_t ui)
 struct esp_gsp_update_receipt **bridge_updates_slot(esp_gsp_handle_t ui)
 {
     return ui ? &ui->updates : NULL;
+}
+bool bridge_component_batch_enabled(esp_gsp_handle_t ui)
+{
+    return ui && ui->component_batch_enabled;
 }
 bool bridge_updates_enabled(esp_gsp_handle_t ui)
 {
@@ -1039,6 +1048,7 @@ esp_gsp_err_t bridge_scalar(esp_gsp_handle_t ui, unsigned op, const uint32_t arg
 
 static void apply_capabilities(esp_gsp_handle_t ui, const char *caps)
 {
+    ui->timer_capacity = TIMER_DEFAULT_CAPACITY;
     ui->scene = (uint16_t)bridge_json_number(caps, "current_scene", 0);
     ui->row_call_enabled = bridge_json_number(caps, "bridge_row_call_version", 0) == 1;
     ui->media_enabled = bridge_json_number(caps, "bridge_media_version", 0) == 1;
@@ -1053,6 +1063,7 @@ static void apply_capabilities(esp_gsp_handle_t ui, const char *caps)
     ui->component_motion_enabled = bridge_json_number(caps, "component_motion_version", 0) == 1;
     ui->keyboard_text_enabled = bridge_json_number(caps, "bridge_keyboard_text_version", 0) == 1;
     ui->dropdown_text_enabled = bridge_json_number(caps, "bridge_dropdown_text_version", 0) == 1;
+    ui->component_batch_enabled = bridge_json_number(caps, "bridge_component_batch_version", 0) == 1;
     ui->updates_enabled = bridge_json_number(caps, "update_receipts_version", 0) == 1;
     ui->component_events_enabled = bridge_json_number(caps, "component_events_version", 0) == 1;
 }
@@ -1230,9 +1241,30 @@ esp_gsp_err_t esp_gsp_on_component_event(esp_gsp_handle_t ui,
     return ESP_GSP_OK;
 }
 
+esp_gsp_err_t gsp_sim_bridge_set_timer_capacity(esp_gsp_handle_t ui, uint32_t capacity)
+{
+    if (!ui || capacity == 0 || capacity > TIMER_MAX_CAPACITY) {
+        return ESP_GSP_ERR_INVALID_ARG;
+    }
+    if (ui->failed || ui->drawing || ui->closing || capacity < ui->timer_count) {
+        return ESP_GSP_ERR_INVALID_STATE;
+    }
+    ui->timer_capacity = capacity;
+    return ESP_GSP_OK;
+}
+
 void *esp_gsp_timer_create(esp_gsp_handle_t ui, uint32_t ms, esp_gsp_timer_cb_t cb, void *ctx)
 {
     if (!ui || !ms || !cb || ui->failed || ui->drawing) {
+        return NULL;
+    }
+    if (ui->timer_count >= ui->timer_capacity) {
+        if (!ui->timer_limit_reported) {
+            fprintf(stderr, "sim_bridge: application timer limit reached (%u); "
+                    "check ESP_GSP_MAX_TIMERS and gsp_sim_bridge_set_timer_capacity()\n",
+                    (unsigned)ui->timer_capacity);
+            ui->timer_limit_reported = true;
+        }
         return NULL;
     }
     struct bridge_timer *timer = calloc(1, sizeof(*timer));
@@ -1242,6 +1274,8 @@ void *esp_gsp_timer_create(esp_gsp_handle_t ui, uint32_t ms, esp_gsp_timer_cb_t 
     timer->period = ms; timer->due = gsp_sim_bridge_time_ms() + ms;
     timer->callback = cb; timer->ctx = ctx; timer->next = ui->timers;
     ui->timers = timer;
+    ++ui->timer_count;
+    ui->timer_limit_reported = false;
     return timer;
 }
 
@@ -1256,6 +1290,7 @@ esp_gsp_err_t esp_gsp_timer_delete(esp_gsp_handle_t ui, void *handle)
     for (struct bridge_timer *t = ui->timers; t; t = t->next) {
         if (t == handle && !t->deleted) {
             t->deleted = true;
+            --ui->timer_count;
             return ESP_GSP_OK;
         }
     }
@@ -1297,6 +1332,7 @@ esp_gsp_err_t gsp_sim_bridge_poll(esp_gsp_handle_t ui, uint32_t timeout_ms)
     if (!fence_writes(ui, gsp_sim_bridge_time_ms() + RPC_TIMEOUT_MS)) {
         ui->failed = true;
     }
+    /* SIGTERM may interrupt select(). Return to the main loop on EINTR. */
     int ready = ui->failed ? -1 : ui->inproc ? 1 : readable(ui, wait);
     if (ready > 0) {
         char *body = read_frame(ui, gsp_sim_bridge_time_ms() +
@@ -1307,7 +1343,7 @@ esp_gsp_err_t gsp_sim_bridge_poll(esp_gsp_handle_t ui, uint32_t timeout_ms)
             ui->failed = true;
         }
         free(body);
-    } else if (ready < 0) {
+    } else if (ready < 0 && !socket_retry()) {
         ui->failed = true;
     }
     unsigned budget = EVENT_LIMIT;

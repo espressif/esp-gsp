@@ -2843,6 +2843,17 @@ until the handle is closed. Pass true to verify CRC (the recommended default). W
 structural validation still runs, and make_config preserves this CRC opt-out
 for subsequent runtime creation.
 
+### `esp_gsp_deployable_bundle_same_display()`
+
+True when every scene in both open bundles uses the same logical width, height and pixel format. Use this before suspending a working UI. A NULL handle or mixed scene layouts return false. This does not check memory, actions or other runtime requirements.
+
+- **Header:** `include/esp_gsp_deployable.h`
+- **Return type:** `bool`
+
+```c
+bool esp_gsp_deployable_bundle_same_display(const esp_gsp_deployable_bundle_t *candidate, const esp_gsp_deployable_bundle_t *reference);
+```
+
 ### `esp_gsp_deployable_bundle_get_info()`
 
 Returns immutable package requirements discovered during open.
@@ -2909,7 +2920,7 @@ bool esp_gsp_heap_stats(esp_gsp_heap_stats_t *out_stats);
 
 ### `esp_gsp_image_memory_stats()`
 
-Coherent process-wide snapshot across all GSP instances, including detached decode jobs. Peaks are simultaneous tracked payload high-water marks since process start, not sums of per-scene peaks. Excludes borrowed inputs, custom cache allocators, codec-library private allocations, animation frame buffers, region-decoder buffers, display buffers, stacks and allocator overhead. Input counts each owned submission once; callers must not TAKE one allocation twice. No allocation or heap traversal. Task context only. Pass sizeof(*out_stats). Returns false without modifying output for NULL or a size mismatch; otherwise returns true, including on portable hosts.
+Coherent process-wide snapshot across all GSP instances, including detached decode jobs. Peaks are simultaneous tracked payload high-water marks since process start, not sums of per-scene peaks. Excludes borrowed inputs, custom cache allocators, codec-library private allocations, animation frame buffers, region-decoder buffers, display buffers, stacks and allocator overhead. Input counts each owned submission once; callers must not TAKE one allocation twice. No allocation or heap traversal. Task context only. Pass sizeof(*out_stats). Returns false without modifying output for NULL, a size mismatch, or on sim_bridge where the renderer is separate. Returns true on the device and on portable hosts running the renderer.
 
 - **Header:** `include/esp_gsp_debug.h`
 - **Return type:** `bool`
@@ -2939,12 +2950,13 @@ esp_gsp_flush() still waits for a render attempt, not successful updates.
 
 Pass sizeof(*out_stats). On success the known prefix is copied, any extra
 bytes are zeroed, and struct_size is the copied size. Returns false without
-touching the output for NULL, a size below sizeof(uint32_t), or a busy record
+touching the output for an unsupported backend (including sim_bridge),
+NULL, a size below sizeof(uint32_t), or a busy record
 (retry later). Call while the handle is alive, outside ISR context.
 
 ### `esp_gsp_frame_count()`
 
-Monotonic count of rendered non-idle frames since startup.
+Rendered non-idle frames since startup. On sim_bridge, counts host frame publications, as in esp_gsp_render_stats().
 
 - **Header:** `include/esp_gsp_debug.h`
 - **Return type:** `uint32_t`

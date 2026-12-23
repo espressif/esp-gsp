@@ -66,9 +66,11 @@ as `gspc diagnose`, so unsupported combinations fail before lowering. The
 documented rectangle aliases retain their legacy color fields; unknown fields
 on registered widgets are errors.
 
-Ordinary parent references may point forward or backward in the object array.
-Inherited hidden state and template membership do not depend on that ordering;
-the compiler preserves authored draw order.
+Use `parent_name` to keep a relationship intact when objects move in the array.
+The referenced name must identify exactly one object in the scene. Numeric
+`parent` indices are also supported. Both forms can point forward or backward.
+Inherited hidden state and template membership are independent of that ordering.
+The compiler preserves the authored draw order.
 
 ## Reusable project components
 
@@ -100,8 +102,8 @@ uses them as parameters. You can also set `w`, `h`, `hidden`, `dynamic`,
 additional fields as a parameter, it controls where that value is used.
 
 A child's numeric `parent` is local to the definition. Omitting it attaches
-the child to the root. A `parent_name` refers to a scene-wide name and may
-refer to a later object. Give exposed children distinct names when repeating
+the child to the root. A `parent_name` refers to a name unique in the scene
+and may refer to a later object. Give exposed children distinct names when repeating
 an instance, for example `"${id}_badge"`.
 
 Definitions can contain ordinary widgets, built-in composites and other
@@ -560,6 +562,14 @@ Use `bind_target` to select a different property for a public bind, for example
 dynamic fields and template slots generate their own APIs. Check a declaration
 with `gspc diagnose scene.json` and list its generated setters with
 `gspc api scene.json`.
+
+For a named container with a background and a caption (`text` and `fg_color`),
+choose `"bind_target":"color"` to change the background or `"bind_target":"text"`
+to change the caption. For both, set the target to `"color"` and add `"dynamic":["text"]`.
+With only `bind`, GSPC preserves the old background binding and allocates a separate
+slot for the generated text setter. This emits `GSPC-RS-BIND-TARGET-AMBIGUOUS`.
+Dynamic text can pull in the default ASCII glyphs. Set `font_charset` to the characters
+you need and check the Bundle size with `gspc verify`.
 
 A named object with `hidden: true` retains its initial hidden state, visibility API
 and required glyphs. An unnamed static hidden subtree without visibility bindings

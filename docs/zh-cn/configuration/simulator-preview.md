@@ -8,25 +8,30 @@
 
 ## 准备模拟器
 
-通过 `esp-gsp-tools` 工具链管理器获取模拟器：
+在 [Studio](../editor/index.md) 中按 **F5** 即可启动内置模拟器，无需单独安装。
+使用 **手动预览配置** 时，即使打开了其他标签页，仿真也从场景 `#0` 开始。
+可在 **项目设置 → 编译与预览配置 → 手动导出场景** 中核对顺序。
 
-```sh
-python -m pip install -U esp-gsp-tools
-python -m gsp.execute --version '<ESP-GSP version>' sim --capabilities
-```
+以下步骤适用于独立的浏览器预览和自动化测试。
 
-`<ESP-GSP version>` 取自 `idf_component.yml` 的 `version` 字段。也可以设置
-`GSP_SIM_EXECUTABLE` 环境变量指向已有的可执行文件。获取方式详见
-[模拟器参考 — 获取模拟器](../reference/simulator.md#获取模拟器)。
+按[工具命令](../reference/compatibility.md#工具命令)配置与项目匹配的工具。在同一终端执行
+`gsp_sim_host --capabilities`，核对返回的 `runtime_version` 与 ESP-GSP 组件版本。
+如需离线运行，参阅[获取模拟器](../reference/simulator.md#获取模拟器)。
 
-下文命令使用 `gsp_sim_host` 代表模拟器。通过管理器调用时替换为
-`python -m gsp.execute --version '<ESP-GSP version>' sim`。
+离线使用 Registry 组件时，将配套的 `gspc` 和 `sim`（Windows 下为 `gspc.exe` 和 `sim.exe`）解压到同一目录。
+将环境变量 `GSP_TOOLS_DIR` 设为该目录，CMake 和 `sim_bridge/run.py` 都会使用它。预览脚本也接受名为 `gsp_sim_host` 的模拟器。
+使用 [VS Code 的 ESP-IDF 扩展](https://docs.espressif.com/projects/vscode-esp-idf-extension/en/latest/settings.html)时，在工作区设置 `idf.customExtraVars` 中加入 `GSP_TOOLS_DIR`，值填绝对路径，然后重新配置工程。单独打开的终端也要设置该环境变量。
+
+工程和构建目录尽量避开方括号。遇到 `ambiguous path` 时，将工程移到普通路径，使用新构建目录重新配置。原生预览建议使用 Ninja。
 
 ## 交互式浏览器预览
 
 ### 一条命令预览与热重载（推荐）
 
-无需手工打包或配置 ESP-IDF 工程，直接用组件自带的 `sim_bridge/run.py` 预览任意场景，并支持保存自动热重载：
+将[入门场景](../getting-started.md#编写第一个场景)保存为 `scenes/main.json`。
+若工程的 `managed_components` 中已安装 ESP-GSP，请在工程根目录执行下方命令。
+使用解压后的组件时，改用其中 `tools/sim_bridge/run.py` 的完整路径。
+只有编译器和模拟器时，直接[手动打包](#手动打包与启动)。
 
 ```sh
 python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py \
@@ -35,29 +40,27 @@ python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py \
 
 修改 `scenes/main.json` 或其引用的图片、字体、组件后，工具会自动重编并在同一浏览器地址刷新画面；若修改存在语法错误，终端会打印报错并保留当前画面直到修正。
 需要预览多语言或 RTL 排版时，可直接传入 `--i18n i18n.json --locale ar`（修改翻译文件同样会触发 `--watch` 自动重载）。
-需要无窗口快速截屏时，改用 `--headless --dump final.png` 即可。
+无窗口截屏时，将 `--watch` 替换为 `--headless --dump final.png`。
+
+启动器仅在本次会话中复用已编译的模拟器代码。每次重载都会重置界面状态。终端显示的重载耗时从检测到修改算到模拟器就绪，不含浏览器重绘。
 
 ### 手动打包与启动
 
-如果需要直接控制底层命令，也可以先用 GSPC 打包[快速开始中的场景](../getting-started.md#编写第一个场景)，再手动启动模拟器：
+打包[入门场景](../getting-started.md#编写第一个场景)，生成 `app.gspb` 和配套的 `app_gsp.api.json`，后者用于按名称操作控件。
 
 ```sh
-gspc pack scenes/main.json --deployable -o app.gspb
-gsp_sim_host --bundle app.gspb --frames 0
+gspc pack scenes/main.json --deployable --api-header app_gsp.h -o app.gspb
+gsp_sim_host --bundle app.gspb --api-json app_gsp.api.json --frames 0
 ```
 
-离线环境可以把配套的 `gspc` 和 `gsp_sim_host` 放在同一目录并设置环境变量 `GSP_TOOLS_DIR`，构建与预览均会自动发现。
+打开终端输出的地址，先检查画面下方的分辨率和像素格式。
 
-宿主将预览 URL 输出到 stderr；在浏览器中打开该地址，可使用：
+1. 默认按窗口缩小画面。用 **1:1** 检查原始像素，再点 **适应** 回到自动缩放。
+2. 点击或拖动画面测试控件。用 **重置** 重新开始。多场景资源包还可用 **‹** 和 **›** 切换场景。
+3. 展开 **日志**，在 **事件** 中查看触发的回调名、场景和参数。未提供对应的 API 文件时，回调会显示为动作编号。C/WASI 输出单独显示。若操作不可用，打开 **使用帮助** 查看原因。
+4. 请 AI 协助排查时，选择 **复制预览信息**，附上操作步骤和期望结果。复制的 JSON 不含文件路径、日志或场景资源。
 
-- 实时 Canvas 渲染模拟画面；
-- 鼠标点击和拖拽映射为指针输入；
-- 25 %–400 % 缩放；
-- 场景导航按钮（◀ ▶ ↺）；
-- 分标签的日志面板，显示回调事件和运行时输出。
-
-在编写场景时使用此模式，可以实时查看布局变化、动画和导航效果，无需 Target 构建。
-关闭浏览器不会停止宿主；按 Ctrl-C 或通过控制 API 发送 `quit` 退出。
+关闭浏览器后模拟器会继续运行。在终端按 Ctrl+C 或通过控制 API 发送 `quit` 即可退出。
 
 ## Headless 测试与截图
 
@@ -68,11 +71,11 @@ gsp_sim_host --bundle app.gspb --headless \
     --frames 3 --dump final.png --dump-format png
 ```
 
-添加脚本化输入以验证交互路径：
+点击示例中的电源开关，对比 `result.png` 和 `final.png`，确认开关已打开。
 
 ```sh
 gsp_sim_host --bundle app.gspb --headless \
-    --tap 160 120 --wait 5 --tap 80 200 \
+    --tap 160 180 --wait 15 \
     --dump result.png --dump-format png
 ```
 
@@ -94,14 +97,14 @@ API 通道。
 sim_host 默认加载的 Backend 动态库，并同时生成可选的 Socket 可执行文件。业务代码
 继续使用 `esp_gsp.h` 和 gspc 生成的组件 API；Python 只负责构建与启动。
 
-准备 Python 3.10+、CMake 3.20+、本机 C11 编译器和 `esp-gsp-tools`。
-IDF 工程解析 ESP-GSP 依赖后（例如执行 `idf.py reconfigure`），在应用根目录运行
-组件附带的示例：
+准备 Python 3.10+、CMake 3.20+（Visual Studio 或 Xcode 生成器需要 3.21+）、本机 C11 编译器和 `esp-gsp-tools`。
+执行 `idf.py reconfigure` 安装 ESP-GSP 后，在应用根目录复制一次示例，让 CMake
+在副本中准备字体，保持 `managed_components` 不变。再次预览只需执行最后一条命令。
 
 ```sh
 python -m pip install -U esp-gsp-tools
-python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py \
-  --project managed_components/espressif__esp-gsp/examples/usage/hello_world/pc
+python -c "import shutil; shutil.copytree('managed_components/espressif__esp-gsp/examples/usage/hello_world', 'hello_world')"
+python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py --project hello_world/pc
 ```
 
 Windows 使用开发者终端和 `C:/path/to/tool.exe` 路径。原生构建不要求激活 ESP-IDF
@@ -172,7 +175,7 @@ gsp_sim_host --bundle app.gspb --frames 0 --api-enable \
     --api-json app_gsp.api.json
 ```
 
-然后从任意 JSON-RPC 客户端驱动模拟器。典型验证流程：
+使用支持 `Content-Length` 分帧的 JSON-RPC 客户端，收到每步回复后再执行下一步。
 
 1. `capabilities` — 确认画面尺寸、场景数和 `named_api`。
 2. `list_objects` / `inspect_object` — 发现当前场景中的目标对象。
@@ -193,8 +196,12 @@ sidecar 必须与 bundle 来自同一次编译；没有 sidecar 时使用坐标�
 ```sh
 gsp_sim_host --bundle app.gspb --frames 0 \
     --backend-listen tcp://127.0.0.1:8684 \
-    --backend-required --api-enable
+    --backend-required --api-enable --api-json app_gsp.api.json
 ```
+
+此命令只启动模拟器，画面会暂停到后端连上为止。请在另一个终端运行
+[后端 Python 示例](../reference/simulator.md#后端-python-示例)，或按[复用 C UI 业务代码](#复用-c-ui-业务代码)
+中的步骤一起启动模拟器和 C 应用。
 
 后端在用户操作 UI 时接收 `callback` 通知，并通过 `set_text`、`set_value`、
 `drawer_open`、`page_flow_set_page`、`list_snap` 和 `goto_scene` 等方法驱动画面更新。

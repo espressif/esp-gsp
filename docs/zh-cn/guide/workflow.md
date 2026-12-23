@@ -88,7 +88,13 @@ gspc image-audit scenes/main.json --platform-soc esp32s3 --psram --format text
 gspc bundle-diff old.gspb new.gspb --format text
 ```
 
-`cards` 返回控件字段和示例；`verify` 可在不写出构建产物的前提下完成内存编译、布局检查、容量预算核对与 C API 查询（也支持 `--context <路径>` 复用已配置的 ESP-IDF 工程）；`image-audit` 给出逐图 Flash 与解码内存权衡；`bundle-diff` 评估热推或 OTA 兼容性。
+`cards` 返回控件字段和示例；`verify` 可在不写出构建产物的前提下完成内存编译、布局检查、容量预算核对与 C API 查询（也支持 `--context <路径>` 复用已配置的 ESP-IDF 工程）。`bundle-diff` 评估热推或 OTA 兼容性。
+
+`image-audit` 比较直接引用位图的候选编码。运行时适配可能保留整张原图，即使控件很小。
+AUTO 解码表面大小包含行对齐。STORE 可以直接映射像素，解码器则可能需要额外的临时内存。
+用 `gspc verify --context <路径> --budget-flash <字节数>` 检查实际 Bundle 是否超出 Flash 预算。
+用 `gspc diagnose --context <路径>` 检查所有已注册的页面。末尾追加一个已注册的场景路径可单独检查该页，
+`goto` 的场景编号仍按整个 Bundle 的注册顺序判断。
 
 需要额外检查静态根对象及屏幕内接圆时，加上 `--layout-check --round-safe-area`。子对象和动态几何会标为跳过。图片提示比较编码大小和展开后的像素大小；采用 `store_scale` 建议前，应按最大显示尺寸检查画质。运行时峰值内存还取决于解码器和缓存配置。
 
@@ -158,6 +164,15 @@ Wheel 设置 `cyclic: true` 可在首尾项之间循环滚动；`snap_to_item: f
 使用 `esp_gsp_goto_scene()` 切换场景并选择转场，使用
 `esp_gsp_set_swipe_transition()` 配置跟手效果。配置导航时，确认显示后端支持所选转场。
 
+数字频繁变化时，只让变化的位数滚动。`examples/scenarios/thermostat` 的
+**Rolling digits** 将每对新旧数字裁剪在同一格内。单步调节时滚动 120 ms，
+快速转动时直接显示最新值，连续三次 50 ms 轮询没有变化后恢复滚动。
+测试时试试快速反转和 19.5 → 20.0 进位，同时检查最终读数和相邻控件是否被遮挡。
+
+在固件的 `menuconfig` 中选择 **Thermostat readout → Rolling digits**。
+使用源码预览时，在例程目录运行 `GSP_THERMOSTAT_READOUT=roll ./preview.sh --interactive`。
+只打开场景包不会执行 C 控制器。
+
 源码仓库使用源码构建，预编译组件包使用包内库文件。升级时配套更新编译器和组件包。
 
 ## 编译器选择
@@ -167,16 +182,18 @@ Wheel 设置 `cyclic: true` 可在首尾项之间循环滚动；`snap_to_item: f
 
 显式 `GSPC_EXECUTABLE` CMake 参数优先于同名环境变量。在 Linux 和 macOS 上，没有版本标记的源码仓库默认通过 Cargo 启动编译器。在原生 Windows 环境中，请在配置工程前将 `GSPC_EXECUTABLE` 设为配套 `gspc.exe` 的绝对路径。
 
-组件包优先读取工程的 `.gspc_version`，否则
-读取包内标记：先使用 PATH 中版本完全匹配的 `gspc`，再使用管理器的版本缓存或下载。
-不匹配的 PATH 编译器会被提示并跳过；最终选中的编译器仍须通过格式和 ABI 校验。
+组件包优先读取工程的 `.gspc_version`，否则读取包内标记。设置 `GSP_TOOLS_DIR` 后，
+CMake 要求该目录或其 `bin` 子目录中有版本完全匹配的 `gspc`。未设置时先检查 PATH 中的
+编译器，缺失或版本不符时使用管理器缓存或下载。所选编译器仍须通过格式和 ABI 校验。
 
 CMake 会在下次构建时检测版本标记的新增、修改和删除，包括工程覆盖与组件默认版本
 之间的切换。
 
-离线构建可将配套的 `gspc` 和 `gsp_sim_host` 放入同一目录并设置 `GSP_TOOLS_DIR`（同时支持 CMake 与模拟器预览，并严格校验版本匹配），也可把编译器放入 `PATH`、设置 `GSPC_EXECUTABLE`，或提前联网填充管理器缓存。
-失败时按提示中的 Python 安装命令或编译器路径处理。管理器版本与 GSPC 版本相互独立；
-升级管理器不能提供尚未发布的编译器产物。
+离线预览时，将解压后的 `gspc` 和 `sim`（Windows 下为 `gspc.exe` 和 `sim.exe`）放入
+`GSP_TOOLS_DIR` 指向的目录，每组配套工具单独存放。该环境变量使用相对路径时，
+ESP-IDF 从工程根目录解析，sim_bridge 从执行命令的目录解析。也可提前联网填充管理器缓存。
+自定义管理器缓存时，请将 `GSP_TOOLS_CACHE_DIR` 设为绝对路径，让配置和编译共用同一份缓存。
+管理器与 GSPC 分别发布。升级管理器无法获取尚未发布的编译器。
 
 ## Dropdown 选择与颜色动作
 
@@ -231,6 +248,8 @@ getter 可能仍读到本次输入提交前的值。ESP-IDF 下 setter 成功表
 gspc bundle-info app.gspb assets.gspb --format json
 gspc bundle-info --expect release.json --format json
 ```
+
+每个包的 `storage.gfb_by_encoding` 按编码汇总字库成员字节数。`storage.grb_payloads` 按同一 GRB 内的实际存储区间计数。`logical_bytes` 按资源条目累加，`unique_bytes` 对同一区间只计一次，差值 `reused_bytes` 表示已共享的编码数据。不要再从包大小中扣除这个差值。解码后的缓存占用需要在设备上测量。
 
 只读报告直接分析最终 GSPB 字节，不依赖编译 sidecar。带版本的 JSON 报告包含文件与
 成员身份、场景、绑定、资源引用、实际 codec/缓存策略，以及编译动画的帧数、循环次数、

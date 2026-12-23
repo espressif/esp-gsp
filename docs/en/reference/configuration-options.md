@@ -13,7 +13,7 @@ Cache decoded images on demand
 - Prebuilt component: configurable
 - JSON AUTO-derived: no
 
-Runtime product setting. Disable to use bounded region decoding. The prebuilt archive still contains both implementations.
+Leave enabled for automatic selection. Without a PSRAM heap, gsp_add_bundle defaults to region decoding even when this option is enabled. To replace PNG/JPEG images at runtime on these boards, set IMAGE_CACHE_BYTES in gsp_add_bundle to a positive budget that fits the decoded images and available SRAM. Disable to force region decoding. Both paths are in the prebuilt library.
 
 ### `CONFIG_ESP_GSP_ENABLE_ASYNC_DECODE`
 
@@ -285,7 +285,7 @@ Minimum pixels for PPA fill
 - Prebuilt component: configurable
 - JSON AUTO-derived: no
 
-Fill regions below this size stay on the software renderer. Tune only from same-board measurements; zero permits every eligible fill.
+Fill regions below this size stay on the software renderer. Tune only from same-board measurements; zero permits every eligible fill. On ESP32-P4, a clipped RGB565 DIRECT region can use its active framebuffer's aligned base while retaining the original fill bounds.
 
 ### `CONFIG_ESP_GSP_PPA_MIN_BLEND_PIXELS`
 
@@ -420,6 +420,17 @@ Non-ESP automatic image-cache budget
 - JSON AUTO-derived: no
 
 Default used where heap-capability discovery is unavailable, such as host integrations. This is a budget, not an eager allocation.
+
+### `CONFIG_ESP_GSP_SCENE_IMAGE_WINDOW`
+
+Decoded image retention window (0 budget, 1 current, 2 adjacent)
+
+- Project default: `0`
+- Type/range: `int` / `0..2`
+- Prebuilt component: configurable
+- JSON AUTO-derived: no
+
+Zero retains visited scenes' decoded images within the shared LRU budget. One releases inactive images. Two also keeps previously visited neighbors in cyclic bundle order, subject to the same budget. Both sides of a transition and pinned entries are protected. This does not prefetch neighbors or discard scene state or metadata.
 
 ### `CONFIG_ESP_GSP_GRADIENT_CACHE_BYTES`
 

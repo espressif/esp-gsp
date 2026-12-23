@@ -14,8 +14,9 @@ CMake options. Use that contract to identify the component selected by the
 build. If no build exists, inspect the project dependency and CMake
 configuration without assuming that a nearby ESP-GSP checkout is active. Resolve
 GSPC from the CMake cache or `GSPC_EXECUTABLE`. Otherwise read `.gspc_version`
-from the application root first and the selected component second, then use
-the installed `esp-gsp-tools` implicit resolver:
+from the application root first and the selected component second. If
+`GSP_TOOLS_DIR` is set, look there and in its `bin/` subdirectory for the
+matching `gspc` (`gspc.exe` on Windows). Otherwise use `esp-gsp-tools`:
 
 ```sh
 python -m gsp.execute --version <version> gspc compatibility

@@ -30,6 +30,62 @@ ESP-IDF 返回成功表示命令已接受，不表示 LCD 已显示新曲线。
 
 如果应用代码需要读写某个对象，请为它设置稳定的 `name`。GSPC 会为命名对象生成下方列出的类型化函数。
 
+## 同时更新多条读数
+
+例如每秒更新 20 次曲线和柱条。在渲染任务外完成采样，用同一个 50 ms 的 GSP 定时器回调读取已备好的数据，连续更新两条曲线和相关柱条，再由渲染任务绘制。回调内避免阻塞。逐个检查返回值，后一次更新失败时，前一次仍可能生效。
+
+应用任务分次提交读数时，一组数据可能触发多次绘制。FreeRTOS 节拍频率达到 1 kHz 时，ESP-IDF 运行时收到单独一条曲线更新后可能等待一个节拍，给后续命令入队的机会。单次写入的延迟可能略有增加。100 Hz 下一个节拍长达 10 ms，因此关闭这项等待。定时器周期是调度目标，请在实际屏幕上复核回调间隔和 CPU 占用。
+
+<details>
+<summary>ESP-IDF 双曲线定时更新示例</summary>
+
+打包下方场景，包含生成的 API 头文件，运行期间保持图表页可见。示例用 0 到 100 的两组模拟读数。由同一应用任务初始化 `sample_t state = {0};` 并检查 `sample_start(ui, &state)` 的返回值。示例把注册失败映射为 `ESP_GSP_ERR_NO_MEM`，遇到此错误时也要检查定时器容量。
+
+```c
+typedef struct {
+    void *timer;
+    esp_gsp_err_t error;
+    int32_t x;
+    bool active;
+} sample_t;
+
+static void sample_tick(esp_gsp_handle_t ui, void *ctx)
+{
+    sample_t *s = ctx;
+    if (s->error != ESP_GSP_OK) return;
+    s->error = gsp_widget_chart_telemetry_temperature_append(ui, s->x);
+    if (s->error != ESP_GSP_OK) return;
+    s->error = gsp_widget_chart_telemetry_humidity_append(ui, 100 - s->x);
+    if (s->error == ESP_GSP_OK) s->x = (s->x + 1) % 101;
+}
+
+static inline esp_gsp_err_t sample_start(esp_gsp_handle_t ui, sample_t *s)
+{
+    if (s->active) return ESP_GSP_ERR_INVALID_STATE;
+    *s = (sample_t){ .error = ESP_GSP_OK };
+    s->timer = esp_gsp_timer_create(ui, 50, sample_tick, s);
+    s->active = s->timer != NULL;
+    return s->active ? ESP_GSP_OK : ESP_GSP_ERR_NO_MEM;
+}
+
+static inline esp_gsp_err_t sample_stop(esp_gsp_handle_t ui, sample_t *s)
+{
+    if (!s->active) return ESP_GSP_OK;
+    if (s->timer) {
+        esp_gsp_err_t err = esp_gsp_timer_delete(ui, s->timer);
+        if (err != ESP_GSP_OK) return err;
+        s->timer = NULL;
+    }
+    esp_gsp_err_t err = esp_gsp_flush(ui, 1000);
+    if (err == ESP_GSP_OK) s->active = false;
+    return err;
+}
+```
+
+在运行时保持连接的情况下，从应用任务调用 `sample_stop(ui, &state)`。停止失败时保留状态并重试。成功停止后，读取 `state.error` 检查更新期间的首个错误，再复用或释放状态。不要在定时器回调内等待 flush。
+
+</details>
+
 ## 场景示例
 
 ```json

@@ -135,7 +135,9 @@ def build_project(args: argparse.Namespace, *, before_build=None, api_names=None
         cache_file = build / "CMakeCache.txt"
         pattern = f"{args.target or '*'}-{args.config}.json"
         cached = {}
-        if cache_file.is_file() and (build / "build.ninja").is_file() and any(build.glob(pattern)):
+        # Auto-selection depends on GSP_TOOLS_DIR, PATH and the Python environment.
+        # Only an explicit compiler has a stable cache key between invocations.
+        if gspc and cache_file.is_file() and (build / "build.ninja").is_file() and any(build.glob(pattern)):
             entries = cache_file.read_text(encoding="utf-8", errors="replace")
             cached = dict(re.findall(r"^([\w]+):\w+=(.*)$", entries, re.MULTILINE))
         expected = {**definitions, "CMAKE_HOME_DIRECTORY": project.as_posix(), "CMAKE_GENERATOR": "Ninja"}

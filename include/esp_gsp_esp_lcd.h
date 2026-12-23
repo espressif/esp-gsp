@@ -41,7 +41,7 @@ typedef struct {
     esp_display_present_target_config_t display;
     /** Optional borrowed presenter. When set, display target is ignored. */
     struct esp_display_presenter *presenter;
-    esp_lcd_touch_handle_t touch;       /*!< optional input adapter */
+    esp_lcd_touch_handle_t touch;       /*!< optional physical panel coordinates, before presenter rotation */
     esp_gsp_touch_input_mode_t touch_input_mode; /*!< auto by default */
     esp_gsp_esp_lcd_touch_wake_from_isr_cb_t touch_wake_from_isr;
     void *touch_wake_user_ctx;

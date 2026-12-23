@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: LicenseRef-Espressif-Modified-MIT
 
 include_guard(GLOBAL)
+include("${CMAKE_CURRENT_LIST_DIR}/gsp_toolchain.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/gsp_features.cmake")
 
 # Project-wide opt-in. All gsp_add_bundle()/gsp_add_assets() outputs contribute
@@ -69,7 +70,6 @@ function(_esp_gsp_finalize_runtime)
     get_property(gspc_command GLOBAL PROPERTY ESP_GSPC_COMMAND)
     get_property(gspc_dependencies GLOBAL PROPERTY ESP_GSPC_DEPENDENCIES)
     if(NOT gspc_command)
-        include("${gsp_root}/cmake/gsp_toolchain.cmake")
         esp_gsp_resolve_gspc("${gsp_root}" gspc_command gspc_dependencies gspc_source)
     endif()
     execute_process(COMMAND ${gspc_command} compatibility RESULT_VARIABLE result
@@ -101,10 +101,12 @@ function(_esp_gsp_finalize_runtime)
     set(report "${gen_dir}/runtime.json")
     set(source_deps "")
     if(gspc_command STREQUAL "${gsp_root}/ci/gspc-dev")
-        file(GLOB_RECURSE source_deps CONFIGURE_DEPENDS "${gsp_root}/tools/gspc/*.rs"
-            "${gsp_root}/tools/gspc/*/Cargo.toml")
+        esp_gsp_glob_literal(gspc_pattern "${gsp_root}/tools/gspc")
+        file(GLOB_RECURSE source_deps CONFIGURE_DEPENDS "${gspc_pattern}/*.rs"
+            "${gspc_pattern}/*/Cargo.toml")
         list(APPEND source_deps "${gsp_root}/tools/gspc/Cargo.lock" "${gsp_root}/formats/gsp_format.yaml")
     endif()
+    esp_gsp_check_command_paths(${gspc_command} ${bundles})
     add_custom_command(OUTPUT "${assembly}" "${report}"
         COMMAND ${gspc_command} runtime-link ${bundles} -o "${assembly}" --report "${report}"
             --dynamic-features "${dynamic_features}" --disabled-features "${disabled}"

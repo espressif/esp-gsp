@@ -74,11 +74,14 @@ idf.py -B build_s3_rgb -p PORT flash monitor
 
 ## PC interaction
 
-From the repository root, with matching `esp-gsp-tools` installed:
+Install `esp-gsp-tools` in your ESP-IDF environment before configuring the
+example. Once the dependencies are installed, preview **your copy** from the
+extracted example directory.
 
 ```sh
-python3 tools/sim_bridge/run.py --project examples/scenarios/coffee_machine/pc
+python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py --project pc
 ```
+
 
 The device and PC backend share `main/coffee_ui.c`. Navigation and Drawer
 state use a 50 ms timer; preparation advances on a separate one-second timer.

@@ -41,6 +41,16 @@ esp_gsp_err_t esp_gsp_deployable_bundle_open(
     const void *data, size_t size, bool verify_crc,
     esp_gsp_deployable_bundle_t **out_bundle);
 
+/**
+ * True when every scene in both open bundles uses the same logical width,
+ * height and pixel format. Use this before suspending a working UI. A NULL
+ * handle or mixed scene layouts return false. This does not check memory,
+ * actions or other runtime requirements.
+ */
+bool esp_gsp_deployable_bundle_same_display(
+    const esp_gsp_deployable_bundle_t *candidate,
+    const esp_gsp_deployable_bundle_t *reference);
+
 /** Returns immutable package requirements discovered during open. */
 esp_gsp_err_t esp_gsp_deployable_bundle_get_info(
     const esp_gsp_deployable_bundle_t *bundle,

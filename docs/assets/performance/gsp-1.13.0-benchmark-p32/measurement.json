@@ -1,0 +1,122 @@
+{
+  "schema": "gsp-hardware-benchmark-snapshot-v1",
+  "protocol": 32,
+  "cases_per_board": 68,
+  "warmup_laps_per_board": 1,
+  "measured_laps_per_board": 1,
+  "gsp": {
+    "version": "1.13.0"
+  },
+  "gspc": {
+    "version": "0.14.0"
+  },
+  "present": {
+    "version": "2.1.0"
+  },
+  "sdk": {
+    "base_commit": "1c8a2feb8132737d08425a00a05b729c861c32e6"
+  },
+  "builds": [
+    {
+      "board": "C3_SPI",
+      "pressure": "native",
+      "app_sha256": "b599b637cd85cd7f29568f89f8c15d09d9bf2b99d23cd77fc00d7bc920e9630e",
+      "elf_sha256": "8badb298eb366ff0e64391fbdffd99c157b2451dbba5b135e3ee705495b1a272",
+      "sdkconfig_sha256": "53612f381de984ee2a447e156ce2000c87569379655b644079a0439a950d7d08",
+      "log_sha256": "37925780b6be10e2c363c5d70f92e7d3fbd4c7d1b85ca7a4bc5922ec183e06b0"
+    },
+    {
+      "board": "C5_BADGE",
+      "pressure": "native",
+      "app_sha256": "c0ba46a8a8af3f00a019530d4d5c53c755915583d0d95a1e8289fea33e79bfb3",
+      "elf_sha256": "d337433a524f7cbbd80f342a5a54c3446bf46bb46d2242515cc0da5b25300372",
+      "sdkconfig_sha256": "79efd7e21e1307d5d07a0b60a08a34f664753b636726acf97c7270902ddad188",
+      "log_sha256": "65b10e861846e69885e73efbb21397da8d300c9c2b41e530b936a8392d139c9a"
+    },
+    {
+      "board": "C61_ST77926",
+      "pressure": "native",
+      "app_sha256": "3ea64ed9c7279dc2e1a0f6d5b43ccb240f6cbc6f49849ba6407194797e096267",
+      "elf_sha256": "7f101df52becc6d9752df04d6782a815a32c2e4e45e240d3ff04b654b1660c37",
+      "sdkconfig_sha256": "c41cb18b5c6749a61cca6abb24c1acecf6b3564e85cb5d01ee881f6f862bf53b",
+      "log_sha256": "4efe4839df2df57f08366425053820b0dbb1c43f22dade829ee8597173d95497"
+    },
+    {
+      "board": "S3_SPI",
+      "pressure": "native",
+      "app_sha256": "6e683ba834ce5e5bf1ff3ba169953f009f815d452181a1c600191282b16cb915",
+      "elf_sha256": "4694521aaf120768997941744ce1368f60060dc3bd9c27a460b6be83f6ed1f31",
+      "sdkconfig_sha256": "cd64a1b6aedbf9b7705631a5f61c4acdde8f4000da7d34d69d2c03bb638a0997",
+      "log_sha256": "e0aa7e9ac510f57cdbb218d4eac296c0a62fe33d484c7c4061eb99dc1e8e9057"
+    },
+    {
+      "board": "S3_QSPI",
+      "pressure": "full",
+      "app_sha256": "8996ea27cb8c9d5db863385b51ea8120ae2a4cf9da03b1952829596bf7b0e69a",
+      "elf_sha256": "80583937ff0f2c2f7b30fa99289cdf1b84132353e74a2549d6fb2d223716879b",
+      "sdkconfig_sha256": "0166e1c03e695c6bcf7388dee5eb79e04479eb0d3ddfcb75804edd494b7200ca",
+      "log_sha256": "d13e121d1a259464d455b56859d7c67aec3dc9e5b558dbf819ebbaacf1d867fd"
+    },
+    {
+      "board": "S3_RGB",
+      "pressure": "native",
+      "app_sha256": "53a99141927a6e4cfc2d183361a5f4715282f144836c4950ae6f7a741a2607af",
+      "elf_sha256": "d0acc17656c5927ad84ac46885936c05c04e157e77b9738cb1f125bcf62f47a4",
+      "sdkconfig_sha256": "7c87dfbaa756c9b7f295b59315734f368a4cd4ea3c43e8bfa9118c143329a93e",
+      "log_sha256": "ff099e49be1fc32fe8fcb2b24746105ee4eaddfb5e7d9f407b6fbb263dffabbb"
+    },
+    {
+      "board": "S31_RGB480",
+      "pressure": "full",
+      "app_sha256": "19db0d3192094ce87d88f2502acd6ebf34a74b54ddc94a10d7de06bb2b981bfd",
+      "elf_sha256": "6e3cfdd90db0fddde379b084b07cd37ac1285d75b6be2b8374be448c1f9059b6",
+      "sdkconfig_sha256": "164b7284c585072d12395ab60c9fa0890b7acfb29f6fa10c62180fcf51befc8a",
+      "log_sha256": "3c362e154115e7d388388eebda38bad0679680de32b809e5ae2fb2e675d19f8a"
+    },
+    {
+      "board": "S31_RGB565",
+      "pressure": "native",
+      "app_sha256": "fe9299dc0d2e7714b86e0fd7ea9ea3a3612797608bbf23c44af1ded5623e1050",
+      "elf_sha256": "73e17de4e17fe1817edeb028a84c136c031b1965451f4dbb8b7c773b8ec522e5",
+      "sdkconfig_sha256": "f0b2465a2e9e490fd1bbdf38d6c142aca8b4d5943220bc3d7afa51a2bbf5e187",
+      "log_sha256": "d4b231ee08d5af8ad22744e0e44623a21a2e68a09dac4dc8a78ee2386d86d215"
+    },
+    {
+      "board": "S31_RGB888",
+      "pressure": "native",
+      "app_sha256": "5329bb53764106e94b5a50f0650bdeb37e99220988c4a40780b3410de6fc0266",
+      "elf_sha256": "feff3caf09030572d29179dba2bfa7a48d953293cbdfbec159bfdadd69735a51",
+      "sdkconfig_sha256": "cedc62145c2bb05a7bdbcc3383cf76fcdf255480be3329c5601f6c55316ac7a5",
+      "log_sha256": "7d025d7430c7e7cfa758b4bb7e8920c3b79ea004439b1ec6f8e37efee18905c0"
+    },
+    {
+      "board": "P4_EYE_SPI",
+      "pressure": "native",
+      "app_sha256": "1289489f5852e733da90681d2a4a83e3ffbbaa775f75ea5db9157b97a8b33c03",
+      "elf_sha256": "b911a89c67a02858c0c8920802b9704e4172bab6949c78be35627e08efdf8493",
+      "sdkconfig_sha256": "490e7a1b2587094bf556953e124ab066126333c5a3ac7c1d9cb8f7a374dbf4c8",
+      "log_sha256": "c65c09102ad1116c1d4555b1c52d3b4da109f8b50b32c4b6c737b816eaca2a66"
+    },
+    {
+      "board": "P4_V1_DSI",
+      "pressure": "full",
+      "app_sha256": "bcb960681be6e47f47fac7f44673e7564e61691fdd14444048cfdcf9a0442dc6",
+      "elf_sha256": "f47fb6504dd5e8ad620ff2bec2a5f45c9669a56374bf9e34c06b40fcd3518b12",
+      "sdkconfig_sha256": "eaec653bdc45e2c4be915e21ffa238a3bc85980d26d805ad9a1a7acce7ba872d",
+      "log_sha256": "a4736b047e96a02814f14faed7e09045be082227a96190e3eeb49a380f80403a"
+    },
+    {
+      "board": "P4_V3_DSI",
+      "pressure": "native",
+      "app_sha256": "c7875de008429d1114f033fd440858a8769e59681ebb7fed2e2dbe8a40578d96",
+      "elf_sha256": "e14cf2c886ccb141980a8f3409d64b0b013f7fe4c1fc559df05b504269520820",
+      "sdkconfig_sha256": "315d8637cac7978c0b8a0ff2d2ed9e0653d9c6c482c294244fa89f896ea521de",
+      "log_sha256": "8ad8057fa40ba63f3d9e8e722b14c8dda86d54bd561dbbbb650217cd6dc1ea18"
+    }
+  ],
+  "csv_sha256": {
+    "cases.csv": "b15341e124174479878fcd5fdfee400560824e4007b9506271ad06f9658fa774",
+    "resources.csv": "cdab8b2eabe27a901b7eb9306babb0a84bce540de39c84b4d96649e202b64f9e"
+  },
+  "acceptance_sha256": "c7f8a5a18e8e7a34ca16f1001c9beab146b4e9a9b060bb9425a9928b105dc6f5"
+}

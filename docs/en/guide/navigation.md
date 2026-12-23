@@ -23,8 +23,15 @@ gsp_add_bundle(${COMPONENT_LIB}
 ```
 
 Use `{"event": "click", "action": "goto", "scene": 1}` to navigate to the
-second scene in `SCENES`, or call `esp_gsp_goto_scene()`. Use `target` or
-`target_name` for a layer in the current scene.
+second scene in `SCENES`, or call `esp_gsp_goto_scene()`. A local `target`, `target_idx` or
+`target_name` refers to an object such as a layer in the current scene.
+Use only one destination field. In [Studio](../editor/operations.md#scene-settings),
+choose the destination in the **Scene** group.
+
+For example, if object 1 is the button itself, `"target": 1` shows that
+button again. Use `"scene": 1` to open the second scene. GSPC warns if the button
+has just one event and that click shows itself without hiding a sibling layer.
+
 Horizontal scene swiping is enabled by default. Set `"swipe": false` to
 disable starting a swipe from a scene. Set `"swipe_target": false` to skip
 that scene when swiping in either direction. Set both on a settings screen

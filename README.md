@@ -14,7 +14,9 @@ JSON + assets -> GSPC ─┬─ Bundle (.gspb) -> runtime -> display
 
 Embed the Bundle in firmware or load a compatible deployable `.gspb` at
 runtime. The [USB live reload example](examples/usage/device_live_reload/README.md)
-moves a button while keeping its existing C callback. It includes ESP32-P4, ESP32-S3 and ESP32-S31 display profiles.
+moves a button while keeping its existing C callback. Use a UART0 bridge on ESP32-C61.
+ESP32-C3, P4, S3 and S31 default to native USB. S3 RGB and S31 Mosaico
+can also use UART0.
 
 ## Highlights
 
@@ -42,17 +44,17 @@ from the ESP Component Registry:
 
 <!-- gsp-version:registry-example -->
 ```sh
-idf.py create-project-from-example "espressif/esp-gsp=1.12.2:usage/hello_world"
+idf.py create-project-from-example "espressif/esp-gsp=1.13.0:usage/hello_world"
 cd hello_world
 python -m pip install -U esp-gsp-tools
 ```
 <!-- /gsp-version:registry-example -->
 
-The component targets ESP32, ESP32-C2/C3/C5/C6/H4, ESP32-S3, ESP32-P4 and
+The component targets ESP32, ESP32-C2/C3/C5/C6/C61/H4, ESP32-S3, ESP32-P4 and
 ESP32-S31. H4 and S31 use ESP-IDF's `--preview` target flag.
-The ESP32-S31 Registry package requires dual-core FreeRTOS.
+On ESP32-S31, single-core FreeRTOS selects the scalar library automatically.
 
-The example includes checked profiles for ESP32-C3, ESP32-S3, ESP32-P4 and
+The example includes checked profiles for ESP32-C3, ESP32-C61, ESP32-S3, ESP32-P4 and
 ESP32-S31. Select the profile that matches the real board and verify its panel
 pins and timings before flashing.
 
@@ -63,11 +65,14 @@ for source builds, Windows executables, version pins and offline use.
 
 ## Add ESP-GSP to an existing project
 
-From the ESP-IDF project root:
+Already using 1.12? Follow the [upgrade steps](docs/en/guide/display.md#upgrading-from-esp-gsp-112)
+to update the existing dependency, display library and compiler together.
+
+To add ESP-GSP for the first time, run these commands in the ESP-IDF project root.
 
 <!-- gsp-version:dependency-command -->
 ```sh
-idf.py add-dependency "espressif/esp-gsp^1.12.2"
+idf.py add-dependency "espressif/esp-gsp^1.13.0"
 python -m pip install -U esp-gsp-tools
 ```
 <!-- /gsp-version:dependency-command -->
@@ -123,6 +128,7 @@ integration and display startup code.
 | Understand the recommended workflow | [Development workflow](docs/en/guide/workflow.md) |
 | Build and verify UI with a coding agent | [Agent-assisted UI development](docs/en/guide/agent-assisted-ui.md) |
 | Install or update the DeepSeek Harness plugin | [DeepSeek Harness setup](docs/en/guide/agent-assisted-ui.md#deepseek-harness) |
+| Check, preview and test a UI in a local MCP client | [Connect GSP MCP](docs/en/guide/agent-assisted-ui.md#gsp-mcp) |
 | Author JSON and choose fields | [Scene guide](docs/en/guide/scenes.md) and [field reference](docs/en/reference/authoring.md) |
 | Learn a control | [Widget library](docs/en/components/index.md) |
 | Connect application state | [Runtime and generated API](docs/en/guide/runtime-api.md) |
@@ -147,6 +153,12 @@ Simplified Chinese documentation sets. The repository also contains the
   gesture, then update the target control or Canvas.
 - Use [right-to-left text](docs/en/guide/scenes.md#right-to-left-text)
   in static labels or enable BiDi for text updated at runtime.
+
+## Security
+
+ESP-GSP is currently outside the scope of the Espressif Bug Bounty Program.
+We welcome responsible reports through [Espressif Product Security](https://www.espressif.com/en/node/9599).
+No monetary reward is promised for these reports.
 
 ## License
 

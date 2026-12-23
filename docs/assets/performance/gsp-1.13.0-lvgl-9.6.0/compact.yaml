@@ -1,0 +1,23 @@
+# This reviewed compiler profile enables the released static-prefix feature.
+# Static native rectangles, rounded rectangles and glyph runs can be folded
+# into one lossless tile; declared runtime state remains independently drawn.
+# threshold=8 avoids replacing one or two cheap primitives with a large tile.
+name: user_comparison_rgb565_static_prefix
+pixel_format: rgb565
+resource_alignment: 64
+stride_alignment: 64
+tile_width: auto
+tile_height: auto
+static_bake_min_commands: 8
+image_codec: auto
+image_auto_min_pixels: 4096
+image_auto_min_savings_percent: 25
+image_cache_budget_bytes: 2097152
+image_cache_enabled: true
+# User-supplied PNGs remain lossless on both targets. This setting affects
+# build-time asset choices; it does not disable the runtime JPEG decoder.
+image_auto_allow_lossy: false
+hardware_jpeg: false
+
+static_bake_max_bytes: 65536
+font_codec: a8_rle

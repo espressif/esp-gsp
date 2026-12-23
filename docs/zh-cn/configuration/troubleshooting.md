@@ -19,7 +19,7 @@
 
 ### 原生模拟器无法启动
 
-从终端执行 `python -m gsp.execute --version '<ESP-GSP version>' sim --capabilities`
+从终端执行 `python -m gsp.execute --version 1.13.0 sim --capabilities`
 以保留 Loader 错误；版本取自组件 `idf_component.yml`。手动安装时用实际可执行文件
 路径调用。确认资产匹配主机平台，并只
 安装发布说明列出的运行库。无法满足原生依赖时可使用浏览器/WASM 资产。显示硬件的配置步骤见[显示集成](../guide/display.md)。
@@ -145,7 +145,7 @@ Flush 不会等待所有后台图片解码完成。停止超时后 Handle 仍归
 确认：
 
 - 启动前已设置 `lcd.touch`；
-- 触控坐标符合配置的逻辑方向；
+- `lcd.touch` 提供 Presenter 旋转前的面板物理坐标。依次触摸四角，检查 BSP 是否重复旋转或交换了坐标轴。
 - 目标可见且没有被后绘制对象覆盖；
 - 子控件或视口没有合理捕获该手势；
 - 显式 Interrupt 模式拥有可用且未占用的中断源。

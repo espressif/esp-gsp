@@ -147,9 +147,13 @@ gspc bundle-diff old.gspb new.gspb --format text
 `cards` returns widget fields and examples; `verify` compiles in memory with
 optional layout checks, Flash budget enforcement and C API output (and also
 accepts `--context <path>` for a configured ESP-IDF build); `image-audit`
-compares Flash vs. decode RAM per image; `bundle-diff` classifies OTA and
-live-reload compatibility. For targeted diagnosis on a configured Bundle, pass
-its context from `doctor` to `gspc diagnose --context <path>`. The
+compares codecs for directly referenced bitmaps. Runtime fitting can keep the original
+image dimensions even in a small widget. The AUTO surface size includes row alignment.
+A mapped STORE image may need no decode surface, while a decoder can also need scratch
+space. Use `gspc verify --context <path> --budget-flash <bytes>` to check the actual
+Bundle against a Flash limit. Use `bundle-diff` for OTA and live-reload compatibility. For targeted diagnosis on a configured Bundle, pass
+its context from `doctor` to `gspc diagnose --context <path>`. Append a registered
+scene path to check one page. Its `goto` targets still use the Bundle’s scene order. The
 [Agent-assisted UI guide](agent-assisted-ui.md) shows how to find a specific
 field, a complete example or a generated C setter.
 
@@ -228,6 +232,17 @@ Use `esp_gsp_goto_scene()` to navigate and select a transition, and
 `esp_gsp_set_swipe_transition()` to choose the follow-finger visual. Check the
 display backend's supported transitions when configuring navigation.
 
+For frequently changing numbers, animate only the digits that change. In
+`examples/scenarios/thermostat`, **Rolling digits** clips each pair of labels
+to one slot. A single step rolls for 120 ms. Rapid knob turns show the latest
+value immediately, then re-enable rolling after three quiet 50 ms polls.
+Test a quick reversal and a carry such as 19.5 → 20.0. Check both the final
+value and the area around it.
+
+On the device, choose **Thermostat readout → Rolling digits** in `menuconfig`.
+For a source preview, run `GSP_THERMOSTAT_READOUT=roll ./preview.sh --interactive`
+from the example directory. Opening a bundle alone skips the C controller.
+
 Source checkouts build from source; precompiled component packages use their
 bundled libraries. Update the compiler and component package together.
 
@@ -242,20 +257,22 @@ variable. On Linux and macOS, source checkouts without a version marker use
 the Cargo launcher. In native Windows builds, set `GSPC_EXECUTABLE` to the
 absolute path of a matching `gspc.exe` before configuring.
 
-Component packages use the project `.gspc_version`, or
-otherwise the package marker: first check `GSP_TOOLS_DIR` (if set, strictly
-requiring an exact version match for offline builds), then reuse an
-exact-version `gspc` on PATH,
-then use the manager's versioned cache/download. A mismatched PATH executable is
-reported and skipped; all selected compilers must pass format/ABI checks.
+Component packages use the project `.gspc_version` or the package marker.
+If you set `GSP_TOOLS_DIR`, CMake requires a matching `gspc` there or in its `bin` subdirectory.
+Otherwise it checks `gspc` on PATH. If missing or mismatched, it uses the manager.
+All selected compilers must pass format and ABI checks.
 
 CMake detects creation, edits and removal of either version marker on the next
 build, including changes between the project override and component default.
 
-For offline builds, put a matching compiler on PATH, set `GSPC_EXECUTABLE`, or
-prepopulate the manager cache while online. On failure, use the reported Python
-installation command or compiler path. A manager package version is independent
-of the GSPC version; upgrading the manager cannot supply an unpublished compiler.
+For offline builds, supply a matching compiler as above or prepopulate the manager cache
+while online. For offline previews, put `gspc` and `sim` (`gspc.exe` and `sim.exe` on Windows)
+in the directory named by `GSP_TOOLS_DIR`. Use a separate directory for each
+tool pair. A relative path in this environment variable starts at the project
+root for ESP-IDF and the working directory for sim_bridge.
+If you customize the manager cache, set `GSP_TOOLS_CACHE_DIR` to an absolute
+path so configuration and compilation use the same cache. The manager and
+GSPC have separate versions. Updating the manager cannot supply an unpublished compiler.
 
 ## Dropdown selection and color actions
 
@@ -316,6 +333,12 @@ Use a GSPC advertising `compiler_features.bundle_inspection: 1` in its
 gspc bundle-info app.gspb assets.gspb --format json
 gspc bundle-info --expect release.json --format json
 ```
+
+For each bundle, `storage.gfb_by_encoding` totals font member bytes by encoding.
+In `storage.grb_payloads`, `logical_bytes` counts every resource entry and
+`unique_bytes` counts each distinct stored span once within its GRB. Their
+difference, `reused_bytes`, represents encoded data already shared. Do not
+subtract it again from the bundle size. Measure decoded cache use on the device.
 
 The read-only report inspects final GSPB bytes without compilation sidecars.
 Its versioned JSON reports file/member identities, scenes, bindings, resource

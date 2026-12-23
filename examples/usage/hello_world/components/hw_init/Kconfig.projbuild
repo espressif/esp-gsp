@@ -3,7 +3,7 @@ menu "Example HW Init"
     choice EXAMPLE_LCD_INTERFACE
         prompt "Example board/display profile"
         depends on IDF_TARGET_ESP32P4 || IDF_TARGET_ESP32S31 || \
-                   IDF_TARGET_ESP32S3 || IDF_TARGET_ESP32C3
+                   IDF_TARGET_ESP32S3 || IDF_TARGET_ESP32C3 || IDF_TARGET_ESP32C61
         default EXAMPLE_LCD_INTERFACE_MIPI_DSI if IDF_TARGET_ESP32P4
         default EXAMPLE_LCD_INTERFACE_RGB if IDF_TARGET_ESP32S31
         default EXAMPLE_LCD_INTERFACE_SPI_WITHOUT_PSRAM if IDF_TARGET_ESP32C3
@@ -21,12 +21,16 @@ menu "Example HW Init"
             bool "ESP32-S31: 24-bit RGB 800x480, no touch"
             depends on IDF_TARGET_ESP32S31
 
+        config EXAMPLE_LCD_INTERFACE_ST77926
+            bool "ESP32-C61: ST77926 QSPI 320x480 with integrated touch"
+            depends on IDF_TARGET_ESP32C61
+
         config EXAMPLE_LCD_INTERFACE_QSPI
             bool "ESP32-S3: ST77916 QSPI 360x360 with TE"
             depends on IDF_TARGET_ESP32S3
 
         config EXAMPLE_LCD_INTERFACE_QSPI_CO5300
-            bool "ESP32-S31: CO5300 QSPI 480x480 with TE + CST9217"
+            bool "ESP32-S31: CO5300 QSPI 480x480 with TE and touch"
             depends on IDF_TARGET_ESP32S31
 
         config EXAMPLE_LCD_INTERFACE_SPI_WITH_PSRAM
@@ -39,11 +43,12 @@ menu "Example HW Init"
     endchoice
 
     config EXAMPLE_CO5300_REVISED_LCD_PINS
-        bool "Use revised Mosaico CO5300 clock and reset pins"
+        bool "Use revised Mosaico LCD and CST9220 touch wiring"
         depends on EXAMPLE_LCD_INTERFACE_QSPI_CO5300
         help
-            Select GPIO42 for QSPI clock and GPIO44 for LCD reset on revised
-            Mosaico boards. Earlier boards use these pins in reverse order.
+            Select GPIO42 for QSPI clock, GPIO44 for reset and GPIO56/3
+            for CST9220 SDA/SCL. Leave off for the original example wiring
+            with clock/reset on GPIO44/42 and CST9217 on GPIO0/1.
 
     config EXAMPLE_LCD_FRAME_BUFFERS
         int "Native LCD frame buffers"
@@ -71,9 +76,9 @@ menu "Example HW Init"
             90/270 need a scene whose resolution matches the
             transposed panel (the RGB benchmark ships a portrait
             480x800 bundle).
-            Non-zero rotation requires a supported framebuffer mode or
-            TE-synchronized GRAM composition. SPI GRAM profiles without
-            TE support only 0 degrees, including square panels.
+            Present 2.x can rotate Panel IO with or without TE. Rotated
+            transfers need staging memory. Select an orientation for
+            which the example provides a matching scene.
 
         config EXAMPLE_DISPLAY_ROTATION_0
             bool "0"

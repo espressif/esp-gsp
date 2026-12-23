@@ -1,5 +1,188 @@
 # Performance statistics
 
+**ESP-GSP 1.13.0 and LVGL 9.6.0** run identical assets, layouts and requested updates on ESP32-S3 and ESP32-P4. At matched frame rates, **GSP substantially lowers CPU utilization**: on P4, both scroll a 1,024-row virtual list at 58.17 FPS, while GSP uses 10.77% CPU versus 38.74% for LVGL (−72.2%).
+
+**Data** [Per-case CSV](../../assets/performance/gsp-1.13.0-lvgl-9.6.0/comparison.csv) · [Per-boot CSV](../../assets/performance/gsp-1.13.0-lvgl-9.6.0/boots.csv) · [Resources CSV](../../assets/performance/gsp-1.13.0-lvgl-9.6.0/resources.csv) · [Measurement record](../../assets/performance/gsp-1.13.0-lvgl-9.6.0/measurement.json) · [Compact profile](../../assets/performance/gsp-1.13.0-lvgl-9.6.0/compact.yaml) · [GSP hardware benchmark](hardware-benchmark.md)
+
+## Results at a glance
+
+**How to read the tables:** FPS and CPU pairs are **GSP / LVGL**. Relative to LVGL, the Difference column shows the relative CPU change when FPS is within ±5%, or the FPS ratio otherwise. CPU is averaged across all cores (50% on a dual-core chip equals one full core).
+
+Each column covers five workloads: S3 and 360 MHz P4 compare compact GSP against native LVGL widgets on fixed layouts; 400 MHz P4 compares lists, images and animation using byte-identical preconverted RGB565 photos on both sides. GSP uses default target acceleration; LVGL uses one software draw unit.
+
+<div class="gsp-statistics">
+
+| Metric | S3 · 240 MHz | P4 · 360 MHz | P4 · 400 MHz |
+| --- | ---: | ---: | ---: |
+| GSP leads by more than 5% in FPS | 1 | 1 | 0 |
+| Similar FPS (±5%) | 4 | 4 | 5 |
+| LVGL leads by more than 5% in FPS | 0 | 0 | 0 |
+| GSP CPU reduction at similar FPS | 42.6% | 46.8% | 57.8% |
+
+</div>
+
+- **Fixed panel:** updating four live readings uses **58.2%** less CPU on S3 and **59.1%** less on P4 at the same frame rate.
+- **Lists and photos:** P4 uses **72.2%** less CPU on the 1,024-row list; scrolling 64 preconverted RGB565 photos runs at 58.17 FPS / 24.52% CPU on GSP versus 56.18 FPS / 45.72% CPU on LVGL (**−46.4%** CPU).
+- **Synchronized animation:** both play four Cube views at 25.00 FPS, with **6.11%** CPU on GSP versus 35.90% on LVGL (**−83.0%** CPU).
+
+<details>
+<summary>Calculation and downloads</summary>
+
+Each workload uses the median of three independent boots. CPU reduction across similar-FPS workloads is `1 − geometric mean(GSP CPU / LVGL CPU)` with equal weights. `comparison.csv` (55 rows), `boots.csv` (165 per-boot rows) and `resources.csv` (12 builds) also include alternative baking profiles, runtime PNG decoding and scheduling tests.
+
+</details>
+
+## Fixed decoration and live data
+
+The panel contains 32 cards, 96 fixed labels and four live readings, all requesting 60 Hz updates. On the first four cases S3 runs near 42 FPS and P4 near 60 FPS; the last case changes all 32 translucent layers simultaneously to stress runtime blending.
+
+**ESP32-S3 · 240 MHz · RGB · 800×480**
+
+<div class="gsp-statistics">
+
+| Workload | FPS | CPU % | Difference |
+| --- | ---: | ---: | ---: |
+| Fixed panel + four readings | 42.18 / 42.04 | 18.75 / 44.82 | CPU −58.2% |
+| 16 fixed translucent layers + marker | 42.18 / 42.18 | 15.25 / 22.53 | CPU −32.3% |
+| 32 fixed translucent layers + marker | 42.18 / 42.11 | 21.42 / 35.16 | CPU −39.1% |
+| Fixed scales + live readings | 42.18 / 42.05 | 32.18 / 51.18 | CPU −37.1% |
+| 32 changing layers | 4.33 / 2.30 | 54.47 / 52.51 | FPS 1.89× |
+
+</div>
+
+**ESP32-P4 v1.3 · 360 MHz · MIPI-DSI · 1024×600**
+
+<div class="gsp-statistics">
+
+| Workload | FPS | CPU % | Difference |
+| --- | ---: | ---: | ---: |
+| Fixed panel + four readings | 59.98 / 59.98 | 6.53 / 15.97 | CPU −59.1% |
+| 16 fixed translucent layers + marker | 59.99 / 59.86 | 6.04 / 10.46 | CPU −42.3% |
+| 32 fixed translucent layers + marker | 59.99 / 59.86 | 9.24 / 16.16 | CPU −42.8% |
+| Fixed scales + live readings | 59.99 / 59.94 | 9.76 / 16.44 | CPU −40.6% |
+| 32 changing layers | 7.63 / 5.47 | 49.47 / 49.63 | FPS 1.39× |
+
+</div>
+
+Under 32-layer simultaneous color updates, GSP reaches 1.89× (S3) and 1.39× (P4) the LVGL frame rate. Because full-area multi-layer blending stays under 10 FPS on both chips, interactive animations should limit overlap or the changing region.
+
+## Lists, images and animation
+
+**ESP32-P4 v3.1 · 400 MHz · MIPI-DSI · 1024×600**
+
+Both lists recycle visible rows, and all 64 160×120 images use byte-identical RGB565 pixel data. Animations share the same GIF sources (256×256 25 FPS Cube; four synchronized 120×120 20 FPS views plus 16 live readings), preprocessed at build time by GSP and decoded at runtime by LVGL.
+
+<div class="gsp-statistics">
+
+| Workload | FPS | CPU % | Difference |
+| --- | ---: | ---: | ---: |
+| 1,024-row virtual list | 58.17 / 58.17 | 10.77 / 38.74 | CPU −72.2% |
+| 16 scrolling images | 58.17 / 58.17 | 23.69 / 40.70 | CPU −41.8% |
+| 64 scrolling images | 58.17 / 56.18 | 24.52 / 45.72 | CPU −46.4% |
+| Four synchronized Cube views | 25.00 / 25.00 | 6.11 / 35.90 | CPU −83.0% |
+| Four GIF views + 16 readings | 60.44 / 60.18 | 16.41 / 18.05 | CPU −9.1% |
+
+</div>
+
+### Preconverted images versus runtime decoding
+
+When LVGL decodes PNG at runtime instead (both image caches are capped at 2 MiB, while 64 decoded images total 2.34 MiB), GSP’s build-time conversion avoids repeated decoding:
+
+<div class="gsp-statistics">
+
+| Workload | FPS | CPU % | Difference |
+| --- | ---: | ---: | ---: |
+| 16 scrolling images | 58.17 / 33.05 | 23.69 / 47.33 | FPS 1.76× |
+| 64 scrolling images | 58.17 / 5.27 | 24.52 / 49.55 | FPS 11.04× |
+
+</div>
+
+### Commit intervals for 64 scrolling images
+
+<div class="gsp-statistics">
+
+| 64 photos | P95 ms | P99 ms | Skipped / 900 |
+| --- | ---: | ---: | ---: |
+| GSP | 17.40 | 33.74 | 0 |
+| LVGL PNG | 303.35 | 304.47 | 817 |
+| LVGL RGB565 | 18.34 | 19.06 | 44 |
+
+</div>
+
+GSP completed all 900 scheduled updates with zero skips and a lower P95 (17.40 ms). The back-and-forth path repeats a coordinate every 32 steps at each turn, where GSP omits redundant redraws (291 commits per 300 updates), so raw P99 reflects those doubled turnaround gaps.
+
+### Scheduling animation and live readings
+
+On the mixed page, raising the application update task priority above the render task (1 → 5, render task at 4) eliminated all 36 skipped reading updates across all three boots, lowered P95 to 17.16 ms and added 0.47 percentage points of median CPU:
+
+<div class="gsp-statistics">
+
+| Mixed page | FPS / CPU | Skipped / 900 | P95 ms | P99 ms |
+| --- | ---: | ---: | ---: | ---: |
+| GSP | 60.44 / 16.41% | 36 | 18.69 | 18.73 |
+| GSP priority experiment | 60.58 / 16.88% | 0 | 17.16 | 18.65 |
+| LVGL PNG | 60.18 / 18.04% | 7 | 18.90 | 18.92 |
+| LVGL RGB565 | 60.18 / 18.05% | 6 | 18.91 | 18.95 |
+
+</div>
+
+Tune update task priority according to application latency requirements.
+
+## Flash and memory use
+
+Tables below list complete application firmware sizes, static SRAM and minimum free heap at runtime (higher free heap is better).
+
+### Fixed layouts: Flash and CPU trade-offs
+
+With the compact resource profile, GSP shrinks complete firmware size by **71.4%** (S3) and **77.3%** (P4) relative to uncapped baking—within 110–115 KiB of LVGL while retaining **25.8 KiB** (S3) and **29.6 KiB** (P4) more free internal heap at the low-water mark.
+
+<div class="gsp-statistics">
+
+| Configuration | App MiB | Static SRAM KiB | Min free internal KiB | Min free PSRAM MiB |
+| --- | ---: | ---: | ---: | ---: |
+| S3 · LVGL | 0.96 | 109.99 | 116.77 | 12.89 |
+| S3 · GSP compact | 1.07 | 110.22 | 142.56 | 12.76 |
+| S3 · GSP 128 KiB | 1.18 | 110.22 | 145.25 | 12.65 |
+| S3 · GSP uncapped | 3.74 | 110.22 | — | — |
+| P4 · LVGL | 1.13 | 128.83 | 202.51 | 27.42 |
+| P4 · GSP compact | 1.24 | 132.84 | 232.07 | 27.27 |
+| P4 · GSP 128 KiB | 1.38 | 132.84 | 232.07 | 27.14 |
+| P4 · GSP uncapped | 5.49 | 132.84 | 232.07 | 23.03 |
+
+</div>
+
+- **Flash-focused:** for RGB565 panels with PSRAM, start from the [compact profile](../../assets/performance/gsp-1.13.0-lvgl-9.6.0/compact.yaml) (64 KiB per-page baking cap + `a8_rle` font compression) to stay close to LVGL firmware size while preserving substantial CPU savings.
+- **CPU-focused:** uncapped baking lowers 32-fixed-layer CPU on P4 from 9.24% to **3.26%** (the uncapped S3 image exceeds 3 MiB and is build-only). Initial GSP frames match byte for byte across all three profiles at both resolutions. See [configuration model](../configuration/index.md).
+
+### List, image and animation application
+
+<div class="gsp-statistics">
+
+| Configuration | App MiB | Static SRAM KiB | Min free internal KiB | Min free PSRAM MiB |
+| --- | ---: | ---: | ---: | ---: |
+| GSP | 4.06 | 132.44 | 206.00 | 24.32 |
+| LVGL PNG | 3.89 | 128.44 | 203.57 | 22.52 |
+| LVGL RGB565 | 3.96 | 130.19 | 214.69 | 24.43 |
+
+</div>
+
+## Measurement setup
+
+- **Stack:** ESP-GSP 1.13.0, GSPC 0.14.0, LVGL 9.6.0, ESP-IDF `1c8a2feb813` and `esp_display_present` 2.1.0 (RGB565, triple-buffered partial updates). GSP uses default SoC acceleration; LVGL uses one software draw unit (PPA not tested).
+- **Sampling:** 11 configurations × 3 independent boots, 1 s warm-up + three 5 s windows per case (33 boots, 495 windows), reported as per-boot medians. FPS and P95/P99 measure Present engine commit returns; CPU is all-core non-idle utilization.
+- **Memory:** static SRAM from IDF size; heap lows are medians of per-boot minimums; PSRAM includes resident code and assets.
+
+### Multi-page memory tuning
+
+- **Metadata in PSRAM:** PSRAM-enabled P4 builds enable `CONFIG_ESP_GSP_SCENE_STORAGE_PSRAM` by default; text-heavy UIs can also evaluate `CONFIG_ESP_GSP_TEXT_STORAGE_PSRAM` to preserve internal SRAM.
+- **Decoded image window:** `CONFIG_ESP_GSP_SCENE_IMAGE_WINDOW` defaults to `0` (LRU within budget); set `1` for the current page only or `2` to retain adjacent pages. Caches trim automatically after swipe completion or cancellation.
+- **Inspection:** identical static images in a bundle share decoded pixels; read `decoded.current_bytes` from `esp_gsp_image_memory_stats()` on device and inspect bundle composition with `bundle-info` in the [build workflow](workflow.md).
+
+## Historical comparisons: GSP 1.12.0 and earlier
+
+<details>
+<summary>Show 1.12.0 and earlier historical data</summary>
+
 **GSP 1.12.0 and LVGL 9.6.0** run the same assets, layouts and requested updates on ESP32-S3 and ESP32-P4. Historical results are marked GSP 1.10.3.
 
 **Data** [Comparison CSV](../../assets/performance/gsp-1.12.0-lvgl-9.6.0/comparison.csv) · [Resource CSV](../../assets/performance/gsp-1.12.0-lvgl-9.6.0/resources.csv) · [Measurement record](../../assets/performance/gsp-1.12.0-lvgl-9.6.0/measurement.json) · [1.10.3 historical data](../../assets/performance/gsp-1.10.3-lvgl-9.6.0/comparison.csv) · [Historical resources](../../assets/performance/gsp-1.10.3-lvgl-9.6.0/resources.csv) · [More hardware configurations](hardware-benchmark.md)
@@ -14,7 +197,7 @@
 
 </details>
 
-## Results at a glance
+#### Results at a glance
 
 **How to read the tables** Values are GSP / LVGL. The Difference column shows the FPS ratio for differences above 5% and the relative CPU change otherwise. CPU is averaged across cores, so 50% is one fully busy core on a dual-core chip. Non-animation updates request 60 Hz.
 
@@ -44,7 +227,7 @@
 
 </details>
 
-## Where GSP gains come from
+#### Where GSP gains come from
 
 GSP completes work that can be decided at build time to reduce runtime computation:
 
@@ -54,7 +237,7 @@ GSP completes work that can be decided at build time to reduce runtime computati
 
 The LVGL cases use native objects and PNG / GIF playback paths, with interfaces that can be built and changed flexibly at runtime. Fixed content and known assets provide more opportunities for GSP preprocessing; this can increase Flash use, as shown in [Memory and Flash](#memory-and-flash).
 
-## Fixed decoration and live updates
+#### Fixed decoration and live updates
 
 GSP bakes fixed decoration while values and markers update live. LVGL uses native objects with the same layout. The 32 changing-layer scene updates the blended content itself. In a separate same-board release A/B on P4, the instrument scene used 5.75% CPU on GSP 1.11.0 and 5.70% on 1.12.0.
 
@@ -82,7 +265,7 @@ GSP bakes fixed decoration while values and markers update live. LVGL uses nativ
 
 </div>
 
-## Images and lists
+#### Images and lists
 
 Both setups use the same 160×120 PNG crops and a 2 MiB image-cache budget. GSP preconverts the crops, and LVGL decodes and caches them on the device. The 64 crops occupy about 2.34 MiB decoded. Both lists reuse visible rows. In the 1024-row list release A/B, GSP 1.11.0 → 1.12.0 measures 16.05 → 41.97 FPS on S3 and 15.67% → 11.26% CPU on P4.
 
@@ -106,11 +289,11 @@ Both setups use the same 160×120 PNG crops and a 2 MiB image-cache budget. GSP 
 
 </div>
 
-## Animation updates
+#### Animation updates
 
 Both play the same source GIFs: GSP converts them into animation resources at build time, while LVGL uses its native GIF playback.
 
-### Normal playback
+##### Normal playback
 
 One asset plays at original size and follows its source timing. FPS counts successful submissions of new source pictures.
 
@@ -138,7 +321,7 @@ One asset plays at original size and follows its source timing. FPS counts succe
 
 Paper uses variable 30 / 70 ms delays; its source FPS is the loop average.
 
-### Multiple animations with live UI
+##### Multiple animations with live UI
 
 Several animation views play in sync, with live values added in the second case. The counts include all whole-page submissions, including updates triggered by live values. In same-board retests from GSP 1.10.3 to 1.12.0, S3 four-view Cube changed from 15.07 to 11.80 FPS, and P4 mixed-animation CPU changed from 12.59% to 13.93%. The independent S3 release A/B measured 11.77 FPS on 1.11.0 and 11.80 FPS on 1.12.0. The P4 release A/B measured 14.29% CPU on 1.11.0 and 13.91% on 1.12.0.
 
@@ -160,7 +343,7 @@ Several animation views play in sync, with live values added in the second case.
 
 </div>
 
-### Continuous frame-preparation throughput
+##### Continuous frame-preparation throughput
 
 Each frame is prepared in order into an RGB565 buffer in PSRAM without waiting for source delays. GSP reaches 2.12×–18.1× the LVGL preparation rate. The measurement ends when the RGB565 playback frame is ready.
 
@@ -175,7 +358,7 @@ Each frame is prepared in order into an RGB565 buffer in PSRAM without waiting f
 
 </div>
 
-## Dragging and dropdown interaction
+#### Dragging and dropdown interaction
 
 These S3 software-input replays pass functional end-state checks on both frameworks. The table reports observed loads during each native interaction replay. Inertia and release curves differ, so the results neither rank smoothness by frame count nor establish CPU efficiency at equal smoothness.
 
@@ -191,7 +374,7 @@ These S3 software-input replays pass functional end-state checks on both framewo
 
 </div>
 
-## More scenarios
+#### More scenarios
 
 The S3 drawing cases follow LVGL benchmark workload families. The tables report individual workloads. Sensor-value and status-paragraph updates reach 42.15 / 12.65 and 42.15 / 15.03 FPS.
 
@@ -250,7 +433,7 @@ Static pages stop submitting on demand; 0 FPS does not indicate a stall.
 
 </details>
 
-## Memory and Flash
+#### Memory and Flash
 
 The fixed-decoration suites trade Flash for CPU. GSP retains page contexts and LVGL creates the current page on demand. ↓ means lower is better and ↑ means higher is better. The complete fixed-decoration app uses 2.76 MiB more Flash than LVGL on S3 and 4.34 MiB more on P4.
 
@@ -270,11 +453,11 @@ The fixed-decoration suites trade Flash for CPU. GSP retains page contexts and L
 
 </div>
 
-## Scope
+#### Scope
 
 The comparisons capture the cited configurations, including GSP build-time preprocessing and LVGL native objects, PNG and GIF decoders. The published scope excludes optional LVGL preconverted assets, image sequences and alternative decoders.
 
-## Test environment
+#### Test environment
 
 <div class="gsp-statistics">
 
@@ -294,5 +477,7 @@ The main profile uses GSP 1.12.0 / GSPC 0.13.0, LVGL 9.6.0, ESP-IDF `b6293eeb209
 - **CPU:** the Difference column gives relative changes calculated from unrounded values, rather than percentage-point differences in CPU use.
 - **Repeated measurements:** two independent boots after warm-up, aggregated per boot before taking the median. CSV ranges are observations, not confidence intervals; ±5% is an FPS classification rule, not statistical equivalence.
 - **Resources:** complete application costs. Static SRAM comes from the ELF; minimum free memory is the median of the minimum free heap from each boot. PSRAM includes resident code and dynamic allocations and must not be added directly to ELF payloads. KiB / MiB mean 1,024 / 1,048,576 bytes.
+
+</details>
 
 </details>

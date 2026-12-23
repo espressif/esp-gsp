@@ -1,0 +1,42 @@
+{
+  "archive": {
+    "file": "libesp-gsp.a",
+    "sha256": "3e6a94d7f8c4587a271c3c0418fe974951fb1ab14edc8d2aaa7fef20db8a5754"
+  },
+  "build": {
+    "assertions": "enabled",
+    "core_compile_units": 114,
+    "fast_math": false,
+    "lto_flag_source": "sdkconfig",
+    "lto_flags": [
+      "-fno-lto"
+    ],
+    "optimization_flags": [
+      "-O2"
+    ]
+  },
+  "compiler": {
+    "executable": "riscv32-esp-elf-gcc",
+    "version": "riscv32-esp-elf-gcc (crosstool-NG esp-15.2.0_20251204) 15.2.0"
+  },
+  "component": {
+    "name": "espressif/esp-gsp",
+    "version": "1.13.0"
+  },
+  "esp_idf": {
+    "commit": "fff9895c82d744c7237be8847347bdd1b07c6643",
+    "dirty": false,
+    "version": "v6.1"
+  },
+  "schema_version": 1,
+  "source": {
+    "commit": "60d0fadb9b9e2364c03eaa9fb4593026dc4b9741",
+    "dirty": false
+  },
+  "target": {
+    "idf_target": "esp32s31",
+    "revision_max_full": 99,
+    "revision_min_full": 0,
+    "variant": "esp32s31_unicore"
+  }
+}

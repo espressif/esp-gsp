@@ -1,0 +1,12 @@
+{
+  "name": "esp-gsp-codex-mcp",
+  "version": "0.2.0",
+  "private": true,
+  "scripts": { "test": "node --test" },
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "4.6.7"
+  }
+}

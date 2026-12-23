@@ -19,7 +19,7 @@ def main() -> int:
     parser.add_argument(
         "--device", action="append", nargs=3, required=True,
         metavar=("LABEL", "PORT", "LOG"))
-    parser.add_argument("--seconds", type=float, default=660.0)
+    parser.add_argument("--seconds", type=float, default=810.0)
     parser.add_argument("--baud", type=int, default=115200)
     args = parser.parse_args()
     if args.seconds <= 0 or args.baud <= 0:

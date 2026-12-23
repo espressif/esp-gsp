@@ -16,8 +16,14 @@
 
 同一 Bundle 的场景通过 `gsp_add_bundle(SCENES ...)` 按顺序加入。
 用 `{"event": "click", "action": "goto", "scene": 1}` 切到 `SCENES`
-列表中的第二个场景，也可调用 `esp_gsp_goto_scene()`。`target` 和
-`target_name` 用于当前场景中的图层。横向场景滑动默认启用。`"swipe": false` 禁止从当前场景发起滑动。
+列表中的第二个场景，也可调用 `esp_gsp_goto_scene()`。`target`、`target_idx` 和
+`target_name` 指向当前场景中的对象，例如图层。一次只填一个目标字段。
+在 [Studio](../editor/operations.md#场景设置) 中，跨页跳转请从 **场景** 分组选择目标。
+
+例如，若对象 1 就是当前按钮，`"target": 1` 只会再次显示这个按钮。要打开第二个场景，
+请用 `"scene": 1`。如果按钮仅绑定一个点击事件，点击后只显示自身且不隐藏同级图层，GSPC 会发出警告。
+
+横向场景滑动默认启用。`"swipe": false` 禁止从当前场景发起滑动。
 `"swipe_target": false` 让左右滑动都跳过当前场景。例如只通过按钮打开的设置页可同时
 设置两项，仍可通过 `goto` 或 `esp_gsp_goto_scene()` 进入。滑动沿 Bundle 顺序首尾
 循环，没有其他可滑入的场景时停在当前页。`esp_gsp_set_swipe_enabled()` 控制应用的场景滑动。

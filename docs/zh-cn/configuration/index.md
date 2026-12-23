@@ -50,7 +50,7 @@ GSPC 会自动推导场景中声明的列表、文字、图片和模板实例需
 ## 低资源产品配置
 
 优先保留自动目标平台推导，直接在 `gsp_add_bundle()` 中按需声明预算，无需复制芯片专用 Profile。
-以下是一套适合大多数 Flash 受限产品（如 ESP32-S3 / P4 / C3 / C5）的均衡起步配置：
+以下是一套适合大多数 Flash 受限产品（如 ESP32-S3 / P4 / C3 / C5）的均衡起步配置，可按目标板的可用连续内存调整缓存上限：
 
 ```cmake
 gsp_add_bundle(${COMPONENT_LIB}
@@ -62,9 +62,9 @@ gsp_add_bundle(${COMPONENT_LIB}
 
 - `IMAGE_CACHE_BYTES`：同时设置编译期与运行时的解码图片缓存上限，避免两处配置漂移。
 - `BUNDLE_MAX_BYTES`（Profile 中为 `bundle_max_bytes`，默认 `0` 不限）：限制最终 `.gspb` 总大小，超限时直接列出占比最大的字体与图形项。
-- `STATIC_BAKE_MAX_BYTES`（Profile 中为 `static_bake_max_bytes`，默认 `0` 不限）：限制单场景静态烘焙 tile 体积。设为 `131072`（128 KiB）可在保留局部装饰加速的同时大幅压缩 Flash（典型多页应用可省 600 KiB 以上，且不影响画质）。
+- `STATIC_BAKE_MAX_BYTES`（Profile 中为 `static_bake_max_bytes`，默认 `0` 不限）：限制单场景静态烘焙 tile 体积；设为 `131072`（128 KiB）可在保留局部装饰加速的同时显著压缩 Flash。
 - `FONT_CODEC a8_rle`（Profile 中为 `font_codec: a8_rle`）：为大字库（如多字号或大字符集中文静态字体）开启无损压缩；小字库和高频刷新的数值/列表字库建议保持默认 `a8`，以换取更低的渲染 CPU 占用。
-- 配合下方的 `gsp_specialize_runtime(DYNAMIC_FEATURES NONE)`，以及仅用 RGB565 屏时的 `CONFIG_ESP_GSP_ENABLE_RGB888=n`，可在不降低体验的前提下把整机固件体积压到最小。
+- 配合下方的 `gsp_specialize_runtime(DYNAMIC_FEATURES NONE)`，以及仅用 RGB565 屏时的 `CONFIG_ESP_GSP_ENABLE_RGB888=n`，可将整机固件体积进一步压低。
 
 ### 无需写入产物的快速校验与审计
 
@@ -94,8 +94,15 @@ static_bake_max_bytes: 524288
 GSPC 可以保留纯色背景的绘制命令，只烘焙上方的固定装饰。运行时 setter 和输入依赖的命令
 会保留。预算内可烘焙的命令数低于门槛时，沿用原绘制命令。
 
-可分别开关烘焙，比较打包后的 Bundle 大小。局部 tile 比整屏 tile 小，但仍可能比原绘制
-命令占用更多 Flash。选预算时应结合目标板上的渲染耗时。
+对带 PSRAM 的 RGB565 固定面板，可直接将以下紧凑配置合并到已有 Profile，或下载实测使用的[紧凑 Profile](../../assets/performance/gsp-1.13.0-lvgl-9.6.0/compact.yaml)（无 PSRAM 设备请按可用堆容量下调图片缓存）：
+
+```yaml
+static_bake_min_commands: 8
+static_bake_max_bytes: 65536
+font_codec: a8_rle
+```
+
+不同烘焙预算（64 KiB、128 KiB 与不限额）在 S3 和 P4 上的固件体积与 CPU 对比见[性能数据统计](../guide/performance.md)。
 
 ## 按应用自动裁剪运行时
 
@@ -166,6 +173,14 @@ display.drawbuf.buffers = 1;
 这只限制分区绘制缓冲，不影响面板 framebuffer、TE 全帧 compose buffer 和 GSP
 缓存。PSRAM 优先分配仍可能回退到内部 RAM。请在实际板卡上检查最终的模式和运行时
 堆用量——升级依赖不意味着 SRAM 占用不变，也不保证所有场景都能提升 FPS。
+
+### ESP32-P4 可选 A8 混合加速
+
+源码构建可启用 `CONFIG_ESP_GSP_PPA_A8_BLEND`，在 PSRAM 中的 RGB565 画面上加速大面积单色字形蒙版。
+默认门槛为**裁剪后** 76,800 像素，面积不足或缓冲条件不符时使用软件混合。
+使用 Presenter 的 DIRECT 模式且可核实底层帧缓冲范围时，还可启用 `CONFIG_ESP_GSP_PPA_A8_DIRECT`。
+两项默认关闭。半透明像素与软件结果每通道可能相差一个原生色阶。需要逐像素一致时请保留软件混合。
+调整 `CONFIG_ESP_GSP_PPA_A8_MIN_PIXELS` 前，请在屏幕 DMA 工作时按实际裁剪面积计时。
 
 ## 三个输入层，一个最终结果
 

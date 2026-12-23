@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.13.0
+
+GSPC 0.14.0 · Simulator 1.13.0 · Studio 0.17.0 · Configuration ABI 5
+
+Rebuild the core, configuration bridge and callers with `esp_display_present` `^2.0.0` (joint release: 2.1.0). Do not mix ABI 4 binaries.
+
+- Support ESP32-C61/ST77926, single-core ESP32-S31 and button/encoder navigation.
+- Share decoded images, trim caches on swipe cancellation and prefer PSRAM for P4 scene metadata.
+- Speed up charts and RGB565 blending. Fix scene fonts, caret placement and switch state.
+- Unify 68 benchmark cases and report update cadence, CPU load and drag return latency (protocol 32).
+- Improve simulator reloads, frame statistics and timer diagnostics.
+- Check scenes and previews with the DeepSeek plugin and MCP server (both 0.2.0).
+
 ## 1.12.2
 
 Use with GSPC 0.13.0 and standalone simulator 1.12.2. Compatible with Studio 0.16.0. Configuration ABI 4.

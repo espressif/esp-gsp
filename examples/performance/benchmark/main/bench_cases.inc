@@ -4,22 +4,48 @@
  * SPDX-License-Identifier: LicenseRef-Espressif-Modified-MIT
  */
 
-/* Stable case ID, runtime bind, display name, category, dwell time. */
-BENCH_CASE(P_RECT1, GSP_BIND_P_RECT1, "rect x1", "primitives", 3000U)
-BENCH_CASE(P_RECTS, GSP_BIND_P_RECTS, "rect x9", "primitives", 3000U)
-BENCH_CASE(P_CARDS, GSP_BIND_P_CARDS, "containers", "primitives", 3000U)
+/* The order below is the protocol 31 playback and reporting order.
+ * APP: ID, title, target Hz, LVGL 9.6 and EW V16 operation categories.
+ * BENCH_CASE: ID, bind, title, category, dwell. RETIRED only describes
+ * historical logs and source fixtures; it never enters a device run. */
+#ifndef APP
+#define APP(id, title, rate, lv, ew)
+#endif
+#ifndef RETIRED
+#define RETIRED BENCH_CASE
+#endif
+APP(ORBIT,    "Orbit",           60, "",                              "")
+APP(MIXER,    "Studio mixer",    60, "",                              "")
+APP(ARGB,     "Alpha sprites",   60, "Multiple ARGB images",           "native")
+APP(ENERGY,   "Energy monitor",  20, "Widgets demo",                   "")
+APP(SCROLL,   "Channel list",    60, "Containers with scrolling",      "")
+APP(CACHED,   "Cached layers",   60, "",                              "")
+APP(LIVE,     "Live layers",     60, "Containers with opa_layer",      "")
+RETIRED(P_RECT1, GSP_BIND_P_RECT1, "rect x1", "primitives", 3000U)
+RETIRED(P_RECTS, GSP_BIND_P_RECTS, "rect x9", "primitives", 3000U)
+RETIRED(P_CARDS, GSP_BIND_P_CARDS, "containers", "primitives", 3000U)
+APP(CLEAR,    "Screen fill",     60, "Empty screen",                   "")
+APP(SINGLE,   "Solid fill",      60, "Single rectangle",              "")
+APP(TILES,    "Tile grid",       60, "Multiple rectangles",           "rect_fill")
 BENCH_CASE(P_SHAPES, GSP_BIND_P_SHAPES, "shapes", "primitives", 3000U)
+APP(DIALS,    "Activity",        30, "Multiple arcs",                 "")
 BENCH_CASE(P_CLOCK, GSP_BIND_P_CLOCK, "clock needles", "components", 3000U)
+APP(BLEND,    "Alpha blend",     60, "",                              "rect_blend")
 BENCH_CASE(P_GRAD, GSP_BIND_P_GRAD, "gradients", "primitives", 3000U)
-BENCH_CASE(P_OPA, GSP_BIND_P_OPA, "opa fills", "blend", 3000U)
-BENCH_CASE(P_OPAL, GSP_BIND_P_OPAL, "opa layers", "blend", 3000U)
-BENCH_CASE(P_OVER, GSP_BIND_P_OVER, "overlay", "blend", 3000U)
-BENCH_CASE(P_TEXT, GSP_BIND_P_TEXT, "labels", "text", 5000U)
-BENCH_CASE(P_BIGTEXT, GSP_BIND_P_BIGTEXT, "screen text", "text", 5000U)
-BENCH_CASE(P_SCROLL, GSP_BIND_P_SCROLL, "scroll rows", "text", 5000U)
-BENCH_CASE(P_ARCS, GSP_BIND_P_ARCS, "arcs x6", "primitives", 3000U)
-BENCH_CASE(P_IMGRGB, GSP_BIND_P_IMGRGB, "img rgb x9", "media", 3000U)
-BENCH_CASE(P_IMGARGB, GSP_BIND_P_IMGARGB, "img argb x9", "media", 3000U)
+RETIRED(P_OPA, GSP_BIND_P_OPA, "opa fills", "blend", 3000U)
+RETIRED(P_OPAL, GSP_BIND_P_OPAL, "opa layers", "blend", 3000U)
+RETIRED(P_OVER, GSP_BIND_P_OVER, "overlay", "blend", 3000U)
+RETIRED(P_TEXT, GSP_BIND_P_TEXT, "labels", "text", 5000U)
+RETIRED(P_BIGTEXT, GSP_BIND_P_BIGTEXT, "screen text", "text", 5000U)
+RETIRED(P_SCROLL, GSP_BIND_P_SCROLL, "scroll rows", "text", 5000U)
+RETIRED(P_ARCS, GSP_BIND_P_ARCS, "arcs x6", "primitives", 3000U)
+RETIRED(P_IMGRGB, GSP_BIND_P_IMGRGB, "img rgb x9", "media", 3000U)
+RETIRED(P_IMGARGB, GSP_BIND_P_IMGARGB, "img argb x9", "media", 3000U)
+APP(RGB,      "Opaque sprites",  60, "Multiple RGB images",           "rgb565")
+APP(TILT,     "Tilted sprites",  60, "Rotated ARGB images",           "")
+APP(RGB_OPA,  "RGB opacity",     60, "",                              "rgb565_opacity")
+APP(ARGB_OPA, "ARGB opacity",    60, "",                              "native_opacity")
+APP(MASK,     "A8 coverage",     60, "",                              "alpha8")
 BENCH_CASE(P_QOI, GSP_BIND_P_QOI, "img qoi x9", "media", 3000U)
 BENCH_CASE(P_SCALE, GSP_BIND_P_SCALE, "image scale", "media", 5000U)
 BENCH_CASE(P_ROTATE, GSP_BIND_P_ROTATE, "image rotation", "media", 5000U)
@@ -33,11 +59,17 @@ BENCH_CASE(P_VECTOR_STYLE, GSP_BIND_P_VECTOR_STYLE, "vector paints", "vector", 5
 BENCH_CASE(P_VECTOR_EYES, GSP_BIND_P_VECTOR_EYES, "vector eyes", "vector", 8000U)
 BENCH_CASE(P_EFFECTS, GSP_BIND_P_EFFECTS, "effects mixed", "effects", 8000U)
 BENCH_CASE(P_STREAM, GSP_BIND_P_STREAM, "gram_te", "pipeline", 5000U)
-BENCH_CASE(P_WALL, GSP_BIND_P_WALL, "wallpaper", "media", 3000U)
+RETIRED(P_WALL, GSP_BIND_P_WALL, "wallpaper", "media", 3000U)
+APP(PAN,      "Moving backdrop", 60, "Moving wallpaper",              "")
 BENCH_CASE(P_STATIC_MOVE, GSP_BIND_P_STATIC_MOVE, "static move", "motion", 5000U)
 BENCH_CASE(P_MOVE, GSP_BIND_P_MOVE, "moving", "motion", 5000U)
 BENCH_CASE(P_GRID, GSP_BIND_P_GRID, "grid album", "components", 5000U)
+APP(READER,   "Reader",          30, "Screen sized text",             "")
+APP(LABELS,   "Departures",      30, "Multiple labels",               "")
 BENCH_CASE(P_MESSAGES, GSP_BIND_P_MESSAGES, "messages", "components", 6000U)
+APP(CARDS,    "Device cards",    60, "Containers",                    "")
+APP(OVERLAY,  "Color overlay",   60, "Containers with overlay",       "")
+APP(OPACITY,  "Element opacity", 60, "Containers with opa",           "")
 BENCH_CASE(P_WIDGETS, GSP_BIND_P_WIDGETS, "widgets", "components", 5000U)
 BENCH_CASE(P_FLOW, GSP_BIND_P_FLOW, "page flow", "navigation", 5000U)
 BENCH_CASE(P_STACK, GSP_BIND_P_STACK, "stack view", "navigation", 5000U)
@@ -65,3 +97,5 @@ BENCH_CASE(P_LOAD32, GSP_BIND_P_LOAD32, "blend load x32", "capacity", 3000U)
 BENCH_CASE(P_LOAD64, GSP_BIND_P_LOAD64, "blend load x64", "capacity", 3000U)
 BENCH_CASE(P_DROPDOWN, GSP_BIND_P_DROPDOWN, "dropdown select", "interaction", 5000U)
 BENCH_CASE(P_MOTION, GSP_BIND_P_MOTION, "motion", "animation", 3000U)
+#undef APP
+#undef RETIRED

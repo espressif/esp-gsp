@@ -41,7 +41,8 @@ Build-time checks cover known resource requirements. Runtime allocation failures
 
 Keep automatic target-profile derivation and declare resource budgets directly
 in `gsp_add_bundle()`. The example below is a balanced starting point for
-Flash-constrained ESP32-S3, P4, C3 and C5 products:
+Flash-constrained ESP32-S3, P4, C3 and C5 products; adjust the image cache
+to match available contiguous RAM:
 
 ```cmake
 gsp_add_bundle(${COMPONENT_LIB}
@@ -57,13 +58,14 @@ gsp_add_bundle(${COMPONENT_LIB}
   caps the final `.gspb` size and lists the largest fonts and graphics on
   overflow (`GSPC-RS-BUNDLE-BUDGET`).
 - `STATIC_BAKE_MAX_BYTES` (`static_bake_max_bytes` in a profile, default `0`
-  unlimited) caps per-scene static-bake tiles. `131072` (128 KiB) trims Flash
-  substantially on multi-page UIs with identical pixels.
+  unlimited) caps per-scene static-bake tiles; `131072` (128 KiB) substantially
+  trims Flash while keeping local static-decoration acceleration.
 - `FONT_CODEC a8_rle` (`font_codec: a8_rle`) enables lossless compression for
   large static fonts. Keep the default `a8` for small or high-frequency dynamic
   fonts to avoid extra decode CPU.
 - Combine this with `gsp_specialize_runtime(DYNAMIC_FEATURES NONE)` below and
-  `CONFIG_ESP_GSP_ENABLE_RGB888=n` on RGB565-only panels to minimize firmware size.
+  `CONFIG_ESP_GSP_ENABLE_RGB888=n` on RGB565-only panels to further reduce
+  firmware size.
 
 ### In-memory verification and asset auditing
 
@@ -97,9 +99,19 @@ unlimited tile storage. GSPC can keep a solid background as a draw command and
 bake just the fixed decoration above it. Commands needed by runtime setters or
 input stay live. If too few eligible commands fit, GSPC keeps the original draws.
 
-Compare the packed Bundle size with baking on and off. A small tile can save
-storage compared with a full-screen tile and still use more Flash than the
-original draw commands. Measure rendering time on the target to choose a budget.
+For a fixed RGB565 panel with PSRAM, merge the compact settings below into an
+existing profile, or download the measured
+[compact profile](../../assets/performance/gsp-1.13.0-lvgl-9.6.0/compact.yaml)
+(reduce `image_cache_budget_bytes` on devices without PSRAM):
+
+```yaml
+static_bake_min_commands: 8
+static_bake_max_bytes: 65536
+font_codec: a8_rle
+```
+
+See [performance statistics](../guide/performance.md) for firmware size and CPU
+comparisons across 64 KiB, 128 KiB and uncapped baking.
 
 ## Specialize the runtime for an application
 
@@ -173,6 +185,15 @@ display.drawbuf.buffers = 1;
 ```
 
 This limits partition draw buffers only — not panel framebuffers, TE full-frame compose buffers, or GSP caches. PSRAM-preferred allocation can still fall back to internal RAM. Inspect the resolved mode and runtime heap on the actual board; a dependency upgrade does not imply unchanged SRAM usage or guaranteed FPS gains.
+
+### Optional A8 blending on ESP32-P4
+
+Source builds can enable `CONFIG_ESP_GSP_PPA_A8_BLEND` for large, single-color glyph masks on RGB565 PSRAM surfaces.
+The default threshold is 76,800 pixels **after clipping**. Smaller or unsupported regions use software.
+Enable `CONFIG_ESP_GSP_PPA_A8_DIRECT` only for a DIRECT Presenter framebuffer with a verified backing allocation.
+Both options default to off. Partial coverage can differ from software by one native color step per channel.
+Keep software blending for exact pixel comparisons. Time the actual clipped area with panel DMA active before tuning
+`CONFIG_ESP_GSP_PPA_A8_MIN_PIXELS`.
 
 ## Three input layers, one result
 

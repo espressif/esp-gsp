@@ -1,131 +1,155 @@
-# Offline hardware benchmark data tools
+# Hardware benchmark tools
 
-These Python 3.10+ tools use only the standard library. They validate saved
-evidence, save validated results, and regenerate the bilingual hardware
-benchmark pages. They do not build, flash, monitor, reset or restore a device.
-Published versions follow the matched measurement identity. Running these tools
-does not establish results for another version.
+Use Python 3.10+ from this directory. The current benchmark logs protocol 32.
+The analysis tools run offline and also read protocol 31. Compare logs from
+the same protocol, board and configuration.
 
-## Inputs and evidence boundary
+- One complete run: `python3 app_report.py boot.log > cases.csv`
+- Two builds: `python3 compare_logs.py --pair board a.log b.log --details`
+- Multiple boots: [compare repeated runs](#screen-repeated-builds-before-publication).
+- To collect new logs, see [serial capture](../README.md#capture-a-board-matrix).
+  `capture_matrix.py` requires pyserial and resets the selected devices.
 
-`aggregate_matrix.py` consumes the evidence schema used by the original private
-runner. That runner and its device plans are not included. A new collection must
-provide the following real evidence; the tools do not manufacture it from logs.
-Paths inside input JSON are absolute or relative to the command's working
-directory. To move an evidence archive, update its path fields to the retained
-files without changing their contents or recorded digests.
 
-| Input | Required structure |
-| --- | --- |
-| Private plan JSON | `boards` array. Each included board has `label`, `chip`, private `mac`, `cpu_mhz`, `builds.native` / `builds.full` build-directory paths, `display` (`controller`, `interface`, `pixel_format`, panel `resolution_px`), and an `expected` fingerprint for logical geometry, rotation and CPU cores. `included: false` explicitly records a profile outside the run. Labels must be public-safe. |
-| Runner evidence roots | Each root contains `<label>/status.json`. Exactly one status per selected label may occur across all `--runs-dir` inputs; duplicate candidates are rejected. |
-| Status JSON | `board.label`, `board.chip`, and private `board.mac` must match the plan. `runs` contains per-boot `index`, `mode` (`native` / `full`), `log`, `log_sha256`, `app_sha256`, and `elf_sha256`. Two complete independent boots per mode are required. |
-| Build evidence | Each build directory contains `sdkconfig` and `deployment-ready.json`: `chip`, `mode`, `elf` path, `elf_sha256`, `app_sha256`, `sdkconfig_sha256`, plus `images` with `file`, `bytes`, and `sha256` for every deployed image. Digests and file sizes are checked against the actual retained files. |
-| Optional size evidence | `size-summary.json` or `size.json` in each build directory. Supported forms are the original normalized `schema: 1` (`app_binary_bytes`, `static_internal_ram_bytes`, `linked_external_ram_bytes`, `other_memory_layouts`), an ELF-bound `gsp-benchmark-size-v1` summary, or ESP-IDF size JSON / JSON2 `layout` entries (`name`, `used`). Missing or unknown regions remain unavailable. |
+## Screen repeated builds before publication
 
-A completed restored transaction requires `state: "complete"` and
-`restored: true`. This is an attestation from the collection workflow; an offline
-tool cannot independently read back the device to prove restoration.
-An explicitly authorized retained-firmware transaction instead requires
-`deployment_disposition: "retained_by_user"`, `restore_required: false`,
-`retention_authorized: true`, `retained_firmware_verified: true`, and four runs in
-exact index/mode order `0/native`, `1/full`, `2/full`, `3/native`.
-`retained_app_sha256`, `retained_elf_sha256`, and `retained_boot_log_sha256` must
-match the final native run; its app and ELF must also match the current native
-build. All four logs must pass validation before either mode is pooled.
-Retained firmware never implies `restored: true`.
+Capture from boot through `bench: measurement end` and run
+`python3 app_report.py boot.log > cases.csv` for all 68 cases. Keep the ELF
+prefix, ESP-IDF version and CPU clock lines. The CSV command accepts protocols
+31 and 32. Protocol 31 keeps its original 39 columns. Archived protocol 30
+logs can still be compared separately. Neither comparison tool mixes protocols.
+The report rejects missing or duplicate cases, invalid CPU windows, missing
+driver activity, commit count disagreements and incomplete accounting of scheduled updates. Compare
+the same panel, clocks and input bundle. Verify physical board identity
+separately; the serial log alone is insufficient.
 
-Manual IDF monitor captures can be inspected with the existing `compare_logs.py`
-CLI (see `python3 compare_logs.py --help`). For matrix acceptance, each saved log
-must cover one boot, its ELF fingerprint, the configuration and case markers,
-58 warm-up cases, all 58 measured cases with raw counters, the final summary and
-`measurement end`. The current matrix contract is protocol 30 and the adjacent
-`../main/bench_cases.inc` manifest. A monitor capture alone does **not** prove
-which complete image set was flashed, private board identity, restoration, or
-authorization to retain firmware. Supply trustworthy build and transaction
-records separately; do not fill those fields merely to make a log pass.
+For non-paced cases, `work_units` in the CSV and per-run JSON reports
+activity specific to each case. It is not a common score. For example,
+`P_QOI` counts published replacements, not just accepted submissions or
+grid repaints. A missing publication invalidates the case. Paced rows
+instead report `updates`, `skipped` and `commits`.
 
-## Validate and export saved evidence
+The FPS denominator is the actual measured microsecond interval. The CPU
+denominator is that interval times the number of cores. P95 uses nearest
+rank over **all N−1 consecutive successful commit intervals** in each
+application window. A late interval exceeds 1.5 target periods; skipped
+driver slots are counted separately. Neither measures optical refresh.
+Do not average paced cases together or combine them with stress-page FPS.
+Flag a 5% P95 increase or a 2 percentage point late-interval increase for
+review. Missed target rates and skipped updates are reasons to investigate,
+not matched-rate CPU wins. Use three or more independent boots per build.
 
-Run from this directory, using paths to your own retained evidence:
+Protocol 32 keeps `applications=v2` and the same 68 cases. It requires
+`cancel_timing=visual_end cadence=v1` at startup. Each of the 23 `bench: paced`
+records must be immediately followed by exactly one matching line, for example:
 
-```sh
-python3 -B -m unittest test_aggregate_matrix.py
-python3 -B aggregate_matrix.py \
-  --plan "$EVIDENCE/plan.json" \
-  --runs-dir "$EVIDENCE/runs" \
-  --output-dir "$OUTPUT/public"
+```text
+bench: cadence case=CACHED unchanged=27 p50_gap_us=16700 max_late_run=2 max_skip_run=0
 ```
 
-`--runs-dir` may be repeated for separate batches, and `--label` may be repeated
-to select a publication subset. `--parser-dir` defaults to this directory's
-`compare_logs.py`, which also uses the adjacent manifest and `vector_cases.py`.
-Both tools require an explicit output directory outside the tools source tree.
+The CSV and per-run JSON (`groups.A[].cases` and `groups.B[].cases`) retain
+actual wall FPS, commits, late counts and percentages. The cadence table in
+`compare_logs.py --pair board a.log b.log` and the repeat report shows
+per-group medians of the following per-run measurements:
 
-The evidence exporter writes `matrix.json`, `groups.csv`, `runs.csv`, `cases.csv`,
-`transitions.csv`, `startup-memory.csv`, and `failures.csv`. It exits zero only
-when every included group passes. Missing or failed repeats retain explicit
-reasons and are never filled with zero; valid individual repeats can remain
-visible while a group has no pooled result. Device identities, private paths,
-ports, dates, and arbitrary exception text are not copied into public output.
+- `slot_execution_pct` = 100 × `updates / (updates + skipped)`. A scheduled
+  update can run without causing a commit.
+- Only `CACHED`, `SCROLL`, `READER`, `CARDS` and `OPACITY` count updates where
+  all integer positions stayed fixed (`unchanged`). `position_changes` =
+  `updates - unchanged` must be positive. `commits_per_change_pct` =
+  100 × `commits / position_changes`. Values above 100% are retained and marked
+  (`commits_exceed_changes`, `*` in the table), not treated as efficiency gains.
+  Other paced cases log a zero placeholder for `unchanged`; their change
+  counts and ratios are unavailable. These counters do not verify pixel changes.
+- `p50_commit_gap_us` is the nearest-rank median. `p95_minus_p50_us` is the
+  difference between P95 and P50 in the same run. `max_late_run` counts the
+  longest sequence of late commit intervals. `max_skip_run` counts the longest
+  sequence of missed slots, including leading and trailing slots.
 
-FPS and repeat ranges use raw frame/time ratios. CPU pools raw all-core capacity,
-idle and explicit per-window idle adjustments, rather than averaging percentages.
-Firmware-rounded FPS / CPU remain separate fields. Active FPS uses render-path
-busy time and is distinct from wall FPS and CPU utilization. Transition P95 is a
-transition-completion statistic, not a per-frame latency percentile. Startup
-heap decreases and sampled case increases are distinct from ELF allocations and
-total or exact peak usage; linked external RAM may include XIP code / rodata.
-The saved JSON includes the full definitions. These detailed acquisition files
-are inputs to publication, rather than files to copy into the documentation site.
+For these five position cases, the repeat target check allows for repeated
+coordinates: it checks 95% of the target rate scaled by `position_changes /
+updates`. Skipped slots still trigger review. Different position counts across
+boots trigger a workload review, not a performance verdict. The report keeps
+the raw deltas and `--fail-on-review` exits 1. Older protocols omit cadence data.
 
-## Regenerate the measured bilingual pages
-
-The renderer requires the complete declared publication matrix and checks raw
-FPS / CPU arithmetic and repeat pooling again. Its default is the published
-12-profile set, including S31 QSPI; `--include-mosaico` is a compatible explicit
-alias. `--exclude-mosaico` selects the 11-profile set without S31 QSPI. It does not
-accept arbitrary partial tables as publication pages.
-
-Measured versions come from `measurement.json` beside the matrix. Use
-`--measurement PATH` only when that attachment is stored elsewhere. Its complete
-board/mode build set and app, ELF and configuration SHA-256 hashes must match the
-matrix before either language is written. GSP/GSPC versions, the IDF revision and
-versioned download paths follow this matched identity; there is no version-label
-override. This cross-check ties the attachments together, but does not recreate
-or independently attest their original firmware acquisition.
-
-To generate pages from your saved validated evidence, run from the repository root:
+Use `compare_repeats.py` for one board and one protocol 31 or 32 workload (full suite
+or soak). Retain the complete boot log through the first `measurement end`.
+Collect independent boots on the same device, alternating builds A and B.
+Keep the SDK, clocks, panel, workload and instrumentation fixed. Omit
+`--candidate` for an A/A noise check.
 
 ```sh
-python3 -B examples/performance/benchmark/tools/render_hardware_docs.py \
-  --matrix "$OUTPUT/public/matrix.json" \
-  --exclude-mosaico \
-  --output-dir "$OUTPUT/hardware-docs"
-diff -u docs/src/content/docs/guide/hardware-benchmark.md \
-  "$OUTPUT/hardware-docs/en/guide/hardware-benchmark.md"
-diff -u docs/src/content/docs/zh-cn/guide/hardware-benchmark.md \
-  "$OUTPUT/hardware-docs/zh-cn/guide/hardware-benchmark.md"
+python3 -B compare_repeats.py --baseline a1.log a2.log a3.log \
+  --candidate b1.log b2.log b3.log --json repeat.json > repeat.md
 ```
 
-The renderer writes `en/guide/hardware-benchmark.md` and
-`zh-cn/guide/hardware-benchmark.md` beneath the requested output directory. It
-also writes compact `cases.csv` and `resources.csv` under
-`assets/performance/gsp-VERSION-benchmark/`. Per-case FPS and CPU use pooled
-counters; min/max columns retain the two boot observations. Sampled heap
-increases retain the larger observation and are not exact allocation peaks.
-Resource columns use bytes and distinguish ELF allocation, startup increase
-and free memory after initialization. Copy only these two CSV files into the
-site's corresponding `docs/public/assets/performance/` directory.
+The tool reuses `compare_logs.py` validation and checks the logged configuration,
+boot identity within each build, case order, dwell and optional Presenter data.
+It rejects unequal group sizes and repeated sets of exact case counters,
+including CPU window timestamps. Formatting and extra diagnostics do not
+make a log independent. Two real boots can also produce identical counters.
+If this happens, keep both captures and their flash records, report the
+collision and repeat a full comparison block. Never edit a log to pass.
+The JSON retains log digests, per-run values and the recorded configuration.
+Keep separate records of board identity, firmware hashes and acquisition order.
 
-The renderer prepares and validates both languages and downloads before writing.
-`--outline` instead of
-`--matrix` writes visibly unpublished `hardware-benchmark.outline.md` files.
-Outlines need no measurement attachment and contain no measured version or
-download links. Generated publication links retain the documentation-relative
-asset layout, with the GSP version taken from the measurement attachment.
+For a continuous run, retain the boot log, one warm-up and all numbered
+laps. Stop after the last `bench: measurement end`, before the next case.
+This mode checks each lap, its sequence number, and the CPU timestamps
+across laps. The JSON separates time in case windows (`measured_us`) from
+the span including gaps and result pages (`span_us`). Count this as one
+boot when assessing repeatability.
 
-Keep `measurement.json`, the full matrix and acquisition records with the saved
-evidence. These tools do not independently attest source/compiler freeze or
-device transactions. Public downloads contain current results and resource
-costs; they do not include historical datasets, build inventories or frame traces.
+```sh
+python3 -B compare_repeats.py --continuous long-run.log --json laps.json > laps.md
+```
+
+For a separate row-count experiment, pass `--drawbuf-study` with both
+groups. Each group must keep its own configuration fixed. Only requested
+and resolved row counts may change across groups. Both startup logs must
+show different actual heights, the same buffer count and the same memory
+preference. Both builds may request automatic rows. A nonzero request
+must match the actual height. Keep these
+results separate from equal-configuration release comparisons.
+
+To compare one and two buffers with the same nominal pixel capacity, use
+`--drawbuf-split` instead. For example, use 16 rows × 2 buffers and 32 rows × 1.
+The tool requires matching total rows, memory preference and other settings,
+and verifies explicit requests against startup logs. The largest required
+allocation and worker stack can still change. Keep these measurements separate
+from release comparisons at identical settings.
+
+CPU time per submitted frame sums adjusted non-idle time across all cores
+and divides by the submitted frame count in each run. The summary shows
+the median across boots. This includes other system activity and can exceed
+wall time when cores run concurrently.
+
+For transitions, compare completed transitions and frames per completion
+alongside wall FPS and latency. The table sums transition frames and
+completions across runs before dividing. Each run contributes at most its
+last 16 completions to its latency window. The P95 comparison uses the
+median of per-run P95 values. Through protocol 31, `drag cancel` measures only
+release handling, **not** return animation duration. Samples without a visual
+frame still count toward that historical latency window. Protocol 32 measures
+release through the display backend's `gsp_transition_cancel` return, not
+physical scanout. It requires `no_visual=0` and `frames >= count`. Use
+`compare_logs.py --details` for transition comparisons.
+Fewer submitted frames can accompany a faster transition.
+Inspect a trace before classifying any frame as redundant.
+
+With at least three boots per build, review a median wall FPS decrease of 3%,
+all-core CPU increase of 2 percentage points, or a 5% increase in CPU time
+per submitted frame or transition P95. Check CPU time per frame for individual
+cases even if overall utilization is flat. A stalled pipeline can keep the
+cores busy while submitting fewer frames.
+A spread (maximum minus minimum) at or above the same threshold in either
+build triggers a noise warning. Relative changes and spreads use the A median.
+These are screening rules, not confidence intervals. With fewer boots the
+report is descriptive only. `--fail-on-review` exits 1 for insufficient repeats
+or review flags, including Presenter timeouts. Invalid evidence exits 2.
+
+Transition percentiles are not frame latency. Optional `present_metrics=on` records
+retain successful commit samples, buffer waits and scanout counters separately.
+Neither VSYNC supply misses nor submitted frames measure optical frame loss.
+Neither protocol 31 nor 32 has a per-case frame P99 or Flash measurement.
+

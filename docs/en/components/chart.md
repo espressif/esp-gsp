@@ -31,6 +31,77 @@ not that the LCD has already displayed the new series.
 
 If application code must read or update an object, give it a stable `name`. GSPC then generates the typed functions listed below.
 
+## Updating several readings together
+
+For a 20 Hz display, collect the measurements outside the render task. Use a
+single 50 ms GSP timer to read a ready sample without blocking and update both
+curves and any related bars. This keeps the updates together before rendering.
+Check each call. If a later call fails, earlier updates can still take effect.
+
+Separate calls from an application task can trigger several frames for one
+sample. At a FreeRTOS tick rate of 1 kHz or higher the ESP-IDF runtime can
+wait one tick for more commands after a lone chart update arrives. This can add
+latency to a single write. At 100 Hz one tick takes 10 ms, so this wait is
+disabled. A timer period is a scheduling target. Check the actual callback
+intervals and CPU load on the target display.
+
+<details>
+<summary>ESP-IDF example with two curves and one timer</summary>
+
+Pack the example scene below, include its generated API header and keep the
+chart scene active. The callback generates two demo readings in the range
+0–100. From one application task, initialize `sample_t state = {0};` and
+check `sample_start(ui, &state)`. The example maps a failed timer registration
+to `ESP_GSP_ERR_NO_MEM`. Check the configured timer capacity as well.
+
+```c
+typedef struct {
+    void *timer;
+    esp_gsp_err_t error;
+    int32_t x;
+    bool active;
+} sample_t;
+
+static void sample_tick(esp_gsp_handle_t ui, void *ctx)
+{
+    sample_t *s = ctx;
+    if (s->error != ESP_GSP_OK) return;
+    s->error = gsp_widget_chart_telemetry_temperature_append(ui, s->x);
+    if (s->error != ESP_GSP_OK) return;
+    s->error = gsp_widget_chart_telemetry_humidity_append(ui, 100 - s->x);
+    if (s->error == ESP_GSP_OK) s->x = (s->x + 1) % 101;
+}
+
+static inline esp_gsp_err_t sample_start(esp_gsp_handle_t ui, sample_t *s)
+{
+    if (s->active) return ESP_GSP_ERR_INVALID_STATE;
+    *s = (sample_t){ .error = ESP_GSP_OK };
+    s->timer = esp_gsp_timer_create(ui, 50, sample_tick, s);
+    s->active = s->timer != NULL;
+    return s->active ? ESP_GSP_OK : ESP_GSP_ERR_NO_MEM;
+}
+
+static inline esp_gsp_err_t sample_stop(esp_gsp_handle_t ui, sample_t *s)
+{
+    if (!s->active) return ESP_GSP_OK;
+    if (s->timer) {
+        esp_gsp_err_t err = esp_gsp_timer_delete(ui, s->timer);
+        if (err != ESP_GSP_OK) return err;
+        s->timer = NULL;
+    }
+    esp_gsp_err_t err = esp_gsp_flush(ui, 1000);
+    if (err == ESP_GSP_OK) s->active = false;
+    return err;
+}
+```
+
+Call `sample_stop(ui, &state)` from the application task while the runtime is
+still attached. If stopping fails, keep the state alive and retry. After a
+successful stop, read `state.error` for the first update error. Only then
+reuse or free the state. Never wait for a flush from the timer callback.
+
+</details>
+
 ## Example scene
 
 ```json

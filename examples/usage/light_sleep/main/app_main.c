@@ -96,6 +96,11 @@ void app_main(void)
 {
     esp_gsp_esp_lcd_config_t lcd = ESP_GSP_ESP_LCD_CONFIG_INIT();
     ESP_ERROR_CHECK(hw_lcd_init(&lcd.display));
+#if CONFIG_EXAMPLE_LCD_INTERFACE_ST77926
+    /* ST77926 transfers groups of four physical pixels in X. */
+    lcd.render_alignment.x_pixels = 4;
+    lcd.render_alignment.width_pixels = 4;
+#endif
     if (hw_touch_init(&lcd.touch) != ESP_OK) {
         lcd.touch = NULL;
         ESP_LOGW(TAG, "Touch unavailable, using the standby timer");

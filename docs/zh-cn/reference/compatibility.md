@@ -17,9 +17,9 @@ GSPC 0.10.0 增加了 ESP-GSP 1.9.0 使用的动态下拉框文案和可选控�
 
 | 项目 | 当前值 | 链接 |
 |---|---:|---|
-| ESP-GSP 组件 | `1.12.2` | [Component Registry](https://components.espressif.com/components/espressif/esp-gsp/versions/1.12.2/readme) |
-| ESP-GSP 模拟器 | `1.12.2` | [下载链接 (manifest)](https://dl.espressif.com/AE/gsp/sim/v1.12.2/manifest.json) |
-| 推荐 GSPC | `0.13.0` | [下载链接 (manifest)](https://dl.espressif.com/AE/gsp/gspc/v0.13.0/manifest.json) |
+| ESP-GSP 组件 | `1.13.0` | [Component Registry](https://components.espressif.com/components/espressif/esp-gsp/versions/1.13.0/readme) |
+| ESP-GSP 模拟器 | `1.13.0` | [下载链接 (manifest)](https://dl.espressif.com/AE/gsp/sim/v1.13.0/manifest.json) |
+| 推荐 GSPC | `0.14.0` | [下载链接 (manifest)](https://dl.espressif.com/AE/gsp/gspc/v0.14.0/manifest.json) |
 | GSB | `2.7 / 2.27` |  |
 | GRB | `1.4 / 1.10` |  |
 | GFB | `1.2 / 1.3` |  |
@@ -28,11 +28,11 @@ GSPC 0.10.0 增加了 ESP-GSP 1.9.0 使用的动态下拉框文案和可选控�
 | GSR | `1.0` |  |
 | GMD | `1.2 / 1.4` |  |
 | GSR 需求记录（契约 / 输出） | `2 / 3` |  |
-| 配置 Schema / ABI | `2 / 4` |  |
+| 配置 Schema / ABI | `2 / 5` |  |
 | GMD 运行时 ABI | `1.0` |  |
 | 模拟器 ABI | `1` |  |
 
-GSPC `0.13.0` 与 ESP-GSP／simulator `1.12.2` 配套使用，
+GSPC `0.14.0` 与 ESP-GSP／simulator `1.13.0` 配套使用，
 包括浏览器编译器和浏览器／WASI 模拟器后端。从其他配置 ABI 升级时，应更新工程的
 `.gspc_version`，并重新构建 GSPC、核心库、工程配置桥接层和调用者。同一应用不能
 混用不同配置 ABI 的预编译库。既有编译资源的兼容范围仍由下述二进制格式契约决定。
@@ -62,7 +62,7 @@ GSB `2.27` 支持让场景退出滑动目标顺序。请使用 GSPC 0.12.0 与 E
 `format_variants` 单独列出功能版本，读取端仍须支持对应的运行时能力。
 
 复现 1.6.0 应用时，继续使用 GSPC 0.7.0 与 simulator 1.6.0。使用本版场景功能时，
-用 GSPC 0.13.0 重新生成 Bundle，并配套使用 ESP-GSP／模拟器 1.12.2。
+用 GSPC 0.14.0 重新生成 Bundle，并配套使用 ESP-GSP／模拟器 1.13.0。
 升级说明见[组件变更记录](../../../CHANGELOG.md)。
 
 GSR 需求记录行区分 `gspc compatibility` 返回的基线与当前编译器生成的、包含内容
@@ -74,16 +74,16 @@ GSR 需求记录行区分 `gspc compatibility` 返回的基线与当前编译器
 都在相同 URL 的 `.sig` 后缀地址提供独立 Ed25519 签名。需要自动选择平台、校验签名
 和缓存文件时，建议使用下文的 `esp-gsp-tools`。
 
-| 平台 | GSPC `0.13.0` | 模拟器 `1.12.2` |
+| 平台 | GSPC `0.14.0` | 模拟器 `1.13.0` |
 |---|---|---|
-| Linux ARM64 | [gspc-0.13.0-linux-aarch64.tar.gz](https://dl.espressif.com/AE/gsp/gspc/v0.13.0/gspc-0.13.0-linux-aarch64.tar.gz) | [sim-1.12.2-linux-aarch64.tar.gz](https://dl.espressif.com/AE/gsp/sim/v1.12.2/sim-1.12.2-linux-aarch64.tar.gz) |
-| Linux x86_64 | [gspc-0.13.0-linux-x86_64.tar.gz](https://dl.espressif.com/AE/gsp/gspc/v0.13.0/gspc-0.13.0-linux-x86_64.tar.gz) | [sim-1.12.2-linux-x86_64.tar.gz](https://dl.espressif.com/AE/gsp/sim/v1.12.2/sim-1.12.2-linux-x86_64.tar.gz) |
-| Windows x86_64 | [gspc-0.13.0-windows-x86_64.zip](https://dl.espressif.com/AE/gsp/gspc/v0.13.0/gspc-0.13.0-windows-x86_64.zip) | [sim-1.12.2-windows-x86_64.zip](https://dl.espressif.com/AE/gsp/sim/v1.12.2/sim-1.12.2-windows-x86_64.zip) |
-| Windows ARM64 | [gspc-0.13.0-windows-aarch64.zip](https://dl.espressif.com/AE/gsp/gspc/v0.13.0/gspc-0.13.0-windows-aarch64.zip) | [sim-1.12.2-windows-aarch64.zip](https://dl.espressif.com/AE/gsp/sim/v1.12.2/sim-1.12.2-windows-aarch64.zip) |
-| macOS Universal 2 | [gspc-0.13.0-macos-universal2.tar.gz](https://dl.espressif.com/AE/gsp/gspc/v0.13.0/gspc-0.13.0-macos-universal2.tar.gz) | [sim-1.12.2-macos-universal2.tar.gz](https://dl.espressif.com/AE/gsp/sim/v1.12.2/sim-1.12.2-macos-universal2.tar.gz) |
+| Linux ARM64 | [gspc-0.14.0-linux-aarch64.tar.gz](https://dl.espressif.com/AE/gsp/gspc/v0.14.0/gspc-0.14.0-linux-aarch64.tar.gz) | [sim-1.13.0-linux-aarch64.tar.gz](https://dl.espressif.com/AE/gsp/sim/v1.13.0/sim-1.13.0-linux-aarch64.tar.gz) |
+| Linux x86_64 | [gspc-0.14.0-linux-x86_64.tar.gz](https://dl.espressif.com/AE/gsp/gspc/v0.14.0/gspc-0.14.0-linux-x86_64.tar.gz) | [sim-1.13.0-linux-x86_64.tar.gz](https://dl.espressif.com/AE/gsp/sim/v1.13.0/sim-1.13.0-linux-x86_64.tar.gz) |
+| Windows x86_64 | [gspc-0.14.0-windows-x86_64.zip](https://dl.espressif.com/AE/gsp/gspc/v0.14.0/gspc-0.14.0-windows-x86_64.zip) | [sim-1.13.0-windows-x86_64.zip](https://dl.espressif.com/AE/gsp/sim/v1.13.0/sim-1.13.0-windows-x86_64.zip) |
+| Windows ARM64 | [gspc-0.14.0-windows-aarch64.zip](https://dl.espressif.com/AE/gsp/gspc/v0.14.0/gspc-0.14.0-windows-aarch64.zip) | [sim-1.13.0-windows-aarch64.zip](https://dl.espressif.com/AE/gsp/sim/v1.13.0/sim-1.13.0-windows-aarch64.zip) |
+| macOS Universal 2 | [gspc-0.14.0-macos-universal2.tar.gz](https://dl.espressif.com/AE/gsp/gspc/v0.14.0/gspc-0.14.0-macos-universal2.tar.gz) | [sim-1.13.0-macos-universal2.tar.gz](https://dl.espressif.com/AE/gsp/sim/v1.13.0/sim-1.13.0-macos-universal2.tar.gz) |
 
 上表是当前推荐组合。安装 `esp-gsp-tools` 后可运行
-`python -m gsp.execute --version '<GSPC version>' gspc compatibility` 查看机器可读
+`python -m gsp.execute --version 0.14.0 gspc compatibility` 查看机器可读
 能力及构建 commit。CMake 默认读取组件的 `.gspc_version`；IDF 工程根目录下的同名文件
 优先级更高，`GSPC_EXECUTABLE` 保留为手动覆盖方式。关闭 JPEG 时，CMake 还会检查
 编译器是否声明 `jpeg_disable_constraint` 能力。版本字符串或二进制格式匹配不代表支持
@@ -95,15 +95,29 @@ Registry 组件中的每个预编译库都带有 `prebuilt/<variant>/build-info.
 
 ## 工具命令
 
-控件指南使用 `gspc` 和 `gsp_sim_host` 命令。PATH 中已有兼容可执行文件时可直接使用；
-否则在 POSIX shell 中复制执行一次下列配置，函数会为当前终端选择上表配套版本：
+控件指南使用 `gspc` 和 `gsp_sim_host` 命令。PATH 中已有配套工具时可直接使用。
+在 POSIX shell 中，若未启用 ESP-IDF 或其他 Python 环境，可先用 Python 3.10+ 运行
+`python3 -m venv .venv && . .venv/bin/activate`。再执行以下命令，为当前终端选择上表中的版本。
+
+设置后用 `gspc --version` 和 `gsp_sim_host --version` 核对实际版本。
+在 `esp-gsp-tools` 0.1.2 中，`GSPC_EXECUTABLE` 和 `GSP_SIM_EXECUTABLE`
+优先于 `--version`，请先清除指向旧工具的环境变量，再使用下列函数。
+管理器不会搜索 `GSP_TOOLS_DIR`，离线工具请直接按路径运行。
 
 ```sh
 python -m pip install -U esp-gsp-tools
-gspc() { python -m gsp.execute --version 0.13.0 gspc "$@"; }
-gsp_sim_host() { python -m gsp.execute --version 1.12.2 sim "$@"; }
+gspc() { python -m gsp.execute --version 0.14.0 gspc "$@"; }
+gsp_sim_host() { python -m gsp.execute --version 1.13.0 sim "$@"; }
 ```
 
-其他 shell 可使用 `python -m gsp.execute --version VERSION gspc` 或
-`python -m gsp.execute --version VERSION sim`，将 VERSION 替换为上表对应版本。
-复现已有应用时，应保留该工程明确指定的版本覆盖。
+在 PowerShell 中执行以下命令，为当前终端设置同名函数。已有工程请保留原有的版本固定值。
+含空格的路径请加引号。多行 Shell 命令请去掉行尾反斜杠，合并为一行执行。
+手动解压的模拟器请直接指定完整路径，例如 `& "C:/ESP Tools/sim.exe" --capabilities`。
+
+```powershell
+python -m pip install -U esp-gsp-tools
+function gspc { python -m gsp.execute --version 0.14.0 gspc @args }
+function gsp_sim_host { python -m gsp.execute --version 1.13.0 sim @args }
+gspc compatibility
+gsp_sim_host --capabilities
+```

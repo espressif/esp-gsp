@@ -38,13 +38,23 @@ idf.py set-target esp32c3 build
 
 ## PC preview
 
-Install the matching `esp-gsp-tools` package, then run from the component root:
+Install `esp-gsp-tools` in your ESP-IDF environment before configuring the
+example. Once the dependencies are installed, preview **your copy** from the
+extracted example directory.
 
 ```sh
-python3 tools/sim_bridge/run.py --project examples/scenarios/thermostat/pc
+python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py --project pc
 ```
 
+
 The PC backend shares the application controller with the device.
+
+The firmware's **Thermostat readout** setting defaults to **Whole number**.
+**Independent digits** updates only the labels whose digits change.
+**Rolling digits** also animates those digits in their clipping windows for
+120 ms. Fast turns update the changed digits immediately. Rolling resumes
+after three quiet navigation polls (about 100–150 ms). Both alternate modes
+are experimental. Measure the whole page, including the dial redraw.
 
 
 Artwork sources are listed in [assets](scenes/assets/README.md).

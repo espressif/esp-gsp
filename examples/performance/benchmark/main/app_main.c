@@ -12,10 +12,12 @@
  * rendered fps sampled from the engine frame counter, and separate
  * wall-time and active-engine aggregates at the end of every cycle. */
 
+#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "esp_display_present.h"
 #include "esp_gsp_esp_lcd.h"
 #include "esp_gsp_debug.h"
 #include "esp_heap_caps.h"
@@ -34,10 +36,10 @@
 #include "bundle_gsp.h"
 #include "esp_gsp_deployable.h"
 #include "bench_motion.h"
-#include "bench_present_modes.h"
 #include "bench_workload.h"
 #include "bench_cpu.h"
 #include "bench_mosaico_power.h"
+#include "bench_apps.h"
 
 /* Must match the generated bundle and the CMake option GSP_BENCH_RGB888
  * (default OFF). A mismatched default would init an RGB888 panel against an
@@ -46,7 +48,7 @@
 #define GSP_BENCH_RGB888 0
 #endif
 
-#define BENCH_PROTOCOL_VERSION 30U
+#define BENCH_PROTOCOL_VERSION 32U
 #define BENCH_RESULT_ROWS ((BENCH_W >= 600 || BENCH_H >= 600) ? 6U : 3U)
 #define BENCH_RESULT_PAGE_MS 3000U
 #define BENCH_PRESSURE_PERIOD_MS 1U
@@ -60,8 +62,10 @@
 #define BENCH_STRESS_TARGET_HZ 250.0
 #define BENCH_TRANSITION_SAMPLE_CAPACITY 16U
 #define BENCH_KEYBOARD_TEXT_CAPACITY 256U
-/* Keep long-text coverage on the cache-free C3 under full repaint pressure. */
-#ifdef CONFIG_IDF_TARGET_ESP32C3
+/* Keep long-text coverage under full repaint pressure. */
+#if CONFIG_IDF_TARGET_ESP32C61
+#define BENCH_COMPOSITE_TAB_MS 20000U
+#elif CONFIG_IDF_TARGET_ESP32C3
 #define BENCH_COMPOSITE_TAB_MS 15000U
 #else
 #define BENCH_COMPOSITE_TAB_MS 12000U
@@ -83,13 +87,11 @@
 #endif
 
 /* The JSON selected by CMake defines the logical panel size. */
-#if GSP_BENCH_BOARD_C5_CO5300
-#define BENCH_W 466
-#define BENCH_H 466
-#elif GSP_BENCH_BOARD_P4_EYE_SPI
-#define BENCH_W 240
-#define BENCH_H 240
-#elif GSP_BENCH_BOARD_S31_GC9503 || GSP_BENCH_BOARD_S31_MOSAICO || CONFIG_EXAMPLE_LCD_INTERFACE_QSPI_CO5300
+#if CONFIG_EXAMPLE_LCD_INTERFACE_ST77926 || GSP_BENCH_BOARD_C5_CO5300 || GSP_BENCH_BOARD_C5_BADGE || \
+    GSP_BENCH_BOARD_P4_EYE_SPI || GSP_BENCH_BOARD_S31_GC9503 || GSP_BENCH_BOARD_S31_MOSAICO
+#define BENCH_W HW_LCD_H_RES
+#define BENCH_H HW_LCD_V_RES
+#elif CONFIG_EXAMPLE_LCD_INTERFACE_QSPI_CO5300
 #define BENCH_W 480
 #define BENCH_H 480
 #elif CONFIG_EXAMPLE_LCD_INTERFACE_MIPI_DSI
@@ -113,6 +115,9 @@
 #define BENCH_W 360
 #define BENCH_H 360
 #endif
+
+_Static_assert(GSP_BENCH_DRAWBUF_LINES <= BENCH_H, "GSP_BENCH_DRAWBUF_LINES exceeds the display height");
+#define BENCH_CANCEL_DISTANCE_PX (BENCH_W / 8U)
 
 /* Sentinel binds for scene-transition workloads (no page layer). */
 #define BENCH_PAGE_TRANSITION_LEFT  0xFFFFU
@@ -159,11 +164,19 @@ typedef struct {
     uint32_t transition_frames;
     uint64_t transition_total_us;
     uint64_t transition_max_us;
-    uint64_t transition_samples[BENCH_TRANSITION_SAMPLE_CAPACITY];
+    uint8_t paced; /* one-based application index, zero for stress and transitions */
+    bool invalid;
     uint8_t transition_sample_count;
 } bench_page_t;
 
+/* Transition percentiles are emitted before advancing to the next case. */
+static uint64_t s_transition_samples[BENCH_TRANSITION_SAMPLE_CAPACITY];
+static bool s_warmed_up;
 static bench_page_t s_pages[] = {
+#define RETIRED(...)
+#define APP(id_, title_, rate_, lv_, ew_) \
+    { .id = #id_, .name = title_, .category = "paced", .bind = GSP_BENCH_BIND_LAB_##id_, \
+      .dwell_ms = 3000U, .paced = CASE_##id_ + 1 },
 #define BENCH_CASE(id_, bind_, name_, category_, dwell_) \
     { .id = #id_, .name = (name_), .category = (category_), \
       .bind = (bind_), .dwell_ms = (dwell_) },
@@ -172,6 +185,21 @@ static bench_page_t s_pages[] = {
 };
 #define BENCH_PAGE_COUNT (sizeof(s_pages) / sizeof(s_pages[0]))
 
+#ifdef GSP_BENCH_SHOWCASE
+enum {
+#define RETIRED(...)
+#define APP(id_, title_, rate_, lv_, ew_) PAGE_##id_,
+#define BENCH_CASE(id_, bind_, name_, category_, dwell_) PAGE_##id_,
+#include "bench_cases.inc"
+#undef BENCH_CASE
+};
+static const uint8_t s_showcase[] = {
+    PAGE_P_VECTOR_EYES, PAGE_P_CLOCK, PAGE_P_VECTOR_MORPH,
+    PAGE_P_MESSAGES, PAGE_P_MOTION, PAGE_P_EFFECTS,
+};
+static size_t s_showcase_index;
+#endif
+
 static uint8_t s_page;
 static uint8_t s_run_first;
 static uint8_t s_run_last = BENCH_PAGE_COUNT - 1U;
@@ -179,6 +207,7 @@ static uint32_t s_run_dwell_override_ms;
 static bool s_results_active;
 static uint8_t s_result_page;
 static int64_t s_results_until_us;
+static char s_lap_summary[64];
 static uint32_t s_dropdown_step;
 static uint32_t s_dropdown_selections;
 static uint32_t s_dropdown_errors;
@@ -186,6 +215,27 @@ static int64_t s_dropdown_ready_us;
 static bool s_scale_dynamic_decode = true;
 static int64_t s_page_start_us;
 static bench_cpu_snapshot_t s_page_start_cpu;
+
+#ifdef GSP_BENCH_PRESENT_METRICS
+/* Observe the single GSP-owned presenter without changing its buffer policy. */
+static esp_display_presenter_t *s_presenter;
+static esp_display_presenter_metrics_t s_page_start_present;
+
+esp_err_t __real_esp_display_presenter_create(const esp_display_presenter_config_t *config,
+        esp_display_presenter_t **out);
+
+esp_err_t __wrap_esp_display_presenter_create(const esp_display_presenter_config_t *config,
+        esp_display_presenter_t **out)
+{
+    esp_err_t err = __real_esp_display_presenter_create(config, out);
+    if (err == ESP_OK) {
+        s_presenter = *out;
+        ESP_ERROR_CHECK(esp_display_presenter_reset_metrics(s_presenter));
+    }
+    return err;
+}
+#endif
+
 static int64_t s_next_tween_us;
 static bool s_page_preparing;
 static esp_gsp_property_stats_t s_page_start_properties;
@@ -239,6 +289,9 @@ static uint32_t s_pressure_rejected;
 static uint32_t s_pressure_errors;
 static esp_gsp_region_stats_t s_page_region_start;
 static uint32_t s_component_commands;
+static uint32_t s_render_failures;
+static uint32_t s_media_start;
+static uint32_t s_canvas_draws;
 static uint32_t s_component_errors;
 static uint32_t s_clock_updates;
 static uint32_t s_clock_commands;
@@ -270,9 +323,6 @@ static bool s_flow_ready;
 static uint32_t s_flow_completed;
 static uint32_t s_flow_seen;
 static int64_t s_flow_next_us;
-static uint32_t s_text_frame;
-static uint32_t s_scroll_offset;
-static int32_t s_rect_load;
 static bench_workload_t s_bench_workload;
 static bool s_transition_alt;
 static bool s_drag_left = true;
@@ -291,12 +341,18 @@ static uint32_t benchmark_page_dwell_ms(uint8_t page)
 
 static esp_err_t benchmark_configure_run(void)
 {
+#ifdef GSP_BENCH_SHOWCASE
+    s_run_first = s_showcase[0];
+    s_run_dwell_override_ms = 8000U;
+    printf("bench: run mode=showcase (unscored)\n");
+    return ESP_OK;
+#endif
     if (GSP_BENCH_SOAK_CASE[0] == '\0') {
         printf("bench: run mode=full cases=%u\n", (unsigned)BENCH_PAGE_COUNT);
         return ESP_OK;
     }
     for (uint8_t index = 0; index < BENCH_PAGE_COUNT; ++index) {
-        if (strcmp(GSP_BENCH_SOAK_CASE, s_pages[index].id) == 0) {
+        if (!s_pages[index].paced && strcmp(GSP_BENCH_SOAK_CASE, s_pages[index].id) == 0) {
             s_run_first = index;
             s_run_last = index;
             s_run_dwell_override_ms = GSP_BENCH_SOAK_DWELL_MS;
@@ -316,18 +372,13 @@ typedef struct {
     bool active;
     uint8_t page;
     uint16_t expected_scene;
+    esp_gsp_handle_t ui;
     int64_t start_us;
     uint32_t start_frames;
 } bench_transition_measure_t;
 
 static bench_transition_measure_t s_transition_measure;
 
-static const char *const s_scroll_pool[] = {
-    "alpha service ready", "beta channel 42 ok", "gamma load 61%",
-    "delta rssi -48 dBm", "epsilon queue empty", "zeta sync done",
-    "eta uplink active", "theta temp 36.2C", "iota fan 1200rpm",
-    "kappa io idle", "lambda buf 12/32", "mu retry count 0",
-};
 /* Runtime color APIs take profile-native values. Keep one semantic RGB888
  * color beside its quantized RGB565 representation so both benchmark builds
  * exercise the same visual scene without render-loop conversion. */
@@ -378,6 +429,40 @@ static size_t make_solid_qoi(uint8_t *out, uint16_t width,
 
 static uint32_t s_dynamic_qoi_accepted;
 static uint32_t s_dynamic_qoi_errors;
+static atomic_bool s_qoi_pending;
+static atomic_uint s_qoi_published;
+
+static void qoi_complete(esp_gsp_handle_t ui, uint16_t bind, gsp_err_t status, void *ctx)
+{
+    (void)ui;
+    (void)bind;
+    (void)ctx;
+    if (status == GSP_OK) {
+        atomic_fetch_add(&s_qoi_published, 1);
+    }
+    atomic_store(&s_qoi_pending, false);
+}
+
+static void drive_qoi(esp_gsp_handle_t ui, int64_t elapsed_us, uint32_t dwell_ms)
+{
+    /* A newer generation cancels a pending decode. Keep the tile sweep
+     * independent, but never replace a request before its completion. */
+    if (elapsed_us >= (int64_t)dwell_ms * 1000 || atomic_load(&s_qoi_pending)) {
+        return;
+    }
+    static uint8_t data[512];
+    bool blue = (s_dynamic_qoi_accepted & 1U) != 0;
+    size_t size = make_solid_qoi(data, 80, 60, blue ? 20 : 230, 40, blue ? 230 : 20);
+    const esp_gsp_image_options_t options = {.on_complete = qoi_complete};
+    atomic_store(&s_qoi_pending, true); /* Completion can also be synchronous. */
+    if (esp_gsp_set_image_ex(ui, GSP_BIND_DYN0, data, size, &options) == ESP_GSP_OK) {
+        ++s_dynamic_qoi_accepted;
+    } else {
+        atomic_store(&s_qoi_pending, false);
+        ++s_dynamic_qoi_errors;
+    }
+}
+
 static uint32_t s_image_scale_updates;
 static uint32_t s_image_scale_commands;
 static uint32_t s_image_scale_errors;
@@ -454,8 +539,8 @@ static void transition_record(esp_gsp_handle_t ui, uint8_t page,
     if (elapsed_us > result->transition_max_us) {
         result->transition_max_us = elapsed_us;
     }
-    result->transition_samples[(result->transition_count - 1U) %
-                               BENCH_TRANSITION_SAMPLE_CAPACITY] = elapsed_us;
+    s_transition_samples[(result->transition_count - 1U) %
+                         BENCH_TRANSITION_SAMPLE_CAPACITY] = elapsed_us;
     if (result->transition_sample_count < BENCH_TRANSITION_SAMPLE_CAPACITY) {
         ++result->transition_sample_count;
     }
@@ -472,6 +557,7 @@ static bool transition_measure_begin(esp_gsp_handle_t ui,
         .active = true,
         .page = s_page,
         .expected_scene = expected_scene,
+        .ui = ui,
         .start_us = esp_timer_get_time(),
         .start_frames = esp_gsp_frame_count(ui),
     };
@@ -485,6 +571,27 @@ static void transition_measure_abort(void)
         ++s_pages[s_transition_measure.page].transition_errors;
     }
     s_transition_measure.active = false;
+}
+
+/* Cancellation does not change scenes. The LCD adapter calls cancel after
+ * the return animation reaches its origin. Observe that boundary on the
+ * render task, without exposing the transition layout or timing panel scanout. */
+struct gsp_transition;
+gsp_err_t __real_gsp_transition_cancel(struct gsp_transition *transition);
+
+gsp_err_t __wrap_gsp_transition_cancel(struct gsp_transition *transition)
+{
+    gsp_err_t ret = __real_gsp_transition_cancel(transition);
+    bench_transition_measure_t *sample = &s_transition_measure;
+    if (sample->active && s_pages[sample->page].bind == BENCH_PAGE_DRAG_CANCEL) {
+        if (ret != GSP_OK || esp_gsp_frame_count(sample->ui) == sample->start_frames) {
+            transition_measure_abort();
+        } else {
+            transition_record(sample->ui, sample->page, sample->start_us, sample->start_frames);
+            sample->active = false;
+        }
+    }
+    return ret;
 }
 
 static void benchmark_event(esp_gsp_handle_t ui,
@@ -511,7 +618,8 @@ static void benchmark_event(esp_gsp_handle_t ui,
                (unsigned long)s_drawer_tick, (unsigned long)s_wheel_tick);
         return;
     }
-    if (event->scene_id != s_transition_measure.expected_scene) {
+    if (s_pages[s_transition_measure.page].bind == BENCH_PAGE_DRAG_CANCEL ||
+            event->scene_id != s_transition_measure.expected_scene) {
         transition_measure_abort();
         return;
     }
@@ -526,7 +634,7 @@ static uint64_t transition_percentile(const bench_page_t *page,
 {
     uint64_t samples[BENCH_TRANSITION_SAMPLE_CAPACITY];
     size_t count = page->transition_sample_count;
-    memcpy(samples, page->transition_samples,
+    memcpy(samples, s_transition_samples,
            count * sizeof(samples[0]));
     for (size_t index = 1; index < count; ++index) {
         uint64_t value = samples[index];
@@ -718,6 +826,7 @@ static void canvas_stream_draw(const esp_gsp_canvas_surface_t *surface,
                                void *user_ctx)
 {
     (void)user_ctx;
+    ++s_canvas_draws;
     size_t row_bytes = (size_t)surface->width *
                        (surface->pixel_format == ESP_GSP_CANVAS_PIXEL_RGB888 ?
                         3U : 2U);
@@ -772,12 +881,15 @@ static void canvas_stream_tick(esp_gsp_handle_t ui)
     s_canvas_phase = phase;
     s_canvas_band_y = band_y;
     if (esp_gsp_canvas_invalidate_dirty(ui, GSP_BIND_CV0, dirty) != ESP_OK) {
+        ++s_component_errors;
         return;
     }
     s_canvas_last_y = band_y;
-    ++s_canvas_measured_frames;
-    s_canvas_measured_dirty_pixels +=
-        (uint64_t)(dirty.x2 - dirty.x1) * (dirty.y2 - dirty.y1);
+    if (!s_page_preparing) {
+        ++s_canvas_measured_frames;
+        s_canvas_measured_dirty_pixels +=
+            (uint64_t)(dirty.x2 - dirty.x1) * (dirty.y2 - dirty.y1);
+    }
 }
 
 static void canvas_stream_open(esp_gsp_handle_t ui)
@@ -836,9 +948,6 @@ static void activate_page(esp_gsp_handle_t ui, uint8_t page)
     s_pressure_accepted = 0;
     s_pressure_rejected = 0;
     s_pressure_errors = 0;
-    s_text_frame = 0;
-    s_scroll_offset = 0;
-    s_rect_load = 0;
     s_transition_alt = false;
     s_component_commands = 0;
     s_component_errors = 0;
@@ -893,7 +1002,7 @@ static void activate_page(esp_gsp_handle_t ui, uint8_t page)
         printf("bench: drag_fade black_point=%u%%\n",
                BENCH_DRAG_FADE_BLACK_POINT_PERCENT);
     } else if (s_pages[page].bind == BENCH_PAGE_DRAG_CANCEL) {
-        printf("bench: drag_cancel distance=20%% expected=return-to-source\n");
+        printf("bench: drag_cancel distance_px=%u expected=return-to-source\n", (unsigned)BENCH_CANCEL_DISTANCE_PX);
     }
 #if BENCH_ENABLE_DRAWER
     if (s_pages[page].bind == GSP_BIND_P_DRAWER) {
@@ -1017,14 +1126,9 @@ static void activate_page(esp_gsp_handle_t ui, uint8_t page)
         }
     }
     if (s_pages[page].bind == GSP_BIND_P_COMPOSITES) {
-        /* Establish a known hidden baseline before the workload starts,
-         * retrying from drive_fx if the command queue is temporarily full. */
+        /* Reset the actual PageFlow as well as the workload clock. */
         s_modal_cleanup_pending = true;
-        (void)esp_gsp_set_text(ui, GSP_BIND_KT0, "");
-        (void)esp_gsp_set_cursor(ui, GSP_BIND_KT0);
-        if (esp_gsp_keyboard_attach_ex(
-                    ui, GSP_ACT_ID_BENCH_KEYBOARD_KEY, GSP_BIND_KT0,
-                    BENCH_KEYBOARD_TEXT_CAPACITY - 1U) != ESP_GSP_OK) {
+        if (esp_gsp_page_flow_set_page(ui, GSP_OBJ_KEY_BENCH_TABS, 0, false) != ESP_GSP_OK) {
             ++s_component_errors;
         }
     }
@@ -1043,6 +1147,7 @@ static void activate_page(esp_gsp_handle_t ui, uint8_t page)
         }
     }
     if (s_pages[page].bind == GSP_BIND_P_MESSAGES) {
+        s_message_errors = 0;
         s_message_first = 8;
         s_message_count = 32;
         s_message_clock = (bench_message_clock_t) {
@@ -1099,6 +1204,22 @@ static void activate_page(esp_gsp_handle_t ui, uint8_t page)
             }
         }
     }
+    /* Change static captions before opening the measurement window. */
+    bool header = !benchmark_transition_page(s_pages[page].bind) &&
+                  s_pages[page].bind != GSP_BIND_P_MESSAGES && s_pages[page].bind != GSP_BIND_P_STORM;
+    ESP_ERROR_CHECK(esp_gsp_set_visible(ui, GSP_BIND_APP_HUD, header));
+    ESP_ERROR_CHECK(esp_gsp_set_visible(ui, GSP_BIND_APP_FOOTER, s_pages[page].paced != 0));
+    if (header) {
+        char progress[20];
+        snprintf(progress, sizeof(progress), "%02u/%u", page + 1U, (unsigned)BENCH_PAGE_COUNT);
+        ESP_ERROR_CHECK(esp_gsp_set_text(ui, GSP_BIND_APP_TITLE, s_pages[page].name));
+        ESP_ERROR_CHECK(esp_gsp_set_text(ui, GSP_BIND_APP_INDEX, progress));
+        ESP_ERROR_CHECK(esp_gsp_set_value(ui, GSP_BIND_APP_STEP, page + 1U));
+    }
+    s_pages[page].invalid = false;
+    if (s_pages[page].paced) {
+        bench_apps_enter(ui, s_pages[page].paced - 1, BENCH_W, BENCH_H, s_warmed_up);
+    }
     printf("bench: page %s\n", s_pages[page].name);
     printf("bench: case id=%s category=%s dwell_ms=%lu\n",
            s_pages[page].id, s_pages[page].category,
@@ -1108,10 +1229,15 @@ static void activate_page(esp_gsp_handle_t ui, uint8_t page)
 
 static void start_page_measurement(esp_gsp_handle_t ui)
 {
-    s_page_preparing = false;
-    s_page_start_cpu = bench_cpu_snapshot();
-    s_page_start_us = (int64_t)s_page_start_cpu.total_us;
-    s_next_tween_us = s_page_start_us + 1000000;
+    if (s_pages[s_page].bind == GSP_BIND_P_COMPOSITES) {
+        uint16_t tab;
+        int32_t offset;
+        if (esp_gsp_page_flow_get_page(ui, GSP_OBJ_KEY_BENCH_TABS, &tab) != ESP_GSP_OK ||
+                esp_gsp_page_flow_get_offset(ui, GSP_OBJ_KEY_BENCH_TABS, &offset) != ESP_GSP_OK ||
+                tab != 0 || offset != 0) {
+            ++s_component_errors;
+        }
+    }
     memset(&s_page_start_properties, 0, sizeof(s_page_start_properties));
     if (s_ui_timing_available) {
         ESP_ERROR_CHECK(esp_gsp_property_stats(ui, &s_page_start_properties,
@@ -1137,12 +1263,30 @@ static void start_page_measurement(esp_gsp_handle_t ui)
                              MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     s_page_internal_min = s_page_internal_start;
     s_page_psram_min = s_page_psram_start;
+    /* No render can interleave inside this render-task callback. Keep the
+     * heap walks and diagnostic setup outside the CPU/FPS interval. */
+#ifdef GSP_BENCH_PRESENT_METRICS
+    ESP_ERROR_CHECK(esp_display_presenter_get_metrics(s_presenter, &s_page_start_present));
+#endif
+    if (s_pages[s_page].paced) {
+        bench_apps_start(ui);
+    }
+    s_page_start_cpu = bench_cpu_snapshot();
+    s_page_start_us = (int64_t)s_page_start_cpu.total_us;
+    s_next_tween_us = s_page_start_us + 1000000;
+    s_page_preparing = false;
+    if (s_pages[s_page].paced) {
+        return;
+    }
     /* Explicit endpoints replace any tween left by an earlier lap. */
     bench_workload_drive_tweens(ui, &s_bench_workload);
 }
 
 static void deactivate_page(esp_gsp_handle_t ui)
 {
+    if (s_visibility_initialized && s_pages[s_page].paced) {
+        bench_apps_leave(ui);
+    }
     uint16_t leaving = s_pages[s_page].bind;
     if (benchmark_transition_page(leaving)) {
         return;
@@ -1223,8 +1367,7 @@ static void show_page(esp_gsp_handle_t ui, uint8_t page)
 
 static void print_summary(esp_gsp_handle_t ui)
 {
-    float legacy_weighted = 0;
-    uint32_t total_ms = 0;
+    bool invalid = false;
     uint64_t total_frames = 0;
     uint64_t total_busy_us = 0;
     uint64_t total_wall_us = 0;
@@ -1245,21 +1388,22 @@ static void print_summary(esp_gsp_handle_t ui)
                (double)s_pages[index].service_us,
                (double)s_pages[index].commands_s,
                (unsigned long)(dwell_ms / 1000U));
-        legacy_weighted += s_pages[index].busy_fps *
-                           (float)dwell_ms;
-        total_ms += dwell_ms;
+        invalid |= s_pages[index].invalid || !s_pages[index].frames;
         total_frames += s_pages[index].frames;
         total_busy_us += s_pages[index].busy_us;
         total_wall_us += s_pages[index].elapsed_us;
         total_ui_step_us += s_pages[index].ui_step_us;
         bench_cpu_accumulate(&total_cpu, &s_pages[index].cpu);
     }
-    printf("bench: aggregate wall throughput %.1f fps"
-           " (observed)\n",
-           total_wall_us != 0
-           ? (double)total_frames * 1000000.0 /
-           (double)total_wall_us
-           : 0.0);
+    double wall_fps = total_wall_us ? (double)total_frames * 1e6 / total_wall_us : 0;
+    int cpu_bp = bench_cpu_busy_bp(&total_cpu);
+    if (cpu_bp < 0 || invalid) {
+        snprintf(s_lap_summary, sizeof(s_lap_summary), "INVALID SAMPLE");
+    } else {
+        snprintf(s_lap_summary, sizeof(s_lap_summary), "CPU %.1f%%", cpu_bp / 100.0);
+    }
+    /* Observations for raw-counter reconciliation only, not a score. */
+    printf("bench: aggregate wall throughput %.1f fps (observed)\n", wall_fps);
     printf("bench: aggregate active throughput %.1f fps"
            " (render-path busy time; excludes service and idle)\n",
            total_busy_us != 0
@@ -1277,11 +1421,6 @@ static void print_summary(esp_gsp_handle_t ui)
     printf("bench: aggregate ui step_us=%llu\n",
            (unsigned long long)total_ui_step_us);
     bench_cpu_print(NULL, &total_cpu);
-    printf("bench: legacy dwell-weighted busy score %.1f fps"
-           "\n",
-           total_ms != 0
-           ? (double)(legacy_weighted / (float)total_ms)
-           : 0.0);
     esp_gsp_region_stats_t regions;
     esp_gsp_region_stats(ui, &regions);
 #define BENCH_DELTA(field_) \
@@ -1470,6 +1609,8 @@ static bool results_step(esp_gsp_handle_t ui)
                 ESP_ERROR_CHECK(esp_gsp_set_visible(ui, s_pages[index].bind, false));
             }
         }
+        ESP_ERROR_CHECK(esp_gsp_set_visible(ui, GSP_BIND_APP_HUD, false));
+        ESP_ERROR_CHECK(esp_gsp_set_visible(ui, GSP_BIND_APP_FOOTER, false));
         ESP_ERROR_CHECK(esp_gsp_set_visible(ui, GSP_BIND_TRANSITION_STAGE, false));
     }
     if (s_results_until_us != 0 && now_us < s_results_until_us) {
@@ -1500,21 +1641,29 @@ static bool results_step(esp_gsp_handle_t ui)
         GSP_BIND_RESULT_FPS3, GSP_BIND_RESULT_FPS4, GSP_BIND_RESULT_FPS5,
     };
     char text[64];
-    snprintf(text, sizeof(text), "%s / RESULTS %u OF %u",
-             GSP_BENCH_FULL_REPAINT ? "FULL" : "NATIVE",
+    snprintf(text, sizeof(text), "%.46s %u/%u", s_lap_summary,
              s_result_page + 1U, (count + BENCH_RESULT_ROWS - 1U) / BENCH_RESULT_ROWS);
     ESP_ERROR_CHECK(esp_gsp_set_text(ui, GSP_BIND_RESULT_TITLE, text));
     for (uint8_t row = 0; row < BENCH_RESULT_ROWS; ++row) {
         bool valid = offset + row < count;
         const bench_page_t *result = valid ? &s_pages[s_run_first + offset + row] : NULL;
-        ESP_ERROR_CHECK(esp_gsp_set_text(ui, names[row], valid ? result->name : ""));
+        int bp = valid && !result->invalid ? bench_cpu_busy_bp(&result->cpu) : -1;
         text[0] = '\0';
         if (valid) {
+            if (bp >= 0 && result->frames) {
+                snprintf(text, sizeof(text), "%s  CPU %.1f%%", result->name, bp / 100.0);
+            } else {
+                snprintf(text, sizeof(text), "%s   N/A", result->name);
+            }
+        }
+        ESP_ERROR_CHECK(esp_gsp_set_text(ui, names[row], text));
+        text[0] = '\0';
+        if (bp >= 0 && result->frames) {
             snprintf(text, sizeof(text), "%.1f", (double)result->wall_fps);
         }
         ESP_ERROR_CHECK(esp_gsp_set_text(ui, fps[row], text));
         text[0] = '\0';
-        if (valid) {
+        if (bp >= 0 && result->frames) {
             snprintf(text, sizeof(text), "R %.1f ms\nS %.1f ms", (double)result->render_ms,
                      (double)result->submit_ms);
         }
@@ -1536,6 +1685,117 @@ static uint8_t capacity_objects(uint16_t bind)
     }
 }
 
+/* Count the targeted work, never pressure requests or a setup repaint.
+ * These units are case-specific evidence, not comparable throughput. */
+static uint32_t animation_patches(esp_gsp_handle_t ui)
+{
+    esp_gsp_media_stats_t media;
+    esp_gsp_media_stats(ui, &media);
+    return media.animation_patches;
+}
+
+static bool verify_work(esp_gsp_handle_t ui, const bench_page_t *page)
+{
+    uint32_t failures;
+    esp_gsp_render_error_stats(ui, &failures, NULL);
+    uint32_t errors = failures - s_render_failures + s_component_errors;
+    uint32_t units = 0;
+    uint16_t bind = page->bind;
+    int vector = bench_workload_vector_index(bind);
+    if (benchmark_transition_page(bind)) {
+        units = page->transition_count;
+        errors += page->transition_errors;
+    } else if (vector >= 0) {
+        units = s_bench_workload.vectors[vector].updates;
+        errors += s_bench_workload.vectors[vector].errors;
+    } else if (capacity_objects(bind)) {
+        units = s_component_commands;
+    } else {
+        switch (bind) {
+        case GSP_BIND_P_SHAPES:
+        case GSP_BIND_P_MOTION:
+            units = s_bench_workload.tween_starts;
+            errors += s_bench_workload.tween_errors;
+            break;
+        case GSP_BIND_P_CLOCK:
+            units = s_clock_updates;
+            errors += s_clock_errors;
+            break;
+        case GSP_BIND_P_GRAD:
+        case GSP_BIND_P_WIDGETS:
+        case GSP_BIND_P_STACK:
+            units = s_component_commands;
+            break;
+        case GSP_BIND_P_QOI:
+            units = atomic_load(&s_qoi_published);
+            errors += s_dynamic_qoi_errors + (units != s_dynamic_qoi_accepted);
+            break;
+        case GSP_BIND_P_ANIM:
+        case GSP_BIND_P_ANIM_SPARSE:
+            units = animation_patches(ui) - s_media_start;
+            break;
+        case GSP_BIND_P_SCALE:
+            units = s_image_scale_updates;
+            errors += s_image_scale_errors;
+            break;
+        case GSP_BIND_P_ROTATE:
+            units = s_image_rotation_updates;
+            errors += s_image_rotation_errors;
+            break;
+        case GSP_BIND_P_EFFECTS:
+            units = atomic_load(&s_bench_workload.effects_published);
+            errors += s_bench_workload.effects.errors + atomic_load(&s_bench_workload.effects_failed);
+            break;
+        case GSP_BIND_P_STREAM:
+            units = s_canvas_draws;
+            break;
+        case GSP_BIND_P_STATIC_MOVE:
+            units = s_static_move_commands;
+            errors += s_static_move_errors;
+            break;
+        case GSP_BIND_P_MOVE:
+            units = s_move_commands;
+            errors += s_move_errors;
+            break;
+        case GSP_BIND_P_GRID:
+            units = s_grid_drags;
+            errors += s_grid_errors + !s_grid_binds;
+            break;
+        case GSP_BIND_P_MESSAGES:
+            units = s_message_scrolls[0] + s_message_scrolls[1];
+            errors += s_message_errors;
+            break;
+        case GSP_BIND_P_FLOW:
+            units = s_flow_completed;
+            errors += s_flow_seen != 7U;
+            break;
+        case GSP_BIND_P_COMPOSITES:
+            units = s_keyboard_completed;
+            errors += s_keyboard_errors + s_keyboard_mismatches + s_keyboard_overflows;
+            break;
+        case GSP_BIND_P_DRAWER:
+            units = s_drawer_closes;
+            errors += s_drawer_errors + !s_drawer_opens;
+            break;
+        case GSP_BIND_P_WHEEL:
+            units = s_component_commands;
+            errors += s_wheel_command_errors;
+            break;
+        case GSP_BIND_P_STORM:
+            units = s_storm_commands - s_storm_rejected;
+            errors += s_storm_errors;
+            break;
+        case GSP_BIND_P_DROPDOWN:
+            units = s_dropdown_selections;
+            errors += s_dropdown_errors;
+            break;
+        }
+    }
+    printf("bench: work[%s] units=%lu errors=%lu\n", page->name,
+           (unsigned long)units, (unsigned long)errors);
+    return units != 0 && errors == 0;
+}
+
 static void benchmark_start(esp_gsp_handle_t ui);
 
 static void page_scheduler(esp_gsp_handle_t ui, void *user_ctx)
@@ -1554,6 +1814,17 @@ static void page_scheduler(esp_gsp_handle_t ui, void *user_ctx)
         return;
     }
     if (s_page_preparing) {
+        uint16_t bind = s_pages[s_page].bind;
+        if (bind == GSP_BIND_P_QOI) {
+            atomic_store(&s_qoi_published, 0);
+            if (atomic_load(&s_qoi_pending)) {
+                ++s_dynamic_qoi_errors;
+            }
+        } else if (bind == GSP_BIND_P_ANIM || bind == GSP_BIND_P_ANIM_SPARSE) {
+            s_media_start = animation_patches(ui);
+        }
+        s_canvas_draws = 0;
+        esp_gsp_render_error_stats(ui, &s_render_failures, NULL);
         start_page_measurement(ui);
         return;
     }
@@ -1562,6 +1833,15 @@ static void page_scheduler(esp_gsp_handle_t ui, void *user_ctx)
     if (elapsed_us < (int64_t)benchmark_page_dwell_ms(s_page) * 1000) {
         return;
     }
+    if (s_pages[s_page].bind == GSP_BIND_P_QOI && atomic_load(&s_qoi_pending) &&
+            elapsed_us < (int64_t)benchmark_page_dwell_ms(s_page) * 1000 + 1000000) {
+        return; /* Include the last publication in wall time; never wait indefinitely. */
+    }
+#ifdef GSP_BENCH_SHOWCASE
+    s_showcase_index = (s_showcase_index + 1U) % (sizeof(s_showcase) / sizeof(s_showcase[0]));
+    show_page(ui, s_showcase[s_showcase_index]);
+    return;
+#endif
     if (benchmark_drag_page(s_pages[s_page].bind) && !s_drag_settled) {
         /* Finish the in-flight semantic gesture before closing its sample.
          * A timer boundary may otherwise lift a partial cancel/flick and
@@ -1581,10 +1861,15 @@ static void page_scheduler(esp_gsp_handle_t ui, void *user_ctx)
         return;
     }
     const bench_cpu_snapshot_t cpu_after = bench_cpu_snapshot();
+#ifdef GSP_BENCH_PRESENT_METRICS
+    esp_display_presenter_metrics_t present;
+    ESP_ERROR_CHECK(esp_display_presenter_get_metrics(s_presenter, &present));
+#endif
     s_pages[s_page].cpu = bench_cpu_window(s_page_start_cpu, cpu_after);
     /* Use the same ESP_TIMER endpoints for CPU and FPS wall time. Capture
      * before counter processing and serial output, following page setup. */
-    elapsed_us = (int64_t)cpu_after.total_us - s_page_start_us;
+    elapsed_us = (int64_t)s_pages[s_page].cpu.total_us;
+    ESP_ERROR_CHECK(elapsed_us > 0 ? ESP_OK : ESP_ERR_INVALID_STATE);
     esp_gsp_region_stats_t page_regions;
     esp_gsp_region_stats(ui, &page_regions);
     uint32_t frames_now;
@@ -1652,11 +1937,31 @@ static void page_scheduler(esp_gsp_handle_t ui, void *user_ctx)
     for (unsigned reason = 0; reason < ESP_GSP_SNAPSHOT_REASON_COUNT; ++reason) {
         viewport_skipped += viewports.skipped[reason] - s_page_start_viewports.skipped[reason];
     }
-    /* Snapshot the interval before serial output perturbs its timing. */
+    /* Read asynchronous publication counters before serial output. */
+    if (!s_pages[s_page].paced) {
+        s_pages[s_page].invalid = !verify_work(ui, &s_pages[s_page]);
+    }
     bench_cpu_print(s_pages[s_page].name, &s_pages[s_page].cpu);
+    if (s_pages[s_page].paced) {
+        bench_page_t *page = &s_pages[s_page];
+        page->invalid = !bench_apps_finish(ui, frames, page->elapsed_us, page->render_us,
+                                           page->submit_us, bench_cpu_busy_bp(&page->cpu) >= 0);
+    }
+    s_pages[s_page].invalid |= !frames || !busy_us || s_pressure_errors || !s_pressure_ticks;
+#ifdef GSP_BENCH_PRESENT_METRICS
+    printf("bench: present %s samples=%" PRIu64 " waits=%" PRIu64 " wait_us=%" PRIu64
+           " timeouts=%" PRIu64 " scanout=%d vsyncs=%" PRIu64 " supply_misses=%" PRIu64 "\n",
+           s_pages[s_page].name, present.frame_samples - s_page_start_present.frame_samples,
+           present.buffer_waits - s_page_start_present.buffer_waits,
+           present.buffer_wait_us - s_page_start_present.buffer_wait_us,
+           present.buffer_wait_timeouts - s_page_start_present.buffer_wait_timeouts,
+           present.scanout_available, present.scanout_vsyncs - s_page_start_present.scanout_vsyncs,
+           present.scanout_supply_misses - s_page_start_present.scanout_supply_misses);
+#endif
     printf("bench: pressure[%s] mode=%s period_ms=%u ticks=%lu"
            " requests=%lu accepted=%lu rejected=%lu errors=%lu\n",
            s_pages[s_page].name,
+           s_pages[s_page].paced ? "native" :
            benchmark_transition_page(s_pages[s_page].bind) ? "transition" :
            (GSP_BENCH_FULL_REPAINT ? "full" : "native"),
            BENCH_PRESSURE_PERIOD_MS,
@@ -1859,6 +2164,7 @@ static void page_scheduler(esp_gsp_handle_t ui, void *user_ctx)
         } else if (strcmp(final_text, s_keyboard_expected_text) != 0) {
             ++keyboard_mismatches;
         }
+        s_pages[s_page].invalid |= keyboard_errors || keyboard_mismatches;
         printf("bench: keyboard presses=%lu completed=%lu text_updates=%lu"
                " backspaces=%lu overflows=%lu mismatches=%lu errors=%lu"
                " capacity=%u final=\"%s\" expected=\"%s\"\n",
@@ -1907,9 +2213,8 @@ static void page_scheduler(esp_gsp_handle_t ui, void *user_ctx)
     }
     uint8_t next = s_page + 1U;
     if (next > s_run_last) {
-        static bool warmed_up;
         static uint32_t measured_laps;
-        if (warmed_up) {
+        if (s_warmed_up) {
             ++measured_laps;
             printf("bench: measured lap=%lu complete\n",
                    (unsigned long)measured_laps);
@@ -1925,7 +2230,7 @@ static void page_scheduler(esp_gsp_handle_t ui, void *user_ctx)
         } else {
             /* First lap is the warm-up (boot bursts, cache fill),
              * mirroring lv_demo_benchmark. */
-            warmed_up = true;
+            s_warmed_up = true;
             printf("bench: warm-up lap done, measuring\n");
         }
         begin_measured_lap(ui);
@@ -2121,51 +2426,27 @@ static void drive_fx(esp_gsp_handle_t ui, void *user_ctx)
     }
     if (page == GSP_BIND_P_STORM) {
         drive_render_storm(ui, tick);
+    } else if (page == GSP_BIND_P_STREAM) {
+        canvas_stream_tick(ui);
     } else if (page == GSP_BIND_P_DROPDOWN) {
         drive_dropdown(ui);
     } else if (capacity_objects(page) != 0) {
         uint32_t color = (tick & 1U) != 0U
                          ? bench_native_color(0x19D3FFU, 0x1E9FU)
                          : bench_native_color(0xFFAF4DU, 0xFD69U);
-        ESP_ERROR_CHECK(gsp_bench_theme_set_load_accent(ui, color));
+        ++s_component_commands;
+        s_component_errors += gsp_bench_theme_set_load_accent(ui, color) != ESP_GSP_OK;
     } else if (page == GSP_BIND_P_GRAD) {
         static const uint16_t bands[] = {GSP_BIND_GV0, GSP_BIND_GV1,
                                          GSP_BIND_GV2, GSP_BIND_GV3
                                         };
         for (uint8_t index = 0;
                 index < sizeof(bands) / sizeof(bands[0]); ++index) {
-            (void)esp_gsp_set_visible(ui, bands[index],
-                                      ((tick + index) % 3) != 0);
-        }
-    } else if (page == GSP_BIND_P_IMGRGB) {
-        static const uint16_t tiles[] = {
-            GSP_BIND_IV0, GSP_BIND_IV1, GSP_BIND_IV2, GSP_BIND_IV3,
-            GSP_BIND_IV4,
-        };
-        for (uint8_t index = 0; index < 5; ++index) {
-            (void)esp_gsp_set_color(ui, tiles[index],
-                                    ((tick + index) & 1U) != 0
-                                    ? bench_native_color(0x155D70U, 0x12EEU)
-                                    : bench_native_color(0x153447U, 0x11A8U));
+            ++s_component_commands;
+            s_component_errors += esp_gsp_set_visible(ui, bands[index], ((tick + index) % 3) != 0) != ESP_GSP_OK;
         }
     } else if (page == GSP_BIND_P_QOI) {
-        enum {
-            DYNAMIC_QOI_W = 80,
-            DYNAMIC_QOI_H = 60,
-        };
-        static uint8_t dynamic_qoi[512];
-        size_t dynamic_size = make_solid_qoi(
-                                  dynamic_qoi, DYNAMIC_QOI_W, DYNAMIC_QOI_H,
-                                  (tick & 1U) ? 230 : 20, 40, (tick & 1U) ? 20 : 230);
-        /* Replace one visible QOI tile so background decode, resize, cache
-         * publication and repaint are all covered end to end. */
-        esp_err_t image_ret = esp_gsp_set_image(
-                                  ui, GSP_BIND_DYN0, dynamic_qoi, dynamic_size);
-        if (image_ret == ESP_OK) {
-            ++s_dynamic_qoi_accepted;
-        } else {
-            ++s_dynamic_qoi_errors;
-        }
+        drive_qoi(ui, esp_timer_get_time() - s_page_start_us, benchmark_page_dwell_ms(s_page));
         /* qv0 owns the dynamic top-left image. Keep it visible so cache
          * publication can be judged independently from the visibility
          * stress; the other four layers still sweep every frame. */
@@ -2173,19 +2454,7 @@ static void drive_fx(esp_gsp_handle_t ui, void *user_ctx)
             GSP_BIND_QV1, GSP_BIND_QV2, GSP_BIND_QV3, GSP_BIND_QV4,
         };
         for (uint8_t index = 0; index < 4; ++index) {
-            (void)esp_gsp_set_visible(ui, tiles[index],
-                                      ((tick + index) & 3U) != 0);
-        }
-    } else if (page == GSP_BIND_P_IMGARGB) {
-        static const uint16_t tiles[] = {
-            GSP_BIND_AV0, GSP_BIND_AV1, GSP_BIND_AV2, GSP_BIND_AV3,
-            GSP_BIND_AV4,
-        };
-        for (uint8_t index = 0; index < 5; ++index) {
-            (void)esp_gsp_set_color(ui, tiles[index],
-                                    ((tick + index) & 1U) != 0
-                                    ? bench_native_color(0x155D70U, 0x12EEU)
-                                    : bench_native_color(0x153447U, 0x11A8U));
+            s_component_errors += esp_gsp_set_visible(ui, tiles[index], ((tick + index) & 3U) != 0) != ESP_GSP_OK;
         }
     } else if (page == GSP_BIND_P_GRID) {
         drive_grid(ui);
@@ -2194,6 +2463,9 @@ static void drive_fx(esp_gsp_handle_t ui, void *user_ctx)
          * service the requested 4 ms stress cadence. */
         uint32_t elapsed_ms = (uint32_t)(
                                   (esp_timer_get_time() - s_page_start_us) / 1000);
+        if (elapsed_ms >= benchmark_page_dwell_ms(s_page)) {
+            return; /* A late timer tick must not start another tab cycle. */
+        }
         uint32_t tab_phase = elapsed_ms / BENCH_COMPOSITE_TAB_MS;
         uint16_t tab = (uint16_t)(tab_phase % 3U);
         esp_gsp_err_t ret = ESP_GSP_OK;
@@ -2201,30 +2473,36 @@ static void drive_fx(esp_gsp_handle_t ui, void *user_ctx)
             if (s_keyboard_pressed) {
                 (void)keyboard_release(ui);
             }
+            /* Update input focus before taking a snapshot for the slide. */
+            if (s_composite_tab == 1U && esp_gsp_set_cursor(ui, ESP_GSP_NO_CURSOR) != ESP_GSP_OK) {
+                ++s_component_errors;
+            }
+            if (tab == 1U) {
+                s_keyboard_step = 0;
+                s_keyboard_erasing = false;
+                s_keyboard_last_text[0] = '\0';
+                s_keyboard_expected_text[0] = '\0';
+                if (esp_gsp_set_cursor(ui, GSP_BIND_KT0) != ESP_GSP_OK ||
+                        esp_gsp_set_text(ui, GSP_BIND_KT0, "") != ESP_GSP_OK ||
+                        esp_gsp_keyboard_attach_ex(ui, GSP_ACT_ID_BENCH_KEYBOARD_KEY, GSP_BIND_KT0,
+                                                   BENCH_KEYBOARD_TEXT_CAPACITY - 1U) != ESP_GSP_OK) {
+                    ++s_component_errors;
+                }
+                ++s_component_commands;
+            }
+            if (s_composite_tab == 2U) {
+                /* A soak can wrap to Data between two modal timer ticks. */
+                s_modal_phase = UINT32_MAX;
+            }
             s_composite_tab = tab;
-            ret = esp_gsp_page_flow_set_page(
-                      ui, GSP_OBJ_KEY_BENCH_TABS, s_composite_tab, true);
+            ret = esp_gsp_page_flow_set_page(ui, GSP_OBJ_KEY_BENCH_TABS, tab, true);
             ++s_component_commands;
             if (ret != ESP_GSP_OK) {
                 ++s_component_errors;
             }
-            if (s_composite_tab == 1U) {
-                s_keyboard_step = 0;
-                s_keyboard_erasing = false;
-                s_keyboard_ready_us = s_page_start_us +
-                                      (int64_t)tab_phase *
-                                      BENCH_COMPOSITE_TAB_MS * 1000 +
+            if (tab == 1U) {
+                s_keyboard_ready_us = esp_timer_get_time() +
                                       (int64_t)BENCH_KEYBOARD_SETTLE_MS * 1000;
-                s_keyboard_last_text[0] = '\0';
-                s_keyboard_expected_text[0] = '\0';
-                (void)esp_gsp_set_text(ui, GSP_BIND_KT0, "");
-                ret = esp_gsp_keyboard_attach_ex(
-                          ui, GSP_ACT_ID_BENCH_KEYBOARD_KEY, GSP_BIND_KT0,
-                          BENCH_KEYBOARD_TEXT_CAPACITY - 1U);
-                ++s_component_commands;
-                if (ret != ESP_GSP_OK) {
-                    ++s_component_errors;
-                }
             }
         }
         uint32_t modal_phase = elapsed_ms /
@@ -2327,11 +2605,10 @@ static void drive_fx(esp_gsp_handle_t ui, void *user_ctx)
             {(int16_t)(m + 2 * row + row / 2), (int16_t)(y2 + row / 2)},
         };
         uint8_t target = (uint8_t)((tick >> 1) % 4U);
-        (void)esp_gsp_inject_touch(ui, taps[target][0],
-                                   taps[target][1], (tick & 1U) == 0U);
-        (void)esp_gsp_set_value(ui, GSP_BIND_W_TOG, (tick >> 1) & 1U);
-        (void)esp_gsp_set_value(ui, GSP_BIND_W_CHK, (tick >> 2) & 1U);
-        (void)esp_gsp_set_value(ui, GSP_BIND_W_RAD, (tick >> 1) & 1U);
+        s_component_errors += esp_gsp_inject_touch(ui, taps[target][0], taps[target][1], (tick & 1U) == 0U) != ESP_GSP_OK;
+        s_component_errors += esp_gsp_set_value(ui, GSP_BIND_W_TOG, (tick >> 1) & 1U) != ESP_GSP_OK;
+        s_component_errors += esp_gsp_set_value(ui, GSP_BIND_W_CHK, (tick >> 2) & 1U) != ESP_GSP_OK;
+        s_component_errors += esp_gsp_set_value(ui, GSP_BIND_W_RAD, (tick >> 1) & 1U) != ESP_GSP_OK;
         for (uint8_t index = 0; index < 2; ++index) {
             ++s_component_commands;
             uint32_t phase = tick % 200U;
@@ -2363,15 +2640,13 @@ static void drive_fx(esp_gsp_handle_t ui, void *user_ctx)
             if (phase == index * 150U &&
                     s_wheels[index] != ESP_GSP_LIST_NONE) {
                 int32_t velocity = 2000 + 900 * index;
+                ++s_component_commands;
                 wheel_record(esp_gsp_list_fling(
                                  ui, s_wheels[index],
                                  (((s_wheel_tick - 1U) / 450U + index) & 1U)
                                  ? -velocity : velocity));
             }
         }
-    } else if (page == GSP_BIND_P_RECTS) {
-        s_rect_load = (s_rect_load + 1) % 101;
-        (void)esp_gsp_set_value(ui, GSP_BIND_LOAD, s_rect_load);
     }
 }
 
@@ -2499,11 +2774,21 @@ static void drive_keyboard(esp_gsp_handle_t ui)
             s_composite_tab != 1U || s_page_waiting_for_scene) {
         return;
     }
-    /* Let PageFlow settle before the first hit. The delay is wall-clock based
-     * so slow render loops do not change the number of generated keys. */
+    /* A slow frame can consume the entire nominal PageFlow delay.
+     * The input tab spans one screen and must be in place before hit testing. */
     int64_t now_us = esp_timer_get_time();
     if (now_us < s_keyboard_ready_us) {
         return;
+    }
+    if (s_keyboard_step == 0U) {
+        int32_t offset = 0;
+        if (esp_gsp_page_flow_get_offset(ui, GSP_OBJ_KEY_BENCH_TABS, &offset) != ESP_GSP_OK) {
+            ++s_keyboard_errors;
+            return;
+        }
+        if (offset != -(int32_t)BENCH_W) {
+            return;
+        }
     }
     uint32_t event = s_keyboard_step;
     size_t key_index = (event / 2U) %
@@ -2587,6 +2872,14 @@ static void drive_drag(esp_gsp_handle_t ui, void *user_ctx)
     }
     uint16_t cycle_steps = workload == BENCH_PAGE_DRAG_CANCEL
                            ? CANCEL_CYCLE_STEPS : CYCLE_STEPS;
+    if (workload == BENCH_PAGE_DRAG_CANCEL && s_transition_measure.active) {
+        /* Do not overlap gestures or wait forever for a missing backend hook. */
+        if (esp_timer_get_time() - s_transition_measure.start_us >= 2000000) {
+            transition_measure_abort();
+        } else if (s_drag_tick % cycle_steps == 0U) {
+            return;
+        }
+    }
     if (s_drag_finishing && (s_drag_tick % cycle_steps) == 0U) {
         if (!s_drag_pressed && !s_transition_measure.active) {
             s_drag_settled = true;
@@ -2602,7 +2895,9 @@ static void drive_drag(esp_gsp_handle_t ui, void *user_ctx)
             uint16_t expected_scene = s_transition_alt ? 0U : 1U;
             (void)transition_measure_begin(ui, expected_scene);
         }
-        (void)esp_gsp_inject_touch(ui, start_x, y, true);
+        if (esp_gsp_inject_touch(ui, start_x, y, true) != ESP_GSP_OK) {
+            ++s_pages[s_page].transition_errors;
+        }
         s_drag_pressed = true;
         return;
     }
@@ -2618,11 +2913,9 @@ static void drive_drag(esp_gsp_handle_t ui, void *user_ctx)
         }
         release_phase = MOVE_STEPS + 1U;
     } else if (workload == BENCH_PAGE_DRAG_CANCEL) {
-        /* Move one fifth of the viewport over 400 ms. This stays below the
-         * fling threshold and isolates the distance-cancel behavior. */
         /* Keep the cancel sample below both the scene distance and recent
          * flick thresholds; wide panels amplify the last-sample delta. */
-        uint32_t partial = BENCH_W / 8U;
+        uint32_t partial = BENCH_CANCEL_DISTANCE_PX;
         if (phase <= CANCEL_MOVE_STEPS) {
             distance = partial * phase / CANCEL_MOVE_STEPS;
         } else {
@@ -2637,74 +2930,25 @@ static void drive_drag(esp_gsp_handle_t ui, void *user_ctx)
     int32_t x = s_drag_left ? start_x - (int32_t)distance
                 : start_x + (int32_t)distance;
     if (phase < release_phase) {
-        (void)esp_gsp_inject_touch(ui, x, y, true);
+        if (esp_gsp_inject_touch(ui, x, y, true) != ESP_GSP_OK) {
+            ++s_pages[s_page].transition_errors;
+        }
     } else if (phase == release_phase) {
         bool cancel = workload == BENCH_PAGE_DRAG_CANCEL;
         uint16_t expected_scene = cancel
                                   ? (s_transition_alt ? 1U : 0U)
                                   : (s_transition_alt ? 0U : 1U);
-        bool measuring = workload == BENCH_PAGE_DRAG_FADE
-                         ? s_transition_measure.active
-                         : transition_measure_begin(ui, expected_scene);
+        if (workload != BENCH_PAGE_DRAG_FADE) {
+            transition_measure_begin(ui, expected_scene);
+        }
         esp_gsp_err_t ret = esp_gsp_inject_touch(ui, x, y, false);
         s_drag_pressed = false;
         if (ret != ESP_GSP_OK) {
             transition_measure_abort();
-        } else if (cancel && measuring && s_transition_measure.active) {
-            transition_record(ui, s_transition_measure.page,
-                              s_transition_measure.start_us,
-                              s_transition_measure.start_frames);
-            s_transition_measure.active = false;
         }
         s_drag_left = !s_drag_left;
     }
     sample_page_memory();
-}
-
-static void drive_text(esp_gsp_handle_t ui, void *user_ctx)
-{
-    static const uint16_t binds[] = {GSP_BIND_T0, GSP_BIND_T1,
-                                     GSP_BIND_T2, GSP_BIND_T3
-                                    };
-    (void)user_ctx;
-    if (s_page_waiting_for_scene || s_results_active || s_page_preparing) {
-        return;
-    }
-    ++s_text_frame;
-    if (s_pages[s_page].bind == GSP_BIND_P_STREAM) {
-        canvas_stream_tick(ui);
-        return;
-    }
-    if (s_pages[s_page].bind != GSP_BIND_P_TEXT) {
-        return;
-    }
-    char text[48];
-    for (uint8_t index = 0; index < 4; ++index) {
-        snprintf(text, sizeof(text), "glyph run %lu / lane %u",
-                 (unsigned long)s_text_frame, (unsigned)index);
-        (void)esp_gsp_set_text(ui, binds[index], text);
-    }
-}
-
-static void drive_scroll(esp_gsp_handle_t ui, void *user_ctx)
-{
-    static const uint16_t binds[] = {
-        GSP_BIND_S0, GSP_BIND_S1, GSP_BIND_S2, GSP_BIND_S3,
-        GSP_BIND_S4, GSP_BIND_S5, GSP_BIND_S6, GSP_BIND_S7,
-    };
-    (void)user_ctx;
-    if (s_page_waiting_for_scene || s_results_active || s_page_preparing) {
-        return;
-    }
-    ++s_scroll_offset;
-    if (s_pages[s_page].bind != GSP_BIND_P_SCROLL) {
-        return;
-    }
-    size_t pool = sizeof(s_scroll_pool) / sizeof(s_scroll_pool[0]);
-    for (uint8_t index = 0; index < 8; ++index) {
-        (void)esp_gsp_set_text(ui, binds[index],
-                               s_scroll_pool[(s_scroll_offset + index) % pool]);
-    }
 }
 
 static void drive_drawer(esp_gsp_handle_t ui)
@@ -2806,7 +3050,7 @@ static void drive_drawer(esp_gsp_handle_t ui)
 static void drive_frame(esp_gsp_handle_t ui, void *user_ctx)
 {
     (void)user_ctx;
-    if (s_results_active || s_page_preparing) {
+    if (s_pages[s_page].paced || s_results_active || s_page_preparing) {
         return;
     }
     uint16_t page = s_pages[s_page].bind;
@@ -2885,7 +3129,7 @@ static void drive_frame(esp_gsp_handle_t ui, void *user_ctx)
 static void drive_stress(esp_gsp_handle_t ui, void *user_ctx)
 {
     (void)user_ctx;
-    if (s_results_active || s_page_preparing || s_page_waiting_for_scene) {
+    if (s_pages[s_page].paced || s_results_active || s_page_preparing || s_page_waiting_for_scene) {
         return;
     }
     int64_t now = esp_timer_get_time();
@@ -2897,8 +3141,6 @@ static void drive_stress(esp_gsp_handle_t ui, void *user_ctx)
         s_next_tween_us = s_page_start_us + ((int64_t)cycle + 1) * 1000000;
     }
     drive_fx(ui, NULL);
-    drive_text(ui, NULL);
-    drive_scroll(ui, NULL);
     uint16_t page = s_pages[s_page].bind;
     if (page == GSP_BIND_P_STATIC_MOVE || page == GSP_BIND_P_MOVE) {
         drive_drag(ui, NULL);
@@ -2946,6 +3188,11 @@ static void drive_pressure(esp_gsp_handle_t ui, void *user_ctx)
     if (s_page_waiting_for_scene || s_results_active || s_page_preparing) {
         return;
     }
+    if (s_pages[s_page].paced) {
+        ++s_pressure_ticks;
+        bench_apps_tick(ui, esp_timer_get_time() - s_page_start_us);
+        return;
+    }
     if (s_pages[s_page].bind == GSP_BIND_P_MESSAGES) {
         drive_messages(ui);
     }
@@ -2975,7 +3222,7 @@ static void drive_pressure(esp_gsp_handle_t ui, void *user_ctx)
 static void drive_eyes(esp_gsp_handle_t ui, void *user)
 {
     (void)user;
-    if (!s_page_waiting_for_scene && !s_page_preparing) {
+    if (!s_pages[s_page].paced && !s_results_active && !s_page_waiting_for_scene && !s_page_preparing) {
         bench_workload_drive_eyes(ui, &s_bench_workload);
     }
 }
@@ -3013,6 +3260,8 @@ static void print_startup_memory(const char *stage)
            heap_caps_get_free_size(psram_caps),
            heap_caps_get_minimum_free_size(psram_caps),
            heap_caps_get_largest_free_block(psram_caps));
+    printf("  internal_dma: largest=%zu bytes\n",
+           heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA));
 }
 
 static void benchmark_physical_pointer(esp_gsp_handle_t ui, int32_t x,
@@ -3043,6 +3292,9 @@ void app_main(void)
     usb_serial_jtag_vfs_use_driver();
     printf("bench: config console=usb_serial_jtag_buffered_v1 console_txbuf=2048\n");
 #endif
+#if GSP_BENCH_P4_EYE_L1D_WORKAROUND
+    printf("bench: config l1d_preload=until_fetch_done\n");
+#endif
     print_startup_memory("app_main entry");
 #if CONFIG_EXAMPLE_LCD_INTERFACE_QSPI_CO5300 || GSP_BENCH_BOARD_S31_MOSAICO
     ESP_ERROR_CHECK(bench_mosaico_power_init());
@@ -3066,6 +3318,29 @@ void app_main(void)
      * and library users retain the single-compose default. */
     display.drawbuf.te_compose_buffers = 2;
 #endif
+#if GSP_BENCH_DRAWBUF_COUNT
+    display.drawbuf.buffers = GSP_BENCH_DRAWBUF_COUNT;
+#endif
+#if GSP_BENCH_DRAWBUF_LINES
+    display.drawbuf.lines = GSP_BENCH_DRAWBUF_LINES;
+#if CONFIG_EXAMPLE_LCD_INTERFACE_SPI_WITHOUT_PSRAM
+    /* On C3, two oversized DMA tiles can displace the render stack. */
+    const size_t tile_bytes = BENCH_W * GSP_BENCH_DRAWBUF_LINES * sizeof(uint16_t);
+    _Static_assert(GSP_BENCH_DRAWBUF_COUNT != 2 ||
+                   BENCH_W * GSP_BENCH_DRAWBUF_LINES * sizeof(uint16_t) <=
+                   CONFIG_ESP_DISPLAY_PRESENT_DEFAULT_TILE_BYTES,
+                   "C3: reduce GSP_BENCH_DRAWBUF_LINES or use GSP_BENCH_DRAWBUF_COUNT=1");
+    if (tile_bytes > CONFIG_ESP_DISPLAY_PRESENT_DEFAULT_TILE_BYTES) {
+        display.drawbuf.buffers = 1;
+    }
+    const size_t largest = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+    if (tile_bytes > largest) {
+        printf("bench: draw buffer needs %zu DMA bytes, largest block is %zu. "
+               "Reduce GSP_BENCH_DRAWBUF_LINES or reset it to 0.\n", tile_bytes, largest);
+        return;
+    }
+#endif
+#endif
     /* Two runs are only comparable when this whole line matches; it is what
      * tools/compare_logs.py checks before trusting any delta. */
     printf("bench: config protocol=%u frame_ms=%u target_hz=%.1f"
@@ -3075,7 +3350,11 @@ void app_main(void)
            " pixel=%s panel=%u mode=%u fb=%u rotation=%u te=%u"
            " drawbuf=%u/%u/%u tebuf=%u"
            " transition_snapshots=%s pressure=%s pressure_ms=%u"
-           " touch=%s queue_metric=drained hud=results-only reset=page bundle_crc=%08lx"
+           " touch=%s queue_metric=drained hud=results-only reset=page composite_tabs=reset_v1 bundle_crc=%08lx"
+           " sample_start=after_setup applications=v2 cancel_timing=visual_end cadence=v1"
+#ifdef GSP_BENCH_PRESENT_METRICS
+           " present_metrics=on"
+#endif
            " cpu=freertos_idle_v2 cpu_clock=esp_timer cpu_bits=64"
            " cpu_cores=%u cpu_tasks=%u cpu_scope=case_windows"
            " cpu_tick_hz=%u cpu_tolerance_us=%u cpu_adjust=per_core_tick_clamp_v1\n",
@@ -3110,9 +3389,6 @@ void app_main(void)
            (unsigned)BENCH_CPU_CORES, BENCH_CPU_MAX_TASKS,
            (unsigned)CONFIG_FREERTOS_HZ, (unsigned)BENCH_CPU_TOLERANCE_US);
     print_startup_memory("LCD initialized");
-
-    /* Path timing before UI alloc / page loop (PSRAM already up). */
-    bench_present_modes_run();
 
     esp_lcd_touch_handle_t touch = NULL;
     if (GSP_BENCH_TOUCH_INPUT) {
@@ -3152,6 +3428,10 @@ void app_main(void)
         ESP_GSP_ESP_LCD_CONFIG_INIT();
     esp_config.display = display;
     esp_config.touch = touch;
+#if CONFIG_EXAMPLE_LCD_INTERFACE_ST77926
+    esp_config.render_alignment.x_pixels = 4;
+    esp_config.render_alignment.width_pixels = 4;
+#endif
     ESP_ERROR_CHECK(esp_gsp_esp_lcd_start(&app_config, &esp_config, &ui));
     esp_gsp_property_stats_t startup_properties;
     bool profile_available = esp_gsp_property_stats(
@@ -3159,13 +3439,13 @@ void app_main(void)
     s_ui_timing_available = profile_available && startup_properties.timing_available;
     printf("bench: config service_profile=%s ui_timing=%s\n",
            profile_available ? "on" : "off", s_ui_timing_available ? "step" : "off");
-    ESP_ERROR_CHECK(esp_gsp_on_event(ui, benchmark_event, NULL));
     if (GSP_BENCH_TOUCH_INPUT) {
         ESP_ERROR_CHECK(esp_gsp_set_pointer_observer(
                             ui, benchmark_physical_pointer, NULL));
     }
     print_startup_memory("GSP started");
 
+    ESP_ERROR_CHECK(esp_gsp_on_event(ui, benchmark_event, NULL));
     bench_workload_init(&s_bench_workload, GSP_BENCH_RGB888 != 0);
     /* Initialize and drive page visibility on the same task. Registering the
      * workload first lets a slow startup advance before the first page exists. */

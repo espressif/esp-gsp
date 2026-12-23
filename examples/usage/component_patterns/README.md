@@ -10,16 +10,16 @@ Use a GSPC build matching this component. Run from the component root.
 
 ```sh
 python -m pip install -U esp-gsp-tools
-gspc diagnose \
+python -m gsp.execute --version 0.14.0 gspc diagnose \
   examples/usage/component_patterns/settings.json \
   --components-dir examples/usage/component_patterns/components
 mkdir -p gsp-out/component-patterns
-gspc pack \
+python -m gsp.execute --version 0.14.0 gspc pack \
   examples/usage/component_patterns/settings.json \
   --components-dir examples/usage/component_patterns/components \
   --api-header gsp-out/component-patterns/settings.h \
   --deployable -o gsp-out/component-patterns/settings.gspb
-python -m gsp.execute --version 1.6.0 sim \
+python -m gsp.execute --version 1.13.0 sim \
   --bundle gsp-out/component-patterns/settings.gspb \
   --api-json gsp-out/component-patterns/settings.api.json
 ```

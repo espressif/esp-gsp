@@ -5,7 +5,7 @@ QOI images and a Canvas draw callback. It uses the native
 [sim_bridge](../../../tools/sim_bridge/README.md) included in the ESP-GSP component.
 
 From an application's root with ESP-GSP installed under `managed_components`,
-Python 3.10+, CMake 3.20+ and a native C11 compiler:
+Python 3.10+, CMake 3.20+ (3.21+ for Visual Studio or Xcode generators) and a native C11 compiler:
 
 ```sh
 python -m pip install -U esp-gsp-tools
@@ -36,10 +36,11 @@ stopping. `hello_world` demonstrates the complete device/PC split.
 
 The scene contains a dynamic List, a two-column Grid with text and QOI images,
 a Canvas gradient updated by a timer, and a separate QOI image bind. The List
-has enough authored items to generate a runtime row template; a short static
-list that fits the viewport may not have one. The Grid template marks its
-image `dynamic_image: true` and binds its text. These details are necessary
-for runtime row updates, not just for the bridge.
+starts empty. Its explicit `feed_row` template gives each label an inset
+and keeps the text slot available when the item count is zero.
+The application binds `list_row` and sets the count to 30. The Grid template
+marks its image `dynamic_image: true` and binds its text. Scroll the List and
+Grid separately to check that the callbacks update recycled rows.
 
 ## Canvas draw state and lifetime
 

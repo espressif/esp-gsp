@@ -17,6 +17,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #else
+#include "esp_idf_version.h"
 #include "esp_lcd_st77916.h"
 #endif
 
@@ -24,6 +25,14 @@ static const char *TAG = "hw_lcd";
 
 #if CONFIG_EXAMPLE_LCD_INTERFACE_QSPI
 #define HW_QSPI_PCLK_HZ (80 * 1000 * 1000)
+
+/* IDF 6.2 submits each staging band as one SPI transaction. Earlier
+ * versions split the transfer in esp_lcd and prefer smaller chunks. */
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 2, 0)
+#define HW_QSPI_MAX_TRANSFER_SZ CONFIG_ESP_DISPLAY_PRESENT_IO_STAGING_SLOT_BYTES
+#else
+#define HW_QSPI_MAX_TRANSFER_SZ (HW_LCD_H_RES * 16 * 2)
+#endif
 
 /* Panel tuning sequence from the reference hardware — crucially it
  * ends with TEON (0x35): without it the panel never emits tearing-
@@ -237,10 +246,9 @@ esp_err_t hw_lcd_init(
     ESP_RETURN_ON_ERROR(gpio_config(&power_config), TAG, "gpio");
     gpio_set_level(PIN_POWER_OFF, 0);
 
-    /* Bound IDF fallback DMA copies instead of requiring a full-frame block. */
     spi_bus_config_t bus_config = ST77916_PANEL_BUS_QSPI_CONFIG(
                                       PIN_PCLK, PIN_DATA0, PIN_DATA1, PIN_DATA2, PIN_DATA3,
-                                      HW_LCD_H_RES * 16 * 2);
+                                      HW_QSPI_MAX_TRANSFER_SZ);
     ESP_RETURN_ON_ERROR(spi_bus_initialize(LCD_SPI_HOST, &bus_config,
                                            SPI_DMA_CH_AUTO),
                         TAG, "spi bus");
@@ -420,6 +428,7 @@ esp_err_t hw_lcd_init(
         .hw = {
             .panel = panel,
             .io = io,
+            .spi_psram_dma_direct = io_config.flags.psram_dma_direct,
             .panel_type = ESP_DISPLAY_PRESENT_PANEL_IO,
             .input_pixel_format = ESP_DISPLAY_PRESENT_PIXEL_FORMAT_RGB565,
             .rotation = HW_DISPLAY_ROTATION,

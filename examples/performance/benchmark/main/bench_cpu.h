@@ -17,7 +17,7 @@
 
 typedef struct {
     bool valid;
-    uint64_t total_us;
+    uint64_t total_us; /* ESP_TIMER wall endpoint, also when CPU capture fails. */
     uint64_t idle_us[BENCH_CPU_CORES];
     uint64_t snapshot_us;
 } bench_cpu_snapshot_t;
@@ -39,5 +39,7 @@ bench_cpu_window_t bench_cpu_window(bench_cpu_snapshot_t before,
                                     bench_cpu_snapshot_t after);
 /* A zero-initialized sum starts empty; any invalid window poisons the sum. */
 void bench_cpu_accumulate(bench_cpu_window_t *sum, const bench_cpu_window_t *window);
+/* All-core busy time in basis points (0..10000), or -1 if unavailable. */
+int bench_cpu_busy_bp(const bench_cpu_window_t *window);
 /* name == NULL prints the aggregate, otherwise a per-case record. */
 void bench_cpu_print(const char *name, const bench_cpu_window_t *window);

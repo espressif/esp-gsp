@@ -1,4 +1,4 @@
-version: 1.12.2
+version: 1.13.0
 targets:
 - esp32c3
 - esp32s3
@@ -6,6 +6,7 @@ targets:
 - esp32s31
 - esp32c5
 - esp32c6
+- esp32c61
 - esp32h4
 - esp32c2
 - esp32
@@ -18,7 +19,7 @@ dependencies:
     registry_url: https://components.espressif.com
   idf: '>=6.0'
   espressif/esp_display_present:
-    version: ^1.2.0
+    version: ^2.0.0
     registry_url: https://components.espressif.com
   espressif/freetype:
     version: ^2.14.3

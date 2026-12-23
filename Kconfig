@@ -27,8 +27,12 @@ config ESP_GSP_ENABLE_IMAGE_CACHE
     bool "Cache decoded images on demand"
     default y
     help
-        Runtime product setting. Disable to use bounded region decoding.
-        The prebuilt archive still contains both implementations.
+        Leave enabled for automatic selection. Without a PSRAM heap,
+        gsp_add_bundle defaults to region decoding even when this option
+        is enabled. To replace PNG/JPEG images at runtime on these boards,
+        set IMAGE_CACHE_BYTES in gsp_add_bundle to a positive budget that
+        fits the decoded images and available SRAM.
+        Disable to force region decoding. Both paths are in the prebuilt library.
 
 config ESP_GSP_ENABLE_JPEG
     bool "Link the JPEG decoder"
@@ -227,6 +231,22 @@ config ESP_GSP_S3_DIRECT_SCRATCH
         images into a PSRAM framebuffer. The buffer is allocated on demand
         and released after the frame. Low-memory frames use ordinary DIRECT
         rendering. Partitioned displays continue to use their draw buffers.
+
+config ESP_GSP_SCENE_STORAGE_PSRAM
+    bool "Prefer PSRAM for retained scene metadata"
+    default y if IDF_TARGET_ESP32P4
+    default n
+    depends on SPIRAM
+    help
+        Prefer PSRAM for scene directories, component and widget pools,
+        font and resource descriptors, glyph tables and damage lists.
+        Fall back to the default allocator if PSRAM cannot satisfy a
+        request. No capacity or scene content changes.
+
+        This is a project-wide policy for both source and prebuilt
+        components. Text slots, task stacks and display buffers have
+        separate settings. Measure update latency on the target when
+        internal RAM is scarce or PSRAM bandwidth is shared with display.
 
 config ESP_GSP_TEXT_STORAGE_PSRAM
     bool "Prefer PSRAM for retained text storage"
@@ -431,6 +451,8 @@ config ESP_GSP_PPA_MIN_FILL_PIXELS
     help
         Fill regions below this size stay on the software renderer. Tune only
         from same-board measurements; zero permits every eligible fill.
+        On ESP32-P4, a clipped RGB565 DIRECT region can use its active
+        framebuffer's aligned base while retaining the original fill bounds.
 
 config ESP_GSP_PPA_MIN_BLEND_PIXELS
     int "Minimum pixels for PPA blend/fade"
@@ -440,6 +462,36 @@ config ESP_GSP_PPA_MIN_BLEND_PIXELS
         Blend or fade regions below this size stay on the software renderer.
         Tune only from same-board measurements; zero permits every eligible
         blend.
+
+config ESP_GSP_PPA_A8_BLEND
+    bool "Enable P4 PPA single-color A8 blending"
+    depends on IDF_TARGET_ESP32P4 && !ESP_GSP_PREBUILT_COMPONENT
+    default n
+    help
+        Blend large single-color A8 masks directly into RGB565 PSRAM
+        surfaces. Partial-alpha rounding can differ from software by
+        a native color step. Unsupported buffers and small masks use
+        the existing software renderer.
+
+config ESP_GSP_PPA_A8_DIRECT
+    bool "Use the aligned DIRECT framebuffer for PPA A8 blending"
+    depends on ESP_GSP_PPA_A8_BLEND
+    default n
+    help
+        Allow a clipped RGB565 DIRECT region to blend into its active
+        Presenter framebuffer using the aligned allocation base. The
+        destination rectangle and the PPA A8 area threshold still apply.
+        Newly eligible blends use the PPA partial-alpha rounding described
+        by ESP_GSP_PPA_A8_BLEND.
+
+config ESP_GSP_PPA_A8_MIN_PIXELS
+    int "Minimum destination pixels for PPA A8 blend"
+    depends on ESP_GSP_PPA_A8_BLEND
+    default 76800
+    range 1 1048576
+    help
+        Threshold for the clipped mask area. Tune on the target with
+        the actual framebuffer stride and concurrent panel DMA.
 
 config ESP_GSP_PPA_RUNTIME_SCALE
     bool "Enable PPA SRM for runtime image scaling"
@@ -537,6 +589,17 @@ config ESP_GSP_IMAGE_CACHE_HOST_DEFAULT_BYTES
     help
         Default used where heap-capability discovery is unavailable, such as
         host integrations. This is a budget, not an eager allocation.
+
+config ESP_GSP_SCENE_IMAGE_WINDOW
+    int "Decoded image retention window (0 budget, 1 current, 2 adjacent)"
+    default 0
+    range 0 2
+    help
+        Zero retains visited scenes' decoded images within the shared LRU
+        budget. One releases inactive images. Two also keeps previously
+        visited neighbors in cyclic bundle order, subject to the same budget.
+        Both sides of a transition and pinned entries are protected. This
+        does not prefetch neighbors or discard scene state or metadata.
 
 config ESP_GSP_GRADIENT_CACHE_BYTES
     int "Shared horizontal-gradient cache budget in bytes"

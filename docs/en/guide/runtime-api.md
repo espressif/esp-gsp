@@ -107,6 +107,40 @@ teardown drops pending notifications. Callbacks may issue setters, but must not
 flush, block or destroy the app. Keep callback context alive through external
 unsubscription and successful synchronization, as with other queued callbacks.
 
+## Keys and rotary encoders
+
+Include `esp_gsp_focus.h` in the application task. Store focus as a menu index,
+initially `SIZE_MAX`. Use `-1` and `1` for previous and next, or the signed step
+count from an encoder. The example reads availability from the product model.
+Pass `NULL` for the predicate when all items are enabled.
+
+```c
+#include "esp_gsp_focus.h"
+
+static bool enabled(size_t i, void *ctx)
+{
+    const bool *available = ctx;
+    return available[i];
+}
+
+static size_t move_focus(size_t current, bool *available, size_t count, int32_t steps)
+{
+    return esp_gsp_focus_move(current, count, steps, true, enabled, available);
+}
+```
+
+Store the returned index and update the highlight with generated setters.
+Recheck with zero steps before accepting a selection. For `SIZE_MAX`, remove
+the highlight and ignore the press. If the index changed, show the new focus
+and wait for another press. The application owns key scanning, debounce, back
+navigation and action dispatch. Do not update the UI from an interrupt.
+
+For a GPIO example, see `examples/scenarios/thermostat/main/knob_input.c`.
+The sampling task sends events to a queue. A GSP timer drains it and calls
+the thermostat's action handler. For a menu, route those actions to focus,
+confirm and back instead. Keep the queue and menu state alive until the
+producer has stopped and the last callback has returned.
+
 ## First-frame initialization
 
 Use `esp_gsp_esp_lcd_start_prepared()` to install bindings, event callbacks and

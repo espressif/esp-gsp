@@ -31,6 +31,10 @@ void gsp_sim_bridge_close(esp_gsp_handle_t ui);
 uint16_t gsp_sim_bridge_current_scene(esp_gsp_handle_t ui);
 uint64_t gsp_sim_bridge_time_ms(void);
 
+/* Match the target's effective timer capacity when it differs from the
+ * default of 8 (valid range 1–32). Shrinking below the live count fails. */
+esp_gsp_err_t gsp_sim_bridge_set_timer_capacity(esp_gsp_handle_t ui, uint32_t capacity);
+
 /* Default executable entry points supplied by the application's PC adapter. */
 esp_gsp_err_t gsp_bridge_app_init(esp_gsp_handle_t ui);
 void gsp_bridge_app_deinit(esp_gsp_handle_t ui);

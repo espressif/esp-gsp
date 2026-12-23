@@ -12,6 +12,7 @@
 
 #if CONFIG_EXAMPLE_LCD_INTERFACE_SPI_WITHOUT_PSRAM
 
+#include <sys/param.h>
 #include "driver/spi_master.h"
 #include "esp_lcd_gc9a01.h"
 #include "esp_log.h"
@@ -26,8 +27,13 @@ static const char *TAG = "hw_lcd_gc9a01";
 #define HW_LCD_RST      GPIO_NUM_NC
 
 #define HW_LCD_PIXEL_CLOCK_HZ (80 * 1000 * 1000)
-/* Bounded transfer chunks keep the DMA descriptors in internal RAM. */
-#define HW_LCD_MAX_TRANSFER_SZ (HW_LCD_H_RES * 80 * 2)
+/* Keep the original 80-row budget unless a tile needs more. */
+#ifndef HW_LCD_DRAWBUF_LINES
+#define HW_LCD_DRAWBUF_LINES 80
+#endif
+#define HW_LCD_MAX_TRANSFER_SZ MIN(HW_LCD_H_RES * HW_LCD_V_RES * 2, \
+                                   MAX(CONFIG_ESP_DISPLAY_PRESENT_DEFAULT_TILE_BYTES, \
+                                       HW_LCD_H_RES * HW_LCD_DRAWBUF_LINES * 2))
 
 esp_err_t hw_lcd_init(
     esp_display_present_target_config_t *out_target_config)

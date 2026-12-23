@@ -12,7 +12,7 @@ JSON + 资源 -> GSPC ─┬─ Bundle (.gspb) -> 运行时 -> 显示屏
 ```
 
 可以把 Bundle 嵌入固件，也可以在运行时加载兼容的可部署 `.gspb`。
-[USB 热推示例](examples/usage/device_live_reload/README_zh.md)展示了如何移动按钮并继续使用原来的 C 回调，提供 ESP32-P4、ESP32-S3 和 ESP32-S31 的屏幕配置。
+[USB 热推示例](examples/usage/device_live_reload/README_zh.md)展示了如何移动按钮并继续使用原来的 C 回调。ESP32-C61 使用 USB 转 UART0。ESP32-C3、P4、S3、S31 默认使用原生 USB，S3 RGB 和 S31 Mosaico 也可选择 UART0。
 
 ## 主要特性
 
@@ -38,17 +38,17 @@ JSON + 资源 -> GSPC ─┬─ Bundle (.gspb) -> 运行时 -> 显示屏
 
 <!-- gsp-version:registry-example -->
 ```sh
-idf.py create-project-from-example "espressif/esp-gsp=1.12.2:usage/hello_world"
+idf.py create-project-from-example "espressif/esp-gsp=1.13.0:usage/hello_world"
 cd hello_world
 python -m pip install -U esp-gsp-tools
 ```
 <!-- /gsp-version:registry-example -->
 
-支持的芯片包括 ESP32、ESP32-C2/C3/C5/C6/H4、ESP32-S3、ESP32-P4 和 ESP32-S31。
+支持的芯片包括 ESP32、ESP32-C2/C3/C5/C6/C61/H4、ESP32-S3、ESP32-P4 和 ESP32-S31。
 其中 H4 与 S31 需要 ESP-IDF 的 `--preview` target 参数。
-ESP32-S31 的 Registry 预编译包需要双核 FreeRTOS。
+ESP32-S31 单核 FreeRTOS 工程会自动选择标量库。
 
-示例自带 ESP32-C3、ESP32-S3、ESP32-P4 和 ESP32-S31 的配置文件。请选择与你的
+示例自带 ESP32-C3、ESP32-C61、ESP32-S3、ESP32-P4 和 ESP32-S31 的配置文件。请选择与你的
 开发板一致的配置，烧录前核对面板引脚和时序。
 
 编译器使用当前 ESP-IDF Python 环境。如果 PATH 里已经有配套的 `gspc`，可以离线
@@ -57,11 +57,13 @@ ESP32-S31 的 Registry 预编译包需要双核 FreeRTOS。
 
 ## 集成到现有工程
 
-在你的 ESP-IDF 工程根目录运行：
+已在用 1.12 的工程，请按[升级步骤](docs/zh-cn/guide/display.md#从-esp-gsp-112-升级)一起更新现有依赖、显示库和编译器。
+
+首次接入 ESP-GSP 时，在 ESP-IDF 工程根目录运行以下命令。
 
 <!-- gsp-version:dependency-command -->
 ```sh
-idf.py add-dependency "espressif/esp-gsp^1.12.2"
+idf.py add-dependency "espressif/esp-gsp^1.13.0"
 python -m pip install -U esp-gsp-tools
 ```
 <!-- /gsp-version:dependency-command -->
@@ -122,6 +124,7 @@ gsp_add_bundle(${COMPONENT_LIB})
 | 理解推荐的开发流程 | [工程工作流](docs/zh-cn/guide/workflow.md) |
 | 用 AI Agent 编写和验证界面 | [Agent 辅助 UI 开发](docs/zh-cn/guide/agent-assisted-ui.md) |
 | 安装或升级 DeepSeek Harness 插件 | [DeepSeek Harness 配置](docs/zh-cn/guide/agent-assisted-ui.md#deepseek-harness) |
+| 在支持本地 MCP 的客户端检查、预览和测试 UI | [配置 GSP MCP](docs/zh-cn/guide/agent-assisted-ui.md#gsp-mcp) |
 | 编写 JSON、选择字段 | [场景指南](docs/zh-cn/guide/scenes.md) 与 [字段参考](docs/zh-cn/reference/authoring.md) |
 | 了解某个控件的用法 | [控件库](docs/zh-cn/components/index.md) |
 | 连接应用状态 | [运行时与生成 API](docs/zh-cn/guide/runtime-api.md) |
@@ -143,6 +146,11 @@ gsp_add_bundle(${COMPONENT_LIB})
 - 双指缩放需要应用自行处理：从双触点手势中计算缩放比例，再更新目标控件或 Canvas。
 - 静态标签可直接使用[从右到左的文字](docs/zh-cn/guide/scenes.md#从右到左的文字)。
   运行时更新的文字可按需启用双向排布。
+
+## 安全问题报告
+
+ESP-GSP 目前不在乐鑫漏洞奖励计划的范围内。欢迎通过[乐鑫产品安全页面](https://www.espressif.com/en/node/9599)
+私下报告安全问题。乐鑫不承诺为此类报告提供奖金。
 
 ## 许可证
 

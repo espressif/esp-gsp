@@ -71,8 +71,8 @@
       "value": 0,
       "bind": "load",
       "name": "load",
-      "bg_color": "#20283C",
-      "fg_color": "#60C080",
+      "bg_color": "#586C88",
+      "fg_color": "#74DEA0",
       "radius": 8
     }
   ]

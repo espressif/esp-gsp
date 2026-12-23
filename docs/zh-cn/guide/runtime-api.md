@@ -92,6 +92,31 @@ flush 失败/超时都不能确认回调已经退出。不要在定时器回调�
 回调可以调用 setter，但不能 flush、阻塞或销毁应用。外部任务解绑回调并成功同步后，
 才能释放仍可能被回调使用的上下文。
 
+## 按键与旋钮
+
+在应用任务中包含 `esp_gsp_focus.h`。用菜单项在数组中的下标表示焦点，初值为 `SIZE_MAX`。上一个、下一个分别传入 `-1`、`1`，旋钮传入带方向的步数。下面的 `enabled` 查询应用当前的可用项。全部可用时传 `NULL`。
+
+```c
+#include "esp_gsp_focus.h"
+
+static bool enabled(size_t i, void *ctx)
+{
+    const bool *available = ctx;
+    return available[i];
+}
+
+static size_t move_focus(size_t current, bool *available, size_t count, int32_t steps)
+{
+    return esp_gsp_focus_move(current, count, steps, true, enabled, available);
+}
+```
+
+用返回值更新焦点，通过生成的对象接口显示选中状态。确认前以步数 `0` 重新检查。如果返回 `SIZE_MAX`，清除高亮并忽略确认。如果返回了其他下标，先显示新焦点，等下次确认再执行。应用负责扫描、消抖、返回键和动作分发。不要在中断中更新界面。
+
+GPIO 输入可参考 `examples/scenarios/thermostat/main/knob_input.c`。采样任务把事件发到队列，
+GSP 定时器取出事件并分发给温控器的动作处理函数。用于菜单时，将增减、短按和长按
+分别映射到移动焦点、确认和返回。停止采样并等待最后一个回调结束后，才能释放队列和菜单状态。
+
 ## 首帧前初始化
 
 使用 `esp_gsp_esp_lcd_start_prepared()`，在渲染任务首帧前完成绑定、注册事件和创建

@@ -1,7 +1,7 @@
 # Light-sleep
 
-This example uses the shared `hw_init` board profiles. The
-ESP32-S3 ST77916 QSPI path keeps the panel powered. The ESP32-P4 EK79007
+This example uses the shared `hw_init` board profiles. ESP32-S3 (ST77916)
+and ESP32-C61 (ST77926) keep the QSPI panel powered. The ESP32-P4 EK79007
 MIPI-DSI path detaches the presenter and touch binding, releases the DSI bus
 and PHY regulator, then reinitializes and rebinds the display on wake.
 The P4 example reuses its touch controller.
@@ -14,7 +14,7 @@ Light-sleep and use the FreeRTOS deadline to resume the application.
 
 A GSP pointer observer reports touch activity while the display is active.
 Activity observed during pause preparation cancels that standby attempt.
-A timed FreeRTOS wait wakes the application on both boards. If a display
+A timed FreeRTOS wait wakes the application on all three boards. If a display
 transition keeps failing, the demo logs the failing operation and stops.
 
 ## Build and try
@@ -30,8 +30,10 @@ idf.py build
 idf.py -p PORT flash
 ```
 
-Use `esp32p4` instead for the EK79007 board. Run `idf.py -p UART_PORT monitor`
-on the board's configured UART console to view the standby log.
+Use `esp32p4` for the EK79007 board, or `esp32c61` for the ST77926
+(320 × 480, 0° or 180°, PSRAM). Run `idf.py -p UART_PORT monitor` on the
+configured UART console to view the standby log. An active USB Serial/JTAG
+connection can prevent automatic Light-sleep even when the UI resumes.
 
 After flashing the matching board, set the switch and observe that its state
 is retained while **UI resumes** increments. The **GSP Light-sleep example**

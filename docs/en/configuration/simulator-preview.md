@@ -11,57 +11,61 @@ For the complete command-line, API, and backend reference see the
 
 ## Obtaining the simulator
 
-Install the simulator through the `esp-gsp-tools` toolchain manager:
+In [Studio](../editor/index.md), press **F5** to run the built-in simulator.
+In **Manual Preview**, simulation starts at scene `#0` even when another tab
+is active. Check the order in **Project Settings → Build and Preview → Scenes for Manual Export**.
 
-```sh
-python -m pip install -U esp-gsp-tools
-python -m gsp.execute --version '<ESP-GSP version>' sim --capabilities
-```
+For a standalone browser preview or automation, set up the
+[tool commands](../reference/compatibility.md#tool-commands) for your project.
+Run `gsp_sim_host --capabilities` in the same terminal and check that
+`runtime_version` matches the ESP-GSP component. For offline use, see
+[Obtaining the simulator](../reference/simulator.md#obtaining-the-simulator).
 
-`<ESP-GSP version>` is the `version` field from `idf_component.yml`.
-Alternatively, set `GSP_SIM_EXECUTABLE` to point to an existing executable.
-See [Simulator reference — Obtaining the simulator](../reference/simulator.md#obtaining-the-simulator)
-for details.
+For an offline Registry build, extract the matching `gspc` and `sim` binaries (`gspc.exe` and `sim.exe` on Windows) into one directory.
+Set `GSP_TOOLS_DIR` to that directory for CMake and `sim_bridge/run.py`. The preview script also accepts a simulator named `gsp_sim_host`.
+In the [ESP-IDF extension for VS Code](https://docs.espressif.com/projects/vscode-esp-idf-extension/en/latest/settings.html),
+add `GSP_TOOLS_DIR` with an absolute path to the workspace setting `idf.customExtraVars`, then reconfigure.
+Set the variable separately in any external terminal.
 
-Commands below use `gsp_sim_host` for the simulator executable. When
-invoking through the manager, substitute
-`python -m gsp.execute --version '<ESP-GSP version>' sim`.
+Avoid square brackets in project and build paths. If you see `ambiguous path`, move
+the project to a path without brackets and configure a fresh build directory.
+Use Ninja for native preview builds when available.
 
 ## Interactive browser preview
 
 ### One-command preview with live reload (recommended)
 
-Preview any scene JSON directly with the packaged `sim_bridge/run.py` helper — no manual packing or ESP-IDF build required:
+Use `scenes/main.json` from [Getting Started](../getting-started.md#3-add-a-scene).
+Run this from an application with ESP-GSP installed in `managed_components`.
+For an unpacked component, use the full path to its `tools/sim_bridge/run.py`.
+If you only have the two tools, skip to [manual packing](#manual-pack-and-launch).
 
 ```sh
 python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py \
   --scenes scenes/main.json --watch
 ```
 
-Whenever `scenes/main.json` or its referenced images, fonts or components change, the preview rebuilds and reloads on the same browser URL. If an edit fails validation, the diagnostic prints to the terminal while the previous preview stays open. Pass `--i18n i18n.json --locale ar` to live-preview localized and RTL layouts (edits to translation files also trigger `--watch` reloads), or pass `--headless --dump final.png` for a single-command screenshot.
+Whenever `scenes/main.json` or its referenced images, fonts or components change, the preview rebuilds and reloads on the same browser URL. If an edit fails validation, the diagnostic prints to the terminal while the previous preview stays open. Pass `--i18n i18n.json --locale ar` to live-preview localized and RTL layouts (edits to translation files also trigger `--watch` reloads), or replace `--watch` with `--headless --dump final.png` for one screenshot.
+
+The runner reuses compiled simulator code only within this session. Each reload starts a fresh UI. The terminal reports time until the simulator is ready. For reloads, timing starts when the change is detected and excludes browser repaint.
 
 ### Manual pack and launch
 
-You can also pack the [Getting Started scene](../getting-started.md#3-add-a-scene) and run `gsp_sim_host` directly:
+Pack the [Getting Started scene](../getting-started.md#3-add-a-scene) to create `app.gspb` and its `app_gsp.api.json` for named automation.
 
 ```sh
-gspc pack scenes/main.json --deployable -o app.gspb
-gsp_sim_host --bundle app.gspb --frames 0
+gspc pack scenes/main.json --deployable --api-header app_gsp.h -o app.gspb
+gsp_sim_host --bundle app.gspb --api-json app_gsp.api.json --frames 0
 ```
 
-For offline environments, place matching `gspc` and `gsp_sim_host` binaries in one directory and set `GSP_TOOLS_DIR`; both CMake builds and `sim_bridge/run.py` pick them up automatically.
+Open the URL printed in the terminal. Check the resolution and pixel format below the display.
 
-The host prints the preview URL to stderr. Open it in a browser to see:
+1. The preview shrinks to fit the window. Select **1:1** to inspect individual pixels, then **Fit** to restore automatic scaling.
+2. Click or drag on the display. Use **Reset** to start over. For bundles with multiple scenes, use **‹** and **›** to switch scenes.
+3. Open **Logs → Events** to check the callback name, scene and argument. Without a matching API entry, the log shows the action ID. C/WASI output appears in a separate tab. Open **Help** to see why a control is unavailable.
+4. For AI assistance, choose **Copy details** and include the steps and expected result. The JSON excludes file paths, logs and scene assets.
 
-- a live canvas rendering the simulated display;
-- mouse click and drag mapped to pointer input;
-- 25 %–400 % zoom;
-- scene navigation buttons (◀ ▶ ↺);
-- a tabbed log panel showing callback events and runtime output.
-
-Use this mode during authoring to see layout changes, animation, and
-navigation in real time without a target build. Closing the browser does not
-stop the host; press Ctrl-C or send the control API `quit` method.
+Closing the tab leaves the simulator running. Press Ctrl+C in the terminal or send `quit` through the control API to stop it.
 
 ## Headless testing and screenshots
 
@@ -73,11 +77,11 @@ gsp_sim_host --bundle app.gspb --headless \
     --frames 3 --dump final.png --dump-format png
 ```
 
-Add scripted input to verify interactive paths:
+Tap the example’s power switch. Compare `result.png` with `final.png` to check that it switched on.
 
 ```sh
 gsp_sim_host --bundle app.gspb --headless \
-    --tap 160 120 --wait 5 --tap 80 200 \
+    --tap 160 180 --wait 15 \
     --dump result.png --dump-format png
 ```
 
@@ -103,14 +107,15 @@ Backend shared library and an optional Socket executable. Business sources
 keep using `esp_gsp.h` and generated component helpers. Python builds and
 supervises the session.
 
-Install Python 3.10+, CMake 3.20+, a native C11 compiler and `esp-gsp-tools`.
-After your IDF project has resolved its ESP-GSP dependency (for example with
-`idf.py reconfigure`), run a packaged example from the application root:
+Install Python 3.10+, CMake 3.20+ (3.21+ for Visual Studio or Xcode generators), a native C11 compiler and `esp-gsp-tools`.
+After `idf.py reconfigure` installs ESP-GSP, copy the example once from the
+application root so CMake can prepare fonts outside `managed_components`.
+For later previews, run only the last command.
 
 ```sh
 python -m pip install -U esp-gsp-tools
-python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py \
-  --project managed_components/espressif__esp-gsp/examples/usage/hello_world/pc
+python -c "import shutil; shutil.copytree('managed_components/espressif__esp-gsp/examples/usage/hello_world', 'hello_world')"
+python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py --project hello_world/pc
 ```
 
 On Windows, use a compiler developer terminal and `C:/path/to/tool.exe`
@@ -201,8 +206,7 @@ gsp_sim_host --bundle app.gspb --frames 0 --api-enable \
     --api-json app_gsp.api.json
 ```
 
-Then drive the simulator from any JSON-RPC client. A typical verification
-flow:
+Use a JSON-RPC client with `Content-Length` framing. Wait for each reply before the next step.
 
 1. `capabilities` — confirm display size, scene count and `named_api`.
 2. `list_objects` / `inspect_object` — discover the target in the current scene.
@@ -225,8 +229,12 @@ To test application logic alongside the UI, connect an application backend:
 ```sh
 gsp_sim_host --bundle app.gspb --frames 0 \
     --backend-listen tcp://127.0.0.1:8684 \
-    --backend-required --api-enable
+    --backend-required --api-enable --api-json app_gsp.api.json
 ```
+
+This starts the simulator and pauses frames until a backend connects. Run the
+[Python backend](../reference/simulator.md#backend-python-example) in another terminal.
+For C applications, follow [Reuse C UI business logic](#reuse-c-ui-business-logic) to start both together.
 
 The backend receives `callback` notifications when the user interacts with
 the UI and drives the display through `set_text`, `set_value`, `drawer_open`,

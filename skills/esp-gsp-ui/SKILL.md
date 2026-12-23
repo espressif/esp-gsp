@@ -42,7 +42,15 @@ to the change and honor the user's requested scope.
 
 ## Establish the selected contract
 
-Identify the application root, active component, GSPC executable, Bundle and
+For a Studio export, open the directory containing `delivery.json`. With
+GSP MCP or DeepSeek Harness, start with `gsp_project_context`. Use the tool
+name advertised by the client, including any server prefix. Confirm that
+`project.path` is the intended app before testing scenes, especially after
+switching workspaces. Check
+`build-context.json` for source inputs. For a precompiled delivery with
+`firmware-context.json`, follow `next_call` to preview without a compiler.
+
+For ESP-IDF, identify the application root, active component, GSPC executable, Bundle and
 affected scenes. Use `gspc doctor <project> --build <build-dir>` for an existing
 build and reuse its observed Bundle context for checks and previews. Resolve
 missing tools, contexts or target facts through the
@@ -66,8 +74,9 @@ For requirements or a reference image, determine screen states, hierarchy,
 dynamic values, actions, assets and acceptance criteria. A reference image is
 visual guidance unless identified as a product asset. Reconstruct text and
 controls as native objects. Preserve existing scene and callback names when
-modifying a screen; prefer `parent_name` for relationships that should survive
-object insertion or reordering. Array order also controls paint/hit order.
+modifying a screen. Use `parent_name` by default for new parent relationships
+so they survive insertion or reordering. Each referenced name must identify
+exactly one object in the scene. Array order still controls paint and hit testing.
 
 Use the selected version's layout, styles, themes and reusable components
 where they fit the design. Keep layout, static content and declarative actions
@@ -164,6 +173,9 @@ test path. Reuse the shared C Backend when it covers that behavior:
   covering input boundaries, confirm/cancel, return/reenter and empty/error states.
 - Use optional scenario `checks`/`check` labels to track assertion coverage and
   keep failed or unverified items visible rather than counting them as passed.
+- For a bar and label that must match, submit `VALUE` and `TEXT` from one sample
+  with `esp_gsp_update_submit`. Check the receipt for partial failure. Verify
+  both in one screenshot, including after pause, drag-out and resume if supported.
 - When advertised, use `get_property` and `wait_property` for scalar runtime state,
   `wait_keyboard_text` for keyboard buffers, and callback events plus
   screenshots for behavioral and visual verification.

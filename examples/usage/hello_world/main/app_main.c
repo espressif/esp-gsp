@@ -46,6 +46,17 @@ void app_main(void)
         ESP_GSP_ESP_LCD_CONFIG_INIT();
     esp_config.display = display;
     esp_config.touch = touch;
+#if CONFIG_EXAMPLE_LCD_INTERFACE_ST77926
+    /* ST77926 aligns physical X and width to groups of four pixels. */
+    if (display.hw.rotation == ESP_DISPLAY_PRESENT_ROTATE_90 ||
+            display.hw.rotation == ESP_DISPLAY_PRESENT_ROTATE_270) {
+        esp_config.render_alignment.y_pixels = 4;
+        esp_config.render_alignment.height_pixels = 4;
+    } else {
+        esp_config.render_alignment.x_pixels = 4;
+        esp_config.render_alignment.width_pixels = 4;
+    }
+#endif
     ESP_ERROR_CHECK(esp_gsp_esp_lcd_start(&app_config, &esp_config, &ui));
     ESP_ERROR_CHECK(hello_ui_init(ui, &s_hello));
     ESP_LOGI(TAG, "Minimal UI started, pixel_format=%s",

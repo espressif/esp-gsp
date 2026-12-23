@@ -1,32 +1,57 @@
 # ESP-GSP Hardware Benchmark
 
-This example exercises the renderer and interaction surface on real
-display targets. It covers controls, components, text, image fit and runtime
-scaling and rotation, animations, Canvas, fixed and variable-height scrolling, elastic
-message bubbles, drawers, navigation, transitions, and a dense mixed-content
-render-saturation scene under continuous updates.
-
-All 58 cases loop their workload throughout their dwell window. The first lap
-warms caches; every following lap prints a fresh measured summary and starts
-again automatically after an on-screen results carousel. No touch input is
-required or enabled by default. Use a 660-second capture initially
-and extend it if the final summary has not arrived. Slow boards may need extra
-time to finish an in-flight drawer cycle or transition.
+Run **one 68-case loop** on the target display. A warm-up lap is followed
+by a measured lap, a results carousel and a new measured lap starting at
+Orbit. No touch or extra application artwork pack is required.
 
 ## Quick start
 
-1. In `examples/performance/benchmark`, select your board's [build profile](#build) below
-   and run its build command in an exported ESP-IDF environment.
+1. From `examples/performance/benchmark` or the extracted `benchmark`
+   directory, choose the [build command](#build) for your board and wiring.
 2. Flash and monitor the same build directory, for example
    `idf.py -B build_esp32p4 -p PORT flash monitor`. Replace `PORT` with the
-   confirmed device port. The demo starts automatically; no interaction is needed.
-3. Wait for `bench: warm-up lap done, measuring`, then
-   `bench: measurement end`. Read the on-screen result cards or retain the
-   complete serial log. FPS means submitted engine frames, not measured panel refresh.
-4. For repeatable qualification, use [matrix capture](#capture-a-board-matrix)
-   and [log validation/comparison](#compare-logs). Use [soak mode](#saturation-soak)
-   to repeat one case longer, or the [native C UI backend](#native-c-ui-backend)
-   to inspect layouts without hardware.
+   confirmed device port. Use `idf.py --preview` on S31.
+3. Check `bench: run mode=full cases=68` and `protocol=32`. Save the log
+   from boot through `bench: warm-up lap done, measuring` and the first
+   `bench: measurement end`. Allow about 12–14 minutes; slow panels and
+   in-flight gestures can take longer. [Automated capture](#capture-a-board-matrix)
+   resets the selected boards; close other monitors first.
+4. Export the validated log with Python 3.10+:
+
+```sh
+python3 tools/app_report.py boot.log > cases.csv
+```
+
+For a single workload use [soak mode](#saturation-soak). Without a board,
+preview Orbit with the [native PC backend](#native-c-ui-backend).
+
+## Reading the results
+
+Compare the **same case**, not a mixed-rate lap average. A slow case can
+be valid. A missing or inconsistent workload record is not a valid result.
+
+- The 23 paced cases target 20, 30 or 60 updates/s over 3 s with native
+  damage. Check `updates` and `skipped` first: a missed driver slot is not
+  a dropped display frame. Then compare actual FPS and commit intervals.
+  Lower CPU at a lower achieved rate does not prove matched-rate efficiency.
+- For `CACHED`, `SCROLL`, `READER`, `CARDS` and `OPACITY`, `unchanged`
+  counts updates where all integer positions stayed the same. For example,
+  180 updates with 27 unchanged positions and 153 commits means the driver
+  met its 60 Hz schedule. The actual submission rate is still about 51 FPS.
+  `LIVE` regenerates its pixels even when its position stays fixed.
+- The 35 stress pages and 10 transitions or gestures report `work_units`
+  independently of background repaint traffic. Units are case-specific:
+  GIF patches, QOI publications, Canvas callbacks or completed operations.
+- Result cards show per-case FPS, CPU and render/submit milliseconds. The
+  header shows CPU and page number, not a combined score. On-screen values
+  are rounded. Use [raw metrics](#metrics) and [compare logs](#compare-logs)
+  for optimization work.
+
+## Visual showcase
+
+`idf.py -DGSP_BENCH_SHOWCASE=ON build` loops six selected pages for eight
+seconds each without scoring. Disable soak and Presenter metrics first.
+Restore `-DGSP_BENCH_SHOWCASE=OFF` for measurements.
 
 ## Coverage and pressure modes
 
@@ -34,7 +59,7 @@ time to finish an in-flight drawer cycle or transition.
 | --- | --- |
 | Primitives and blending | Rectangles, rounded containers, shapes, gradients, six arcs, translucent fills/layers and overlays |
 | Text and scrolling | Labels, full-screen text, scrolling rows, grid album, variable-height message bubbles, three momentum wheels |
-| Media | Nine-image RGB/alpha/QOI grids, runtime scaling, arbitrary/cardinal rotation, wallpaper, four GIF players and sparse animation patches |
+| Media | Eight moving RGB/alpha images, nine-image QOI grid, runtime scaling, arbitrary/cardinal rotation, wallpaper, four GIF players and sparse animation patches |
 | Controls and navigation | Clock needles, widgets, page flow, stack view, tab/table/keyboard/modal composites, repeated drawer open/close |
 | Motion and composition | Static and template-instance movement, Canvas/GRAM-TE workload, mixed industrial render storm |
 | Capacity ladder | 1 / 8 / 32 / 64 overlapping translucent rectangles, fixed size and alpha, deterministic placement |
@@ -45,63 +70,44 @@ All 34 authored widget types in GSPC's registry are present at every supported
 resolution. The [coverage matrix](COVERAGE.md) lists the drivers and checks
 for each case. The stable case table is [`main/bench_cases.inc`](main/bench_cases.inc).
 
-The visual language combines native navy/cyan/amber geometry, generated
-industrial artwork, transparent machinery overlays and a looping radar
-animation. Case headers identify the workload. Results show three cards on
-small displays, six in two columns on wide displays, or six rows on the tall
-480×800 display. Each page lasts three seconds; wall FPS is prominent and
-render/submit milliseconds have separate lines. Results
-display time is excluded from the next measurement. There is no live HUD
-redrawing inside a measured case.
-
-The default `GSP_BENCH_FULL_REPAINT=ON` stresses **every ordinary page** by
-requesting a subtle full-screen background color change every 1 ms, alongside
-its own workload. Transitions instead repeat their real transition/gesture
-pipeline. The timer period is a requested service cadence, not a promised
-update rate or a frame-rate limit: slow rendering delays callbacks, and the
-engine may coalesce updates. The pressure and region lines report what
-actually happened.
-
-Use `-D GSP_BENCH_FULL_REPAINT=OFF` for a separate native-damage run. It keeps
-the same scenes and their normal workload drivers but removes the forced
-background repaint, allowing dirty-region and sparse-animation behavior
-to be observed. Benchmark timers remain active: this is not an idle-power
-test. Full-repaint runs measure sustained composition pressure;
-native runs measure the authored update patterns. Do not combine their scores
-or describe full repaint as evidence of dirty-region efficiency.
+`GSP_BENCH_FULL_REPAINT=ON` (default) requests a background color change
+every 1 ms on the 35 stress pages only. The render task may delay or
+coalesce updates. `-D GSP_BENCH_FULL_REPAINT=OFF` keeps the same drivers
+but removes forced repaint to expose dirty-region behavior. This is not
+an idle-power test. Paced cases and transitions keep their own update
+policies in both modes. Keep native and full runs separate.
 
 ## Data collection and publication
 
-Collect two independent boots per mode in native/full/full/native order. Each
-boot must complete its warm-up and all 58 measured cases. Retain the complete
-serial logs, build/configuration hashes and device identity checks together.
-The [offline tools](tools/README.md) validate this evidence, export the public
-CSV/JSON matrix and render the bilingual hardware statistics pages. They do
-not flash, reset or monitor devices.
-
-Published results retain the GSP, compiler and SDK identities captured during
-measurement. Reproducing those results requires the recorded versions and
-configuration; new runs from this branch need their own provenance. The
-published [framework comparison](https://docs.espressif.com/projects/esp-gsp/master/guide/performance/index.html) and
-[hardware matrix](https://docs.espressif.com/projects/esp-gsp/master/guide/hardware-benchmark/index.html) keep their
-measurement groups and resource costs separate.
+Record the board identity, SDK revision, configuration, firmware and logs.
+For optimization decisions alternate at least three independent boots per
+build on the same board; see [repeat comparisons](tools/README.md#screen-repeated-builds-before-publication).
+The [hardware results](https://docs.espressif.com/projects/esp-gsp/master/guide/hardware-benchmark/index.html)
+separate the protocol 32 single-lap snapshot (12 boards, one mode each)
+from the historical protocol 30 matrix (13 boards, both modes). Protocol 32
+retains the 68 cases of 31 but adds cadence records and changes the drag-cancel
+endpoint. Rebuild both sides of an A/B comparison with the same benchmark
+and protocol.
 
 ## Native C UI backend
 
-`pc/` directly compiles `main/bench_workload.c` with
-[sim_bridge](https://github.com/espressif/esp-gsp/blob/master/tools/sim_bridge/README.md). No copy or rewrite of that
-business source is needed. From an application's root with ESP-GSP installed
-under `managed_components`:
+`pc/` directly compiles `main/bench_apps.c` with
+[sim_bridge](https://github.com/espressif/esp-gsp/blob/master/tools/sim_bridge/README.md). From the application root,
+copy the example once so CMake prepares its fonts and assets outside
+`managed_components`. The first build downloads the example assets unless the
+archive is already cached. Repeat only the last command for later previews.
 
 ```sh
 python -m pip install -U esp-gsp-tools
-python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py \
-  --project managed_components/espressif__esp-gsp/examples/performance/benchmark/pc
+python -c "import shutil; shutil.copytree('managed_components/espressif__esp-gsp/examples/performance/benchmark', 'benchmark')"
+python managed_components/espressif__esp-gsp/tools/sim_bridge/run.py --project benchmark/pc
 ```
 
+To preview edits in an extracted Benchmark project, run from its root after
+configuring the target and use `--project pc` to select your local copy.
 The runner automatically selects the component's GSPC and simulator versions.
 Use `GSPC_EXECUTABLE` / `GSP_SIM_EXECUTABLE` for executable overrides.
-The PC adapter selects the RGB565 profile and drives the shared tween timer.
+The PC adapter opens the same RGB565 primary scene and drives Orbit.
 This is a UI logic reuse example, not the full benchmark harness: board
 setup, automatic page cycling, Canvas/media producers, dynamic list
 fixtures and performance measurements are not ported. Backend mode disables
@@ -110,226 +116,73 @@ below for benchmark results.
 
 ## Metrics
 
-- `wall throughput`: engine frames divided by measured case wall time; not an
-  optical measurement of panel refresh rate.
-- `active throughput`: frames divided by render-path busy time, including
-  buffer and presentation waits; excludes UI service and time outside that
-  path, so it is neither CPU utilization nor achieved FPS.
-- `rndr ms`: average rasterization time per frame.
-- `subm ms`: average non-raster frame time, including buffer acquisition,
-  cache synchronization, panel submission and waits.
-- `svc us`: average queued-command/input service time per render-task iteration;
-  excludes application timer callbacks and is not total UI processing time.
-- `qcmd/s`: commands drained from the queue per measured second. Calls made
-  inline on the render task are not counted. The raw log field remains
-  `commands` for compatibility; this is not total applied update rate.
-- `CPU busy`: whole-system scheduled non-idle runtime, normalized over every
-  configured core. Protocol 30 samples the FreeRTOS idle-task runtime counters
-  and the 64-bit ESP_TIMER total counter at each case boundary. The formula is
-  `100 * (cores * total_us - (idle_us - idle_adjust_us)) / (cores * total_us)`.
-  One fully busy core
-  on a two-core build contributes 50%. This is separate from render busy time,
-  active throughput and UI-step time; it also includes other scheduled tasks.
+The CPU and FPS windows use the same ESP_TIMER endpoints after page setup
+and before logging. A case finishes its in-flight gesture or transition;
+use actual `elapsed_us`, not nominal dwell. Warm-up, result pages and
+between-case logging are excluded. Asynchronous setup may still overlap
+sampling. Aggregate counters sum case windows, not rounded rates.
 
-`bench: cpu[case]` reports `valid`, `busy_bp` (hundredths of one percent),
-`cores`, `windows`, `window_us`, `total_us`, summed `idle_us`, each core's
-`core_idle_us`, `tolerance_us`, summed `idle_adjust_us`, each core's
-`core_idle_adjust_us`, `snapshot_us`, and absolute `start_us`/`end_us` endpoints.
-`idle_us` and `core_idle_us` always retain the raw measured deltas. A runtime
-counter updated at task switches can place an idle endpoint slightly beyond
-the ESP_TIMER window. Protocol 30 permits this excess only up to one configured
-FreeRTOS tick (`ceil(1000000 / FREERTOS_HZ)` microseconds; 1000 us at 1000 Hz).
-For each core, the adjustment must equal `max(raw_idle_us - total_us, 0)`;
-only that excess is removed from the idle value used in the CPU formula.
-No adjustment is applied to raw deltas that fit within the window.
-The change in reported busy percentage caused by adjustment is exactly
-`100 * idle_adjust_us / (cores * total_us)` percentage points, bounded by
-`100 * tolerance_us / total_us` for one window. This bound audits the clipping
-effect; it does not bound interrupt attribution or all scheduler sampling error.
-CPU and FPS wall windows share the same ESP_TIMER endpoints after page
-preparation and before result logging. Asynchronous setup work can still
-overlap the window. `bench: aggregate cpu` sums the disjoint case windows and
-their raw idle deltas and per-window adjustments, then calculates utilization
-from the summed capacity;
-it does not average per-case percentages or include gaps between cases.
-The aggregate never reapplies clipping to cumulative counters: even when summed
-raw idle fits within summed capacity, its per-window adjustments remain included.
-`compare_logs.py` reports aggregate CPU busy and, with `--details`, each case;
-CPU changes use percentage points. Python consumers can read `Run.cpu_pages`
-and `Run.cpu_aggregate` (`CpuSample.busy_percent` plus the raw and adjustment
-fields; `idle_used_us` and `busy_adjustment_percentage_points` are derived).
+- **Wall FPS** = `frames × 1000000 / elapsed_us`. These are submitted
+  engine frames, not optical refresh. An unchanged update may submit none.
+- **Active FPS** divides by render-path `busy_us` instead. This includes
+  `render_us` (raster) and `submit_us` (buffer acquisition, synchronization,
+  transfer and waits). Do not add these fields to `busy_us`. Viewport
+  snapshots can contribute frames outside this path.
+- **Paced P50/P95** use nearest rank over all N−1 gaps between successful
+  Presenter commits. `late` counts gaps exceeding 1.5 target periods.
+  `max_late_run` counts consecutive late gaps; `max_skip_run` counts
+  consecutive missed driver slots, including leading and trailing slots.
+  Stationary coordinates may lengthen raw gaps. The commit timestamp is
+  taken on return, not at VSYNC.
+- **Transition latency** uses the latest 16 or fewer completions for P50
+  and P95, and all completions for mean/max. Check `no_visual` and
+  `path_failures`. `DRAG_CANCEL` measures from release injection through
+  the LCD transition's return to origin, not just the release call as in
+  protocol 31. No return frame, a backend error or a missing completion
+  invalidates the sample. This does not measure optical completion.
+- **CPU busy** estimates all-core scheduled non-idle time:
+  `100 × (1 − (idle_us − idle_adjust_us) / (cores × total_us))`.
+  One busy core on a dual-core board contributes 50%. CPU time per frame
+  includes all tasks and can exceed wall time per frame.
 
-CPU instrumentation enables `FREERTOS_GENERATE_RUN_TIME_STATS`,
-`FREERTOS_RUN_TIME_COUNTER_TYPE_U64` and
-`FREERTOS_RUN_TIME_STATS_USING_ESP_TIMER` in the benchmark configuration.
-It adds runtime-counter updates at task context switches and two system-state
-snapshots per case. Snapshot scratch storage is a static array of 64
-`TaskStatus_t` entries; sampling allocates no heap memory. Each snapshot scans
-task state and stack high-water marks while the kernel protects its task lists.
-`snapshot_us` records the combined duration of both boundary captures; boundary
-overhead is partly inside the measured interval and is not subtracted.
-FreeRTOS accounts runtime on task switches, so endpoint idle counters have
-scheduler-resolution error, and interrupt time is attributed to the interrupted
-task. This is an idle-based utilization estimate, not an ISR-time trace.
+The example enables FreeRTOS runtime statistics with 64-bit ESP_TIMER
+counters. Each boundary samples at most 64 tasks into static storage.
+The two snapshots cost `snapshot_us` combined; the portion inside the
+window is not subtracted. Idle counters advance at task switches and
+interrupt time is attributed to the interrupted task. This is not an ISR trace.
 
-Every configured core must have exactly one matching idle-task handle in each
-snapshot. Missing/overflowed snapshots, backwards counters, idle excess above
-the one-tick limit and invalid windows produce `valid=0 busy_bp=-1`.
-The parser rejects these runs instead of reporting zero utilization. Protocol
-30 requires complete CPU records and checks their raw and adjustment arithmetic,
-per-core bounds, disjoint endpoints and FPS-window agreement. Protocol 29 retains
-its strict unadjusted CPU validation; earlier protocols keep CPU unavailable.
-The fingerprint records CPU method, clock, counter width, core count, scratch
-capacity, scope, tick frequency and adjustment rule. Compare performance only
-with matching instrumentation; the 58 workloads are unchanged by protocol 30.
+Each core must have one identifiable idle task. Protocols 30 and later retain
+raw idle deltas and subtract only `max(raw_idle_us − total_us, 0)` per core
+per window, limited to one tick (`ceil(1000000 / FREERTOS_HZ)` µs).
+The adjustment changes reported busy by
+`100 × idle_adjust_us / (cores × total_us)` percentage points; it is not
+a bound on overall measurement error. The lap sums these adjustments
+without clipping again. Missing snapshots, backwards counters or larger
+excess invalidate the sample (`valid=0 busy_bp=-1`), not zero CPU.
 
-Native animation phase and dirty-region size can change the work per submitted
-frame. Compare `bench: detail` frame counts with `bench: regions` output pixels,
-and confirm short-window differences with the same fixed case and dwell time.
+### Diagnostics
 
-`bench: ui[case] steps=N step_us=T` records the complete UI-core steps,
-including application timers, physics, and viewport snapshot capture/composition.
-It reuses `esp_gsp_property_stats()` under the existing `GSP_PROFILE_SERVICE`
-instrumentation; reading it adds no timer to the hot path. `aggregate ui`
-sums those per-case totals. `compare_logs.py --details` displays their changes.
-`bench: viewport[case]` records attempted, started, reused and skipped snapshots,
-plus the final active state and fallback reason, using the existing debug counters.
-
-Release prebuilt libraries may omit service profiling. In that case the
-fingerprint reports `service_profile=off ui_timing=off`, and service and UI-step
-values are unavailable; their raw counters are zero placeholders. The comparison
-tool treats them as unavailable. Frame, render and submit measurements remain
-available.
-Compare runs only when these settings match.
-`GSP_BENCH_DIAGNOSTICS=ON` requires a source build because the release library
-does not include per-opcode render profiling.
-
-The ordinary render-path `busy_us` already contains raster and submission time;
-do not add those three fields together. UI `step_us` is disjoint from ordinary
-rendering and command/input `service_us`, but contains its inline property-update
-work. Scene-transition preparation before the UI-core body is outside `step_us`.
-These fields are breakdowns, not CPU utilization or a replacement for measured
-wall time. Viewport snapshots increment frame counts while their work is in
-`step_us`; `busy fps` therefore cannot measure their capacity. Unchanged updates
-can produce no frame. Compare interaction counts, latency and work counters too.
-
-Protocol 27 gives each page an unscored preparation step before sampling its
-counter baseline. Tween direction and explicit endpoints restart on entry; the
-one-second waveform is scheduled relative to that page instead of inheriting a
-global timer phase. Grid entry releases contacts, refreshes the endpoint
-generation and returns the live offset to zero, cancelling coasting. Setup UI work and logging finish before the following page's counter baseline.
-This is not a display-completion fence: asynchronous setup transfers may extend
-into the scored interval, and wall time retains their actual cost.
-This makes initial state repeatable; the standard mode still uses real time,
-so slower rendering can change the number of serviced samples. Use fixed-input
-replay for equal-work capacity comparisons. Do not compare protocol 27 scores
-against earlier protocols as an implementation speedup.
-
-The log also records exact frame and microsecond counters, transition paths,
-Canvas publication, media decode backends, and a target configuration
-fingerprint, including the embedded bundle CRC. A valid run must complete the
-measured lap through `bench: measurement end` without panic, watchdog,
-assertion, display underrun, unexpected scene changes or physical-input logs.
-
-Aggregates divide summed frame counts by summed measured times; they are not
-averages of page FPS. Per-page counters are captured before printing. Media
-and Canvas deltas reset for each measured lap; explicitly labeled lifetime
-peaks remain lifetime values. Sampled heap deltas are not exact allocation
-high-water marks. Console output, warm-up and inter-page setup are not part of
-the summed page duration.
-
-Each `pressure[...]` line separates callback `ticks`, update `requests`,
-`accepted`, queue-timeout `rejected`, and unexpected `errors`. Accepted requests
-are not rendered frames or necessarily queued commands. These callbacks run
-on the render task and normally dispatch inline; this is render saturation,
-not a cross-task queue-admission stress test. `regions[...]` records the normal
-region planner's output pixels and full-region promotion counts, not panel-bus
-traffic. Snapshot composition can submit frames without running that planner;
-use frame/transition counters for those paths. A refused command must never
-inflate throughput.
-
-The `render storm` page is the saturation workload. Every 4 ms it attempts
-nine updates: four translated alpha-image composites, four meters, and one
-shared color update. Its result reports attempted `commands` separately from
-queue-timeout `rejected` commands and unexpected `errors` (which invalidate
-the run). Rejection counts must not inflate throughput; use the page's
-measured frame, render and submit counters when comparing targets.
-
-The capacity ladder changes only the number of alpha-128 rectangles. Object
-size and the first N positions remain identical across tiers at one resolution;
-the `capacity[...]` line records count, box size and alpha. All tiers include
-the same header/background overhead, so these are composition workloads, not
-isolated blend-kernel timings. Geometry scales with the logical resolution.
-
-The dropdown case repeatedly opens the menu, selects the next of three output
-pipeline labels, and checks the selected index. These labels are demo choices;
-they do not reconfigure the display hardware. A valid result requires positive
-verified selections and zero errors.
-
-Protocol 28 drives each grid drag over 600 ms using wall time, sampling at
-most once per 16 ms and resting for one second after release. Slower render
-loops can complete the gesture with fewer samples. Compare aggregate scores
-only with the same protocol because the grid workload changed.
-
-Protocol 25 drives the messages page from the 1 ms pressure callback, advancing
-once per completed frame. Each step moves one quarter of the logical screen
-height within a one-screen-height range and reverses at either endpoint without
-pausing. Each lap restores 32 messages and the same starting offset. This tests
-scrolling and row recycling at the achieved frame rate without a fixed velocity
-or a periodic fling delay. The case runs as part of the full benchmark suite.
-Four history messages are prepended at 750 ms and one message is appended at
-2250 ms. The trailer reports successful upward/downward scroll commands in `up`
-and `down`, plus `prepends` and `appends`. Protocol 25 checks that scroll commands
-keep pace with rendered frames. Compare results within the same protocol and
-display configuration.
-
-Protocol 26 resets PageFlow to page 0 on every entry and requests the next page
-every 750 ms of wall time, waiting for the previous transition to settle.
-The viewport has no tab-bar reservation. `page_flow completed=... pages_mask=...`
-counts observed page-and-offset completion, excluding the initial reset.
-A valid measured run requires at least three completions, all three pages
-(`pages_mask=7`) and zero errors; a short soak that cannot cover this cycle is
-not a valid result. Earlier protocol scores do not establish this motion coverage.
-
-The composites page gives each tab 15 seconds on C3 (45 seconds total) and
-12 seconds on other targets (36 seconds total). `keyboard_window_ms` in the
-configuration fingerprint records the per-tab window. It drives the keyboard
-at a 4 ms event cadence with a 255-byte edit buffer. Protocol 16 and
-later require the final verified text to exceed the 63-byte command inline
-threshold; the parser rejects runs that do not reach that boundary. During long
-soaks the keyboard alternates typing and deletion within its bounded buffer,
-so it keeps doing useful work without overflowing it.
-
-The `image rotation` page updates two 96 x 64 opaque images every 16 ms. One
-uses a continuously changing arbitrary angle; the other cycles through
-0/90/180/-90 degrees to cover the cardinal acceleration route. The workload
-result must report two successful commands per update. Its page row therefore
-represents the combined end-to-end cost of one arbitrary and one cardinal
-rotation, not an isolated kernel microbenchmark.
-
-The image-scale case changes display scale on four images. With a decoded-image
-cache it also publishes an 80×60 dynamic QOI; without one all four retain
-their compiled RAW sources, because encoded region decoding does not support
-runtime scaling. Cache-free dynamic QOI publication is exercised separately by
-`P_QOI`. The startup fingerprint records `image_cache` and `scale_source`;
-unsupported requests or failed publication are not successful workload coverage.
-
-The `anim sparse` page keeps an orientation-readable grid fixed while two
-distant 8 x 8 markers alternate color every 50 ms. It exercises animation
-multi-patch compilation and persistent-frame composition; background changes,
-trails, or missing markers indicate a visual failure.
-Use native-damage mode when evaluating its partial-update efficiency; default
-full-repaint mode adds full-screen composition pressure.
-
-Cross-fade and fade-through-black are visually successful only when both
-`no_visual` and `path_failures` are zero. When snapshot memory is unavailable,
-cross-fade safely degrades to a direct, zero-snapshot fade-through-black;
-`direct` records that route. A direct switch with `no_visual=1` completes
-navigation safely but is not a rendered transition result.
-Transition latency mean and maximum cover all completed transitions in that
-page window. `p50`/`p95` use the latest at most 16 completions, explicitly
-identified by `latency_window=latest samples=N`; they are not whole-soak
-percentiles when more than 16 transitions complete.
+- `pressure` records ticks, requested/accepted/rejected updates and errors.
+  The callbacks normally dispatch inline. `qcmd/s` counts only drained
+  queue commands and `svc us` covers command/input service per iteration.
+  Neither includes inline application updates.
+- `regions` reports planned pixels, not bus traffic. `viewport` reports
+  snapshot attempts, starts, reuse, skips and fallback. UI `step_us`
+  includes timers, physics and snapshot work; `aggregate ui` sums it.
+  With `service_profile=off ui_timing=off`, zero service/UI counters mean
+  unavailable, not free. `GSP_BENCH_DIAGNOSTICS=ON` requires a source build.
+- `-DGSP_BENCH_PRESENT_METRICS=ON` adds per-case commit samples, buffer
+  waits, wait time and timeouts. When `scanout=1`, `supply_misses` counts
+  intervals with a backlog at the preceding VSYNC but no confirmed switch.
+  This cannot prove optical frame loss. Keep instrumentation identical for A/B.
+- `P_QOI` permits one replacement in flight to avoid cancelling pending
+  decodes. The last publication can extend the window by up to one second
+  plus scheduler delay. Accepted and published counts must match.
+  `P_SCALE` uses a dynamic QOI only with the image cache enabled; otherwise
+  it scales compiled RAW inputs. Check `image_cache` and `scale_source`.
+- Media and Canvas deltas reset each measured lap. Lifetime peaks do not.
+  Sampled heap deltas are not allocation high-water marks. For workload
+  details, command counts and success criteria see [coverage](COVERAGE.md).
 
 ## Build
 
@@ -391,6 +244,12 @@ idf.py --preview -B build_esp32s31_rgb888 \
   set-target esp32s31 build
 ```
 
+The ESP32-S31 ST7262 RGB888 example requests an 18 MHz pixel clock in
+1.13.0, down from 20 MHz in 1.12.2. This leaves more bandwidth for concurrent
+LCD scanout and rendering. When comparing rendering performance, match the
+pixel clock, PSRAM speed and XIP settings on both builds. See the
+[display guide](https://docs.espressif.com/projects/esp-gsp/master/guide/display/index.html) for details.
+
 Additional C5, P4-EYE, S31 RGB480 and Mosaico configurations are listed in the
 [benchmark board adapters](boards/hw_init/README.md).
 
@@ -402,11 +261,42 @@ The checked-in profiles are examples for specific boards, not a complete list
 of supported panel combinations. Verify panel timing, buffering, rotation,
 byte order, and anti-tearing behavior on the product hardware.
 
+For 90° or 270°, use a square display or the 480×800 RGB565 scene on an
+800×480 RGB panel. For the other profiles, choose 0° or 180° in the
+benchmark. [Hello World](https://github.com/espressif/esp-gsp/blob/master/examples/usage/hello_world/README.md) also includes
+rotated scenes for ST77926, ILI9341 and EK79007.
+
 Add `-D GSP_BENCH_DEPLOYABLE=ON` to any build above to embed GMD metadata and
 start the same benchmark through `esp_gsp_deployable_bundle_open()`. The
 default remains the generated component-directory path. The startup log prints
 `bench: bundle directory=deployable` or `generated` so captures identify the
 path under test.
+
+### Draw-buffer tuning
+
+Add `-D GSP_BENCH_DRAWBUF_LINES=24` to an IDF build to request 24 rows
+per draw buffer. Use `-D GSP_BENCH_DRAWBUF_COUNT=1` or `2` to control the
+number of buffers independently. Reset both cached options to `0` for the board preset.
+The build rejects values above the logical height. On C3, C5 and C61,
+the board adapter also sizes the SPI host for the requested RGB565 tile.
+On the C3 knob board, a request larger than the default tile budget uses
+one buffer to leave internal RAM for the render task. The build rejects an explicit request
+for two such buffers. If the board reports that a single tile exceeds
+the largest available DMA block, reduce the row count.
+When porting to another board, budget for a complete color transfer in
+`max_transfer_sz`. For TE panels with indirect DMA, use the staging slot
+size. Check the actual `drawbuf` value in the Present startup log.
+An allocation fallback can also change the buffer count. Use the
+[draw-buffer study](tools/README.md#screen-repeated-builds-before-publication)
+to compare rows separately from the default benchmark.
+
+With Present 2.1, RGB565 framebuffer presets try 48 KiB per internal draw
+buffer on P4 and 40 KiB on S31 when rows are automatic and DMA memory permits.
+At 1024 pixels wide, two 24-row buffers cost 32 KiB more than two 16-row buffers. Check
+`internal_dma: largest` after startup before adding peripherals.
+Set `CONFIG_ESP_DISPLAY_PRESENT_FB_TILE_PREFERRED_BYTES=0` to keep the
+32 KiB target. RGB888 and SPI/QSPI retain their existing settings.
+Present 2.0 may report the preferred setting as unknown and ignore it.
 
 ### Saturation soak
 
@@ -421,12 +311,12 @@ window to the normal build command:
 
 The first 60-second cycle warms caches. Every following cycle prints a fresh
 measured summary, displays its result, and continues. Other useful IDs include
-`P_ROTATE`, `P_IMGRGB`, `P_IMGARGB`, `P_QOI`, `P_COMPOSITES`, `P_GRID`, and
+`P_ROTATE`, `P_QOI`, `P_COMPOSITES`, `P_GRID`, and
 `P_DRAWER`. The canonical ID, category, display name, and default dwell table
-is [`main/bench_cases.inc`](main/bench_cases.inc); an unknown ID fails at
+is [`main/bench_cases.inc`](main/bench_cases.inc); only `BENCH_CASE` rows support soak. A paced or unknown ID fails at
 startup instead of silently running the wrong workload.
 Set `GSP_BENCH_SOAK_CASE` back to an empty string to restore all-case playback.
-Use at least 45000 ms on C3, or 36000 ms on other targets, for `P_COMPOSITES`
+Use at least 60000 ms on C61, 45000 ms on C3, or 36000 ms on other targets, for `P_COMPOSITES`
 to exercise all three tabs; the default
 60000 ms soak window covers them and repeats the cycle. Drawer and transition
 windows finish their in-flight operation before reporting.
@@ -492,70 +382,33 @@ python3 tools/compare_logs.py \
   --details
 ```
 
-The parser validates raw-counter arithmetic, workload checks and per-case
-pressure evidence, and rejects incompatible or fatal logs before reporting
-differences. Protocol 19 changes scene content and measurement isolation: do not
-compare its scores against older protocols as a renderer improvement. Keep
-pressure mode, soak selection/window and the entire configuration fingerprint
-identical for A/B testing. Hardware acceleration and fallback routes must be
-read from the log, not inferred from a chip name.
+For a long run, save one boot through the last complete measurement and run
+`python3 -B tools/compare_repeats.py --continuous long-run.log --json laps.json`.
+This checks every measured lap. Use the [repeated-build comparison](tools/README.md#screen-repeated-builds-before-publication)
+for independent boots.
+
+Protocols 31 and 32 compare per-case rates from raw counters and CPU changes in
+percentage points. `--details` adds active FPS, service, UI and transition
+data when available. A pair is descriptive, not a repeatability test.
+The tools check the recorded environment and workload; independently
+confirm physical board identity, clocks and acceleration paths.
 
 ## Assets
 
 ### Vector Cases
 
-Protocol 22 includes eight SVG cases in the full run. Protocol 20 introduced
-resize/rotation/tint; protocol 21 added morphing.
-
-| Case | Workload |
-| --- | --- |
-| `P_VECTOR_SIZE` | Color and monochrome images resize in opposite phases from 32 to 96 px; four setters per update |
-| `P_VECTOR_ROTATE` | Color and monochrome 96 px images rotate in opposite directions; two setters per update |
-| `P_VECTOR_TINT` | Two fixed 96 px silhouettes change color; two setters per update |
-| `P_VECTOR_MORPH` | Two selected emblem groups interpolate matching curves in opposite phases; color and A8 paths, two setters per update |
-| `P_VECTOR_MOVE` | Opposite integer translations of fixed-size color/A8 images; two setters per update |
-| `P_VECTOR_FIT` | `contain`, `cover`, `stretch` in non-square boxes; Q16.16 zoom from 0.75x to 1.5x, three setters per update |
-| `P_VECTOR_STYLE` | Decorative paths with even-odd holes, per-paint alpha, cubic/quadratic curves, expanded strokes and local `use` transforms; silhouette visibility toggles, one setter per update |
-| `P_VECTOR_EYES` | Layered iris gaze and actual eyelid curve morphing; 100 ms controller, commands only on target changes (36 per 32 updates), 8-second dwell |
-
-The device frame timer and simulator share the vector update function. Device
-logs include `bench: vector[...] updates=... commands=... errors=...`; the parser
-requires positive updates, exact command counts and zero errors. Protocol 18/19
-logs retain their original case coverage; protocol 20 retains 52 cases and
-protocol 21 retains 53 cases.
-Do not compare aggregate scores across these protocols: the measured workload has changed.
+The device and simulator share the [eight vector drivers](COVERAGE.md#vector-feature-matrix).
+Device logs require positive updates, the expected command count and zero
+errors. The eye case also requires both open and closed states.
 
 Use the matching GSPC, ESP-GSP and simulator versions in the
 [compatibility guide](https://docs.espressif.com/projects/esp-gsp/master/reference/compatibility/index.html).
 
 
-The normal benchmark keeps all existing workloads and includes these eight
-cases in its 58-case cycle. After an isolated run, explicitly clear the cached
-selection when rebuilding the same board build directory:
-
-```sh
-idf.py -B <board-build-dir> -D GSP_BENCH_SOAK_CASE= build flash
-```
-
-Keep the board's existing target, port and profile options. Confirm the boot
-log reports `bench: run mode=full cases=58`; a vector-only soak is not a full
-benchmark validation.
-
-Tint can reuse A8 coverage when the image cache is enabled and has budget.
-Cache-disabled configurations exercise rerasterization instead. The RGB565
-mask composition can use existing PIE/SIMD kernels, but simulator timing is
-not evidence of hardware throughput. Compare `native` and `full` pressure as
-separate measurements.
-
-The eye case uses separately selected `white`, `iris`, `mask` and `rim` parts
-from two compatible SVG states. Iris/highlights translate without deformation;
-the eyelid opening changes curvature and closes completely. These are solid
-background-colored occluding shapes, not SVG clip paths or masks. The iris
-and eyelid animations use the shared property animation engine; their timing
-does not depend on incrementing geometry once per rendered frame.
-The protocol requires observed open and fully closed states, not just successful
-animation calls. Eye size scales up with the panel but is capped at 192 pixels
-per eye; do not treat cross-board scores as equal-pixel CPU comparisons.
+After an isolated run, clear the cached selection with
+`idf.py -B <board-build-dir> -D GSP_BENCH_SOAK_CASE= build flash`, keeping
+the same target, port and profile options. Confirm `bench: run mode=full cases=68`.
+Host frame checks do not measure hardware throughput.
 
 
 ### Generated Media
@@ -571,20 +424,47 @@ artwork changes the workload and invalidates comparisons to the old bundle.
 
 ## Additional board profiles
 
+Use `idf.py set-target esp32c61` for the 320×480 ST77926 QSPI profile
+(8 MB flash, 2 MB PSRAM). See [Hello World](https://github.com/espressif/esp-gsp/blob/master/examples/usage/hello_world/README.md)
+for wiring and landscape scenes. The C61 benchmark uses 0° or 180° and one
+32-row buffer. To test the same 20 KiB of RGB565 pixels split across two
+buffers, set `-DGSP_BENCH_DRAWBUF_LINES=16 -DGSP_BENCH_DRAWBUF_COUNT=2`.
+Compare repeated boots with `--drawbuf-split` and check the internal heap
+separately. A single buffer needs a larger contiguous allocation.
+Grid scrolling repaints the exposed area to respect the four-pixel
+horizontal alignment. Compare runs with the same scene and repaint mode.
+
+Increasing the row count trades internal DMA memory for throughput.
+Check gesture latency as well as frame rate and free memory before
+changing the board preset.
+
 `GSP_BENCH_BOARD_PROFILE` selects benchmark-local LCD wiring and power setup:
 
 | Profile | Target | Display | Defaults fragment |
 | --- | --- | --- | --- |
 | `C5_CO5300` | `esp32c5` | QSPI, 466×466 RGB565 | `sdkconfig.defaults.c5_co5300` |
+| `C5_BADGE` | `esp32c5` | QSPI, 480×480 RGB565 | `sdkconfig.defaults.c5_co5300` |
 | `P4_EYE_SPI` | `esp32p4` | SPI, 240×240 RGB565 | `sdkconfig.defaults.p4_eye_spi` |
 | `S31_GC9503` | `esp32s31` | RGB, 480×480 RGB565 | `sdkconfig.defaults.s31_gc9503` |
 | `S31_MOSAICO` | `esp32s31` | QSPI, 480×480 RGB565 | `sdkconfig.defaults.s31_mosaico` |
 
+On dual-core P4-EYE with XIP and a minimum chip revision of 3.0 or later,
+the 6.1.1 and 6.2.0 SDK version checks enable a workaround for intermittent
+faults before `app_main` (see [esp-idf#19369](https://github.com/espressif/esp-idf/issues/19369)).
+It selects conservative L1 data-cache preload arbitration for this application
+and logs `l1d_preload=until_fetch_done`. Compare results with the same setting.
+Use `-D GSP_BENCH_P4_EYE_L1D_WORKAROUND=OFF` to test the SDK policy after an
+update. The workaround is skipped when the SDK livelock fix is enabled.
+
 Mosaico selects CLK/RST from its board-version eFuse, releases the power-switch
 GPIO and soft-starts the peripheral supply. Its PSRAM-backed presenter uses
-PSRAM DMA, with TE on GPIO43. C5 disables PSRAM XIP in both modes to retain
-snapshot and fade workspace in its 4 MiB PSRAM. Neither profile disables
-transition snapshots.
+PSRAM DMA, with TE on GPIO43. Both C5 profiles disable PSRAM XIP to leave room
+for snapshots. Choose `C5_CO5300` for the round 466×466 panel (X offset 6)
+or `C5_BADGE` for the square 480×480 panel (X offset 0). The two panels use
+different initialization sequences. See the [wiring](boards/hw_init/README.md).
+
+On S31 RGB boards, including GC9503, GPIO33/34 carry LCD data.
+Use a separate console for log capture, such as a USB-to-UART bridge.
 
 The C3 fixture uses a buffered USB Serial/JTAG console with a 2 KiB TX ring.
 Its driver and buffer are included in the firmware's measured resource cost.
@@ -597,7 +477,7 @@ environment, then provide one `--device LABEL PORT LOG` option per board:
 
 ```sh
 python3 tools/capture_matrix.py \
-  --seconds 660 \
+  --seconds 810 \
   --device board-a PORT_A board-a.log \
   --device board-b PORT_B board-b.log
 ```
@@ -615,13 +495,4 @@ build configuration and logs alongside any published result.
 
 ## Mixed effects regression
 
-Protocol 23 adds `P_EFFECTS` (`effects mixed`) at every resolution: charging
-orb, pulse with retained foreground/background opacity, flip card, carousel,
-static baked glass, a cached SVG and alternating runtime QOI images. The
-measured trailer requires nonzero updates, five accepted command submissions
-per update, zero submission errors and successful asynchronous image
-publication with no failures. The 32x32 QOI inputs also match the placeholder
-on no-cache targets; global media checks still validate the complete cycle. Use `GSP_BENCH_SOAK_CASE=P_EFFECTS` for focused
-stress. The host opacity oracle compares static and runtime pixels and checks
-incremental damage in RGB565/RGB888. Inspect the target display for effect
-appearance, clipping and panel output.
+Use `GSP_BENCH_SOAK_CASE=P_EFFECTS` for [mixed effects checks](COVERAGE.md#mixed-effects-regression).

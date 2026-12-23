@@ -25,7 +25,7 @@ Bind、稳定 Key/Property 和原始 Widget/Template API 可用于兼容已有�
 
 ## 独立于固件加载整套 UI
 
-首次在 ESP32-P4、ESP32-S3 或 ESP32-S31 显示板上通过 USB 推送界面，请从[真机热重载示例](../../../examples/usage/device_live_reload/README_zh.md)开始。
+首次推送界面请参考[真机热重载示例](../../../examples/usage/device_live_reload/README_zh.md)。C3、P4、S3、S31 默认使用原生 USB。C61 以及启用 UART0 的 S3 RGB 和 S31 通过 USB 转串口连接，推送时加上 `--uart`。
 
 固件支持加载独立 UI 包后，修改布局、样式或声明式动效只需重新打包场景并交付新包。新增原生 C 回调仍需编译固件。
 在 ESP-IDF 工程根目录打包要交付的场景。以下命令使用[入门场景](../getting-started.md#编写第一个场景)，
@@ -81,6 +81,8 @@ ESP-IDF 上的 setter 把更新提交到渲染任务。返回成功表示更新�
 Getter 读取当前场景已经提交的状态；另一个任务刚调用 Setter 后立即读取，仍可能看到
 旧值。相关标量必须原子可见时，使用 `esp_gsp_component_set_many()` 或
 `esp_gsp_component_set_properties()`，不要依赖多个异步 Setter 的到达顺序。
+例如，时钟组件生成的 `*_set_time()` 一次更新三根指针。PC 桥接每次最多提交
+16,384 项。如果返回 `ESP_GSP_ERR_NOT_SUPPORTED`，请一起升级模拟器和 WASI 模块。
 
 ## 同步栅栏
 
@@ -183,8 +185,9 @@ resume 失败时原应用和 Token 继续保留，供再次恢复；只有成功
 解绑会取消旧显示的待完成帧回执。首帧失败后重试可能再次调用准备回调，注册回调和定时器时应避免重复注册。
 
 待机期间的系统唤醒期限由应用维护。恢复时每个已到期的 UI 定时器执行一次，随后按原周期运行。
-ESP32-P4 待机示例的板测使用 `esp_display_present` 1.2.4。为在帧被取消或面板拒绝提交后恢复局部更新，
-请使用 1.2.4 或更高版本。
+升级到 ESP-GSP 1.13 时，按[显示配置指南](display.md)迁移至 Present 2.x，
+使用配套的预编译库重新构建应用。RGB/MIPI 使用双缓冲或三缓冲。
+提交成功仅表示已受理，确认显示需等待被跟踪帧的显示回执。
 
 - BSP 单独配置 Light-sleep 唤醒源。`touch_wake_from_isr` 在已绑定的触摸设备触发中断时通知应用。
   若要让第一次触摸只用于唤醒，应用先清理唤醒触摸报告，等手指抬起再恢复 UI。
@@ -193,7 +196,7 @@ ESP32-P4 待机示例的板测使用 `esp_display_present` 1.2.4。为在帧被�
 - 流式字体和 EAF4 播放依赖原挂载和打开的文件在待机期间保持有效。重新挂载前须关闭流。
   暂停的 UI 仍借用流式字体。若产品会给存储断电，可把字体预读到内存，或停止 UI 后再更换挂载。
 
-从示例可以看到保留 QSPI 面板和重建 DSI 面板的完整流程。[Light-sleep 示例](../../../examples/usage/light_sleep/README.md)
+[Light-sleep 示例](../../../examples/usage/light_sleep/README.md)演示了如何在待机时保留 QSPI 面板（S3 ST77916 和 C61 ST77926），以及如何在唤醒时重建 P4 的 MIPI-DSI 显示。UI 恢复次数只反映应用行为，是否进入浅睡眠请查看 IDF 的睡眠计数。
 
 ## 挂起与临时应用
 

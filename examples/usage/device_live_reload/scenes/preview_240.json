@@ -1,0 +1,46 @@
+{
+  "screen": "preview",
+  "w": 240,
+  "h": 240,
+  "screen_bg": "#111B24",
+  "font": "../fonts/DejaVuSans.ttf",
+  "objects": [
+    {
+      "type": "container",
+      "name": "settings",
+      "x": 36,
+      "y": 62,
+      "w": 168,
+      "h": 116,
+      "bg_color": "#203341",
+      "radius": 16
+    },
+    {
+      "type": "label",
+      "name": "heading",
+      "parent_name": "settings",
+      "x": 14,
+      "y": 12,
+      "w": 140,
+      "h": 28,
+      "text": "Settings",
+      "font_size": 20,
+      "fg_color": "#E4F1F5"
+    },
+    {
+      "type": "button",
+      "name": "counter",
+      "parent_name": "settings",
+      "callback": "count_tap",
+      "x": 14,
+      "y": 54,
+      "w": 140,
+      "h": 46,
+      "text": "Apply",
+      "font_size": 18,
+      "fg_color": "#10202A",
+      "bg_color": "#76DBC3",
+      "radius": 12
+    }
+  ]
+}

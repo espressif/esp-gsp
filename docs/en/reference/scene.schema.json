@@ -324,7 +324,7 @@
     "authoring",
     "canvas_resource_views"
   ],
-  "compiler_version": "0.13.0",
+  "compiler_version": "0.14.0",
   "protocol_version": 1,
   "registry_hash": "crc32:bd5005f5",
   "schema_version": 2,

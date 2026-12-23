@@ -258,14 +258,15 @@ gsp_add_bundle(<component-target>
 
 新增三个参数需要 GSPC 支持 `cli_resource_overrides`。加载 GFB 1.3 字体需要配套运行时。
 
-无 PSRAM 且未设置 `IMAGE_CACHE_BYTES` 时，默认关闭解码图片缓存。此时普通编码图片
-入口接受与占位图尺寸一致的 QOI；已准备的资源入口还支持 STORE/RLE。PNG/JPEG
-替换需要解码图片缓存。存在运行时图片目标且缓存关闭时，构建会给出
-`GSPC-RS-RUNTIME-IMAGE-CACHE` 警告。
-需要运行时 PNG/JPEG 时，启用 `CONFIG_ESP_GSP_ENABLE_IMAGE_CACHE`；使用显式
-Profile 时还需设置 `image_cache_enabled: true`。移除
-`--default-disable-image-cache` 覆盖，然后设置足够容纳解码图片的
-`IMAGE_CACHE_BYTES`。`65536` 字节只是预算示例，应根据实际图片尺寸选择。
+**没有 PSRAM 也能使用 GSP。** 自动配置只计入可分配的 PSRAM。没有 PSRAM 或设置
+`CONFIG_SPIRAM_USE_MEMMAP=y` 时，即使勾选 `CONFIG_ESP_GSP_ENABLE_IMAGE_CACHE`，
+`gsp_add_bundle()` 也默认使用区域解码，并按内部 RAM 限制动画预算。仅开启 XIP 不会把 PSRAM 加入堆。
+
+- 使用默认区域解码时，普通编码图片入口接受与占位图同尺寸的 QOI，已准备的资源还支持 STORE/RLE。
+- 使用 JPEG 编码或在运行时替换 PNG/JPEG 时，保持缓存开关开启。没有可分配的 PSRAM 时，在 `gsp_add_bundle()` 中显式设置正数 `IMAGE_CACHE_BYTES`。按同时使用的**解码后**图片估算预算，给业务留出内存；`65536` 只是示例，不是通用下限。
+- 自行注册外部堆时可用显式 `PROFILE` 描述实际配置。需要缓存时设 `image_cache_enabled: true`。直接调用 GSPC 时去掉 `--default-disable-image-cache`，用 `--image-cache-bytes` 指定预算。
+
+如果构建时出现 `GSPC-RS-RUNTIME-IMAGE-CACHE`，说明工程有运行时图片目标但缓存已关闭。可在生成的 `*.context.json` 中查看 `profile.image_cache_enabled`，不要仅凭预算数值判断缓存是否启用。
 
 ## 图片缓存与场景切换
 
@@ -314,8 +315,9 @@ if (result != ESP_GSP_CONFIG_SET_OK) {
 每帧固定首个进入缓存的渐变，避免多个渐变在条带间反复替换。键包含解析后的颜色、
 插值几何和裁剪区间，因此不会改变既有像素及 RGB565 抖动结果。
 
-配置 ABI 4 要求 GSPC、核心库、工程配置桥接层和调用方一起重新编译，不能
-混用现有 ABI 3 预编译库；构建工具也会拒绝 ABI 3 的编译器。GSPB/GSR 资源格式和
+配置 ABI 5 在容量表前新增了 `scene_image_window`。请使用 GSPC 0.14.0，
+一起重建核心库、工程配置桥接层和调用方，不要混用 ABI 4 的目标文件或预编译库。
+CMake 会拒绝 ABI 4 的编译器。GSPB/GSR 资源格式和
 配置 Schema 版本没有改变，重新编译后仍可加载已有的 Schema 2 资源包。
 
 ## 相关文档

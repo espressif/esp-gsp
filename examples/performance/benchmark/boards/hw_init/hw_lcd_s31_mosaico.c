@@ -17,7 +17,7 @@
 #include "esp_check.h"
 #include "esp_efuse.h"
 #include "esp_efuse_table.h"
-#include "esp_lcd_co5300.h"
+#include "co5300_480_init.h"
 #include "esp_lcd_panel_io.h"
 #include "esp_lcd_panel_ops.h"
 #include "esp_log.h"
@@ -37,24 +37,6 @@
 #define MOSAICO_LCD_DATA3      GPIO_NUM_9
 
 static const char *TAG = "hw_s31_mosaico";
-
-/* BSP cold-start sequence with TE enabled. No retained splash is adopted. */
-static const co5300_lcd_init_cmd_t s_vendor_init[] = {
-    {0x11, NULL, 0, 600},
-    {0xFE, (uint8_t[]){0x20}, 1, 0},
-    {0x19, (uint8_t[]){0x10}, 1, 0},
-    {0x1C, (uint8_t[]){0xA0}, 1, 0},
-    {0xFE, (uint8_t[]){0x00}, 1, 0},
-    {0xC4, (uint8_t[]){0x80}, 1, 0},
-    {0x3A, (uint8_t[]){0x55}, 1, 0},
-    {0x35, (uint8_t[]){0x00}, 1, 0},
-    {0x53, (uint8_t[]){0x20}, 1, 0},
-    {0x51, (uint8_t[]){0xFF}, 1, 0},
-    {0x63, (uint8_t[]){0xFF}, 1, 0},
-    {0x2A, (uint8_t[]){0x00, 0x00, 0x01, 0xDF}, 4, 0},
-    {0x2B, (uint8_t[]){0x00, 0x00, 0x01, 0xDF}, 4, 0},
-    {0x29, NULL, 0, 600},
-};
 
 static esp_err_t get_lcd_pins(gpio_num_t *clock, gpio_num_t *reset)
 {
@@ -114,8 +96,8 @@ esp_err_t hw_lcd_init(esp_display_present_target_config_t *out_target_config)
     ESP_GOTO_ON_ERROR(esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)SPI2_HOST,
                       &io_config, &io), fail, TAG, "panel IO");
     const co5300_vendor_config_t vendor = {
-        .init_cmds = s_vendor_init,
-        .init_cmds_size = sizeof(s_vendor_init) / sizeof(s_vendor_init[0]),
+        .init_cmds = s_co5300_480_init,
+        .init_cmds_size = sizeof(s_co5300_480_init) / sizeof(s_co5300_480_init[0]),
         .flags.use_qspi_interface = true,
     };
     const esp_lcd_panel_dev_config_t config = {
@@ -136,6 +118,7 @@ esp_err_t hw_lcd_init(esp_display_present_target_config_t *out_target_config)
         .hw = {
             .panel = panel,
             .io = io,
+            .spi_psram_dma_direct = io_config.flags.psram_dma_direct,
             .panel_type = ESP_DISPLAY_PRESENT_PANEL_IO,
             .input_pixel_format = ESP_DISPLAY_PRESENT_PIXEL_FORMAT_RGB565,
             .rotation = ESP_DISPLAY_PRESENT_ROTATE_0,

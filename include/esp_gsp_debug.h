@@ -7,7 +7,11 @@
 #pragma once
 
 /* Optional diagnostics and test instrumentation. Ordinary applications use
- * esp_gsp.h or the compiler-generated bundle header. */
+ * esp_gsp.h or the compiler-generated bundle header.
+ *
+ * sim_bridge measures published host frames only. Device-only counters and
+ * timings returned by void functions are zero when unavailable. Check the
+ * return value of boolean queries before using their output. */
 
 #include "esp_gsp.h"
 
@@ -63,8 +67,9 @@ typedef struct {
  * region-decoder buffers, display buffers, stacks and allocator overhead.
  * Input counts each owned submission once; callers must not TAKE one allocation
  * twice. No allocation or heap traversal. Task context only.
- * Pass sizeof(*out_stats). Returns false without modifying output for NULL or
- * a size mismatch; otherwise returns true, including on portable hosts.
+ * Pass sizeof(*out_stats). Returns false without modifying output for NULL,
+ * a size mismatch, or on sim_bridge where the renderer is separate.
+ * Returns true on the device and on portable hosts running the renderer.
  */
 bool esp_gsp_image_memory_stats(esp_gsp_image_memory_stats_t *out_stats,
                                 size_t stats_size);
@@ -117,14 +122,16 @@ typedef struct {
  *
  * Pass sizeof(*out_stats). On success the known prefix is copied, any extra
  * bytes are zeroed, and struct_size is the copied size. Returns false without
- * touching the output for NULL, a size below sizeof(uint32_t), or a busy record
+ * touching the output for an unsupported backend (including sim_bridge),
+ * NULL, a size below sizeof(uint32_t), or a busy record
  * (retry later). Call while the handle is alive, outside ISR context.
  */
 bool esp_gsp_update_error_stats(esp_gsp_handle_t gsp,
                                 esp_gsp_update_error_stats_t *out_stats,
                                 size_t stats_size);
 
-/** Monotonic count of rendered non-idle frames since startup. */
+/** Rendered non-idle frames since startup. On sim_bridge, counts host frame
+ * publications, as in esp_gsp_render_stats(). */
 uint32_t esp_gsp_frame_count(esp_gsp_handle_t gsp);
 
 /** Read rendered frames and cumulative render-path busy time.
@@ -339,8 +346,9 @@ typedef struct {
     uint32_t max_decode_us;
     uint32_t cache_hits;
     uint32_t cache_misses;
-    /** Resident image and rasterized vector bytes across live scene caches.
-     *  Excludes in-flight decode destinations. */
+    /** Logical bytes in live scene caches, excluding in-flight destinations.
+     *  Each scene counts shared pixels. For physical payload bytes across
+     *  instances, use esp_gsp_image_memory_stats() instead. */
     size_t cache_bytes;
     uint32_t cache_requests;
     uint32_t cache_coalesced;
