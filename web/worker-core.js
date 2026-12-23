@@ -7,8 +7,19 @@ export function serveCompiler({ createCompiler, subscribe, postMessage }) {
     setFile: (instance, params) => instance.setFile(params.path, params.bytes),
     setText: (instance, params) => instance.setText(params.path, params.text),
     removeFile: (instance, params) => instance.removeFile(params.path),
+    cacheStats: instance => instance.cacheStats(),
+    clearCache: instance => instance.clearCache(),
+    configureCache: (instance, params) => instance.configureCache(params),
     clear: instance => instance.clear(),
+    compileAssets: (instance, params) => instance.compileAssets(params),
+    bundleInfo: (instance, params) => instance.bundleInfo(params.bytes),
     compile: (instance, params) => instance.compile(params),
+    authoringSemantics: (instance, params) => instance.authoringSemantics(params),
+    authoringDependencies: (instance, params) => instance.authoringDependencies(params),
+    authoringVerify: (instance, params) => instance.authoringVerify(params),
+    authoringDetach: (instance, params) => instance.authoringDetach(params),
+    inspectAsset: (instance, params) => instance.inspectAsset(params),
+    fontTextInfo: (instance, params) => instance.fontTextInfo(params),
     schema: instance => instance.schema(),
     capabilities: instance => instance.capabilities,
   };
@@ -33,10 +44,19 @@ export function serveCompiler({ createCompiler, subscribe, postMessage }) {
           if (!Object.hasOwn(handlers, method)) throw new Error(`Unknown compiler method: ${method}`);
           result = handlers[method](await initialize(), params);
         }
-        const transfer = result?.bundle ? [result.bundle.buffer, ...[...result.files.values()].map(bytes => bytes.buffer)] : [];
+        const transfer = result?.bundle ? [result.bundle.buffer, ...[...(result.files?.values() ?? [])].map(bytes => bytes.buffer)] : [];
         postMessage({ id, ok: true, result }, transfer);
       } catch (error) {
-        postMessage({ id, ok: false, error: String(error.message || error) });
+        const message = String(error?.message || error);
+        const code = error?.code ?? (data?.method === "init" ? "GSPC-INIT" :
+          error instanceof WebAssembly.RuntimeError ? "GSPC-WASM-TRAP" :
+          error instanceof RangeError ? "GSPC-LIMIT" : "GSPC-REQUEST");
+        const path = typeof data?.params?.path === "string"
+          ? data.params.path
+          : typeof data?.params?.manifestPath === "string"
+            ? data.params.manifestPath
+            : undefined;
+        postMessage({ id, ok: false, error: message, errorInfo: { code, message, path } });
       }
     });
   });

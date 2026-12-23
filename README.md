@@ -179,9 +179,18 @@ compiler.capabilities.config            // { schema_version, abi_version }
 compiler.capabilities.apiVersion        // 1
 ```
 
+## Studio integration
+
+Use `sceneOverrides` for request-local drafts and `authoringGeometry: true` for
+per-scene descriptors. Check `compiler.capabilities.compilerFeatures` before
+loading portable projects. The browser API includes authoring queries,
+component transforms, localization, asset inspection, `fontTextInfo`,
+`compileAssets`, `bundleInfo` and cache controls. See the package declarations
+for the exact request and response shapes.
+
 ## TypeScript
 
-Full type definitions are included at `gspc-wasm/index.d.ts` (resolved via
+Full type definitions are included at `gspc-wasm/web/index.d.ts` (resolved via
 the `types` field in `package.json`). See `CompileOptions`, `Compilation`,
 `Compiler`, `WorkerRequest` and `WorkerResponse`.
 

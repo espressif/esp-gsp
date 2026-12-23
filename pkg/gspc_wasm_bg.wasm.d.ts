@@ -1,16 +1,30 @@
 /* tslint:disable */
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
+export const __wbg_compiledassets_free: (a: number, b: number) => void;
 export const __wbg_compiledproject_free: (a: number, b: number) => void;
 export const __wbg_compiler_free: (a: number, b: number) => void;
 export const capabilitiesJson: (a: number) => void;
+export const compiledassets_summary: (a: number, b: number) => void;
+export const compiledassets_takeBundle: (a: number, b: number) => void;
 export const compiledproject_fileCount: (a: number) => number;
 export const compiledproject_filePath: (a: number, b: number, c: number) => void;
 export const compiledproject_summary: (a: number, b: number) => void;
 export const compiledproject_takeBundle: (a: number, b: number) => void;
 export const compiledproject_takeFile: (a: number, b: number, c: number) => void;
+export const compiler_authoringDependencies: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => void;
+export const compiler_authoringDetach: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => void;
+export const compiler_authoringSemantics: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => void;
+export const compiler_authoringVerify: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => void;
+export const compiler_bundleInfo: (a: number, b: number, c: number, d: number) => void;
+export const compiler_cacheStats: (a: number, b: number) => void;
 export const compiler_clear: (a: number) => void;
+export const compiler_clearCache: (a: number) => void;
 export const compiler_compile: (a: number, b: number, c: number, d: number) => void;
+export const compiler_compileAssets: (a: number, b: number, c: number, d: number) => void;
+export const compiler_configureCache: (a: number, b: number, c: number) => void;
+export const compiler_fontTextInfo: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
+export const compiler_inspectAsset: (a: number, b: number, c: number, d: number, e: number) => void;
 export const compiler_new: () => number;
 export const compiler_removeFile: (a: number, b: number, c: number, d: number) => void;
 export const compiler_setFile: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
