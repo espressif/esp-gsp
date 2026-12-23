@@ -3,9 +3,11 @@
 // SPDX-License-Identifier: LicenseRef-Espressif-Modified-MIT
 
 import { createHash } from 'node:crypto'
+import { createReadStream } from 'node:fs'
 import { readFile, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
-import { GspError, inside, optional } from './project.js'
+import { artifactPath, GspError, inside, optional, readText } from './project.js'
+import { readFirmwareBudget, resolveCompiler } from './toolchain.js'
 
 export function samePath(left, right, paths = path) {
   return paths.relative(left, right) === ''
@@ -32,6 +34,7 @@ function ninjaInputs(output, rule, directory) {
 }
 
 export async function observeConfiguration(project, run, bundle) {
+  if (project.studio) return { inputs: [] }
   const { root, build, component, cache } = project
   const known = new Set([
     path.join(root, 'CMakeLists.txt'),
@@ -125,7 +128,25 @@ function requireFreshness(freshness, bundle) {
   }
 }
 
+async function registersScene(bundle, scene) {
+  for (const registered of bundle.scenes ?? []) {
+    if (samePath(await canonical(registered), scene)) return true
+  }
+  return false
+}
+
+export function sceneCheck(project, scene) {
+  return { name: 'gsp_verify', arguments: { project: project.root, scene } }
+}
+
 export async function selectBundle(project, report, { requested, scene, run } = {}) {
+  if (project.studio && !project.studio.context) {
+    const [scene] = project.studio.scenes
+    throw new GspError('studio_scene_required', 'Pass one scene path or open a Studio source export for a complete Bundle check.', {
+      scenes: project.studio.scenes,
+      ...(scene && { next_call: sceneCheck(project, scene) }),
+    })
+  }
   const contexts = report.contexts ?? []
   let candidates = contexts
   if (requested) {
@@ -137,12 +158,7 @@ export async function selectBundle(project, report, { requested, scene, run } = 
   } else if (scene) {
     candidates = []
     for (const entry of contexts) {
-      for (const registered of entry.scenes ?? []) {
-        if (samePath(await canonical(registered), scene)) {
-          candidates.push(entry)
-          break
-        }
-      }
+      if (await registersScene(entry, scene)) candidates.push(entry)
     }
     if (candidates.length === 0) return null
   }
@@ -158,11 +174,23 @@ export async function selectBundle(project, report, { requested, scene, run } = 
   }
   const bundle = candidates[0]
   if (bundle?.status !== 'observed') {
-    throw new GspError('bundle_unavailable', 'Select and build a GSP Bundle to obtain a usable context.', { contexts })
+    const message = !project.studio && bundle?.error_code === 'compiler_mismatch'
+      ? 'Set build_dir to the intended ESP-IDF build. Otherwise use its matching GSPC or rebuild the Bundle with the selected compiler.'
+      : 'Select and build a GSP Bundle to obtain a usable context.'
+    throw new GspError('bundle_unavailable', message, { contexts })
   }
   const observed = await observeConfiguration(project, run, bundle)
   const freshness = await bundleFreshness(project, bundle, observed)
   requireFreshness(freshness, bundle)
+  if (requested && scene && !(await registersScene(bundle, scene))) {
+    throw new GspError('scene_not_in_bundle',
+      'This scene is not registered in the selected Bundle. Check gsp_project_context for the matching scene and Bundle paths.', {
+        scene, bundle: bundle.path,
+        next_call: { name: 'gsp_project_context', arguments: {
+          project: project.root, ...(project.build.dir && { build_dir: project.build.dir }),
+        } },
+      })
+  }
   return { bundle, freshness, observed }
 }
 
@@ -174,4 +202,379 @@ export async function confirmBundle(project, selected) {
       bundle: selected.bundle.path,
     })
   }
+}
+
+export async function inspectProjectBundles(project, compiler) {
+  if (project.studio) {
+    const { context, scenes, deployable } = project.studio
+    return {
+      build_contract: context ? { status: 'observed' } : {
+        status: 'unavailable', message: 'Use gsp_verify with one scene or export the source from Studio for full Bundle checks.',
+      },
+      contexts: context ? [{ path: context, status: 'observed', scenes, deployable }] : [],
+      scenes,
+    }
+  }
+  if (project.build.status === 'stale' || project.build.status === 'invalid') {
+    return { build_contract: { status: project.build.status, message: project.build.message }, contexts: [], scenes: [] }
+  }
+  return (await compiler.json(['doctor', project.root, '--build', project.build.dir])).value
+}
+
+export function bundleConfiguration(selected) {
+  return selected
+    ? { kind: 'bundle', path: selected.bundle.path, freshness: selected.freshness }
+    : { kind: 'standalone' }
+}
+
+async function requireBuiltScenes(selection, contextTime) {
+  const scenes = selection.bundle.scenes ?? []
+  const states = await Promise.all(scenes.map(scene => optional(stat, scene)))
+  const changed = scenes.find((_, index) =>
+    !states[index]?.isFile() || states[index].mtimeMs > contextTime)
+  if (changed) {
+    throw new GspError('stale_bundle_artifacts', 'Rebuild the selected Bundle after changing a registered scene.', {
+      bundle: selection.bundle.path, scene: changed,
+    })
+  }
+}
+
+async function checkArtifactDependencies(project, inputs, run) {
+  const ninja = project.cache?.CMAKE_MAKE_PROGRAM
+  const graph = await optional(stat, path.join(inputs.buildDirectory, 'build.ninja'))
+  if (project.cache?.CMAKE_GENERATOR !== 'Ninja' || !ninja || !graph?.isFile()) {
+    return { status: 'scene_only', reason: 'ninja_graph_unavailable' }
+  }
+  const target = path.relative(inputs.buildDirectory, inputs.context).split(path.sep).join('/')
+  let result
+  try {
+    result = await run([ninja, '-n', '-d', 'explain', '--', target], inputs.buildDirectory, {
+      env: { NINJA_STATUS: '[%f/%t] ' }, timeoutMs: 5000,
+    })
+  } catch (error) {
+    if (!(error instanceof GspError) || error.code !== 'sandbox_denied') throw error
+    return { status: 'scene_only', reason: 'sandbox_denied' }
+  }
+  const output = result.stdout?.text ?? ''
+  const log = (result.stderr || output).trim().slice(-3000)
+  if (result.code === 0 && !result.stdout?.truncated && /^ninja: no work to do\.$/m.test(output.trim())) {
+    return { status: 'ninja_clean' }
+  }
+  const rebuild = result.code === 0 && /^\[\d+\/\d+\] /m.test(output)
+  if (rebuild || /missing and no known rule to make it/.test(log)) {
+    throw new GspError('stale_bundle_artifacts', 'Rebuild the selected Bundle after changing its build inputs.', {
+      bundle: inputs.context, log,
+    })
+  }
+  throw new GspError('bundle_dependency_check_failed', 'Ninja could not check the selected Bundle for pending rebuilds.', {
+    bundle: inputs.context, log,
+  })
+}
+
+export async function resolveInteractionArtifacts(project, run, { artifact, api, bundle, mode, budget_flash_bytes }, { buildStudio = false } = {}) {
+  const delivery = project.studio?.precompiled
+  const deliveredBundle = 'output/bundle.gspb'
+  if (delivery && artifact === undefined && api === undefined) {
+    artifact = deliveredBundle
+    api = 'output/bundle.api.json'
+  }
+  if (artifact !== undefined || api !== undefined) {
+    if (![artifact, api].every(file => typeof file === 'string' && file.trim()) || bundle !== undefined) {
+      throw new GspError('interaction_artifact_selection', 'Provide both artifact and api, or select a registered Bundle.')
+    }
+    const [binary, sidecar] = await Promise.all([
+      artifactPath(project, artifact, '.gspb'),
+      artifactPath(project, api, '.api.json'),
+    ])
+    // Spelling out Studio's default pair must still check the delivery manifest.
+    if (delivery && samePath(binary, await canonical(path.join(project.root, deliveredBundle)))) {
+      return { artifact: binary, api: sidecar, expected_sha256: delivery }
+    }
+    return { artifact: binary, api: sidecar }
+  }
+
+  if (buildStudio && project.studio && !project.studio.context) {
+    throw new GspError('studio_export_required',
+      'Open a Studio source export, or compile a deployable Bundle in Studio first. ' +
+      'Pass the latest successful bundlePath from .gsp-editor/last-compile.json as artifact ' +
+      'and the matching *_gsp.api.json beside it as api. Recompile after edits.')
+  }
+  if (project.build.status !== 'present' && !(buildStudio && project.studio?.context)) {
+    if (project.kind === 'scenes' && project.build.status === 'missing' && bundle !== undefined) {
+      throw new GspError('build_context_required',
+        'bundle selects a build context. To check a scene, pass scene to gsp_verify. ' +
+        'Omit bundle to preview or tap the only scene. For compiled files, pass artifact and api.')
+    }
+    throw new GspError('build_context_required', 'Build the GSP application or provide its build_dir.')
+  }
+  const compiler = await resolveCompiler(project, run)
+  const selection = await selectBundle(project, await inspectProjectBundles(project, compiler), {
+    requested: bundle, run,
+  })
+  if (project.studio) {
+    if (!selection.bundle.deployable && (mode !== 'preview' || budget_flash_bytes !== undefined)) {
+      throw new GspError('deployable_bundle_required',
+        'Update the firmware gsp_add_bundle call with DEPLOYABLE, rebuild, refresh the Studio context and export again. ' +
+        'For a screenshot only, use preview mode without a size limit. Check the original size with gsp_verify.')
+    }
+    return { selection, studio: { context: selection.bundle.path, compiler: compiler.argv } }
+  }
+  const directory = await realpath(project.build.dir)
+  const context = await realpath(selection.bundle.path)
+  if (!inside(directory, context)) {
+    throw new GspError('invalid_registered_artifacts', 'The registered context must be inside its build directory.')
+  }
+  const [data, state] = await Promise.all([readFile(context), stat(context)])
+  if (createHash('sha256').update(data).digest('hex') !== selection.freshness.context_sha256) {
+    throw new GspError('bundle_context_changed', 'The selected Bundle context changed. Retry with the current build.')
+  }
+  const snapshot = JSON.parse(data.toString('utf8'))
+  if (snapshot?.deployable !== true) {
+    throw new GspError('deployable_bundle_required', 'Build the selected Bundle with DEPLOYABLE for WASM interaction verification.')
+  }
+  const { bundle: binary, api_json: sidecar } = snapshot.artifacts ?? {}
+  const buildScope = { root: directory, workspace: directory }
+  if (![binary, sidecar].every(file => typeof file === 'string' && path.isAbsolute(file))) {
+    throw new GspError('invalid_registered_artifacts', 'Rebuild to generate the registered Bundle and API sidecar.')
+  }
+  await requireBuiltScenes(selection, state.mtimeMs)
+  let files
+  try {
+    files = await Promise.all([
+      artifactPath(buildScope, binary, '.gspb'),
+      artifactPath(buildScope, sidecar, '.api.json'),
+    ])
+  } catch (error) {
+    if (!(error instanceof GspError)) throw error
+    throw new GspError('invalid_registered_artifacts', 'Rebuild to generate both artifacts inside the selected build directory.', {
+      bundle: context, ...error.details,
+    })
+  }
+  const [artifactFile, apiFile] = files
+  const inputs = {
+    artifact: artifactFile, api: apiFile, selection, context, contextTime: state.mtimeMs, buildDirectory: directory,
+  }
+  await checkArtifactDependencies(project, inputs, run)
+  return inputs
+}
+
+export async function interactionReport(project, inputs, report, run) {
+  if (!inputs.selection) return report
+  await confirmBundle(project, inputs.selection)
+  if (inputs.studio) return {
+    ...report, configuration: bundleConfiguration(inputs.selection),
+    ...(report.status !== 'error' && { artifact_freshness: { status: 'compiled' } }),
+  }
+  await requireBuiltScenes(inputs.selection, inputs.contextTime)
+  const freshness = await checkArtifactDependencies(project, inputs, run)
+  return {
+    ...report,
+    configuration: bundleConfiguration(inputs.selection),
+    artifacts: { bundle: inputs.artifact, api_json: inputs.api },
+    artifact_freshness: freshness,
+  }
+}
+
+export function verificationReport({ code, value }, scope, compiler, selected) {
+  const report = Array.isArray(value) ? { diagnostics: value } : value
+  const diagnostics = report.diagnostics ?? []
+  const errors = diagnostics.filter(item => item.severity === 'error')
+  return {
+    status: code !== 0 || errors.length > 0 ? 'failed' : 'ok',
+    scope,
+    configuration: bundleConfiguration(selected),
+    compiler: compiler.info,
+    exit_code: code,
+    report: {
+      ...report,
+      diagnostic_count: diagnostics.length,
+      diagnostics: [...errors, ...diagnostics.filter(item => item.severity !== 'error')].slice(0, 40),
+    },
+  }
+}
+
+async function readRuntimeBudget(project, bundle, report) {
+  if (!report?.identity || !Array.isArray(report.per_scene) || !bundle.path.endsWith('.context.json')) {
+    return
+  }
+  const file = bundle.path.replace(/\.context\.json$/, '.runtime-budget.json')
+  const resolved = await optional(realpath, file)
+  if (!resolved || !inside(project.build.dir, resolved)) return
+  const info = await optional(stat, resolved)
+  if (!info?.isFile() || info.size > 16 * 1024) return
+  const source = await readText(resolved)
+  if (source === null) return
+
+  let budget
+  try {
+    budget = JSON.parse(source)
+  } catch {
+    return
+  }
+  if (budget?.schema_version !== 1 || !['content_id', 'crc32', 'bytes'].every(key =>
+    Number.isSafeInteger(report.identity[key]) && budget.identity?.[key] === report.identity[key])) return
+
+  const cache = budget.rgb565_background_cache
+  const positiveSize = value => Number.isSafeInteger(value) && value > 0
+  const validMode = mode => positiveSize(mode?.snapshot_psram_bytes) &&
+    typeof mode.list_viewport_overlaps === 'boolean'
+  if (cache?.target !== 'esp32p4' || cache.requires_psram !== true || !positiveSize(cache.mask_psram_bytes) ||
+      !Array.isArray(cache.scenes) || cache.scenes.length !== report.per_scene.length ||
+      !cache.scenes.every((scene, i) => scene?.scene_id === report.per_scene[i].scene_id &&
+        validMode(scene.whole_band) && validMode(scene.lower_partition))) return
+  return cache
+}
+
+async function readRenderingBudget(project, report) {
+  const target = project.build.description?.target
+  if (!['esp32c3', 'esp32p4'].includes(target) ||
+      report?.profile?.pixel_format !== 'rgb565' || !Array.isArray(report.per_scene)) return
+  const file = await optional(realpath, path.join(project.build.dir, 'config', 'sdkconfig.json'))
+  const dir = await optional(realpath, project.build.dir)
+  if (!file || !dir || !inside(dir, file)) return
+  const info = await optional(stat, file)
+  if (!info?.isFile() || info.size > 1024 * 1024) return
+  const source = await readText(file)
+  if (source === null) return
+  let sdkconfig
+  try {
+    sdkconfig = JSON.parse(source)
+  } catch {
+    return
+  }
+  if (sdkconfig?.IDF_TARGET !== target || sdkconfig.ESP_GSP_PREBUILT_COMPONENT === true) return
+  if (target === 'esp32p4') return p4StripBudget(report.per_scene, sdkconfig)
+  if (sdkconfig.ESP_GSP_C3_BOUNDED_BAKED_QOI !== true) return
+  const scenes = report.per_scene.flatMap(scene =>
+    Number.isSafeInteger(scene.scene_id) && scene.scene_id >= 0 &&
+    Number.isSafeInteger(scene.largest_baked_qoi_raw_bytes) && scene.largest_baked_qoi_raw_bytes > 0
+      ? [{ scene_id: scene.scene_id, largest_raw_tile_bytes: scene.largest_baked_qoi_raw_bytes }]
+      : [])
+  if (!scenes.length) return
+
+  const checkpoints = sdkconfig.ESP_GSP_C3_BAKED_QOI_CHECKPOINTS === true
+  const slots = sdkconfig.ESP_GSP_C3_BAKED_QOI_CHECKPOINT_SLOTS ?? 8
+  if (checkpoints && (!Number.isInteger(slots) || slots < 2 || slots > 8)) return
+  return { c3_baked_qoi: {
+    target: 'esp32c3',
+    evidence: 'generated_sdkconfig',
+    scenes: scenes.map(scene => ({
+      ...scene,
+      full_tile_decode_buffer_bytes: 0,
+      lazy_checkpoint_payload_bytes: checkpoints ? slots * 300 : 0,
+    })),
+  } }
+}
+
+function p4StripBudget(pages, config) {
+  const kib = config.ESP_GSP_TINT_CACHE_KIB ?? 0
+  if (!Number.isInteger(kib) || kib < 0 || kib > 4096) return
+  const borrow = config.ESP_GSP_BORROW_IMAGE_STRIPS === true &&
+    config.ESP_GSP_ENABLE_IMAGE_CACHE === true && config.ESP_GSP_ENABLE_JPEG === true
+  const scenes = []
+  for (const { scene_id, jpeg_strip_candidate: strip, tint_cache_candidate: tint } of pages) {
+    if (strip?.target !== 'esp32p4' || !Number.isSafeInteger(scene_id) || scene_id < 0) continue
+    const scene = { scene_id, resource_id: strip.resource_id }
+    if (strip.tint_panel && tint?.target === 'esp32p4' && tint.resource_id === strip.resource_id) {
+      const { bytes_per_row_with_tag: stride, source_rows: height } = tint
+      if (!Number.isSafeInteger(stride) || stride <= 0 || !Number.isSafeInteger(height) || height <= 0) continue
+      scene.tint_rows = borrow ? Math.min(height, Math.floor(kib * 1024 / stride)) : 0
+      scene.tint_payload_bytes = scene.tint_rows * stride
+    }
+    scenes.push(scene)
+  }
+  if (!scenes.length) return
+  return { p4_jpeg_strips: {
+    target: 'esp32p4', evidence: 'generated_sdkconfig',
+    borrow_configured: borrow, tint_budget_kib: borrow ? kib : 0, scenes,
+    note: 'One lazy allocation per image cache. Scene estimates are alternatives. Check Presenter support and actual reuse on device.',
+  } }
+}
+
+// A measurement is optional and never changes the compiler's verdict.
+// Keep it separate from the estimated budget, even when both match.
+export async function readTintProfile(project, bundle, report, strips, firmware) {
+  if (!strips?.borrow_configured || !strips.tint_budget_kib ||
+      !report?.identity || !bundle.path.endsWith('.context.json')) return
+  const invalid = { status: 'invalid' }
+  const stale = { status: 'mismatch' }
+  try {
+    const file = await optional(realpath, bundle.path.replace(/\.context\.json$/, '.tint-profile.json'))
+    if (!file) return
+    if (!inside(await realpath(project.build.dir), file)) return invalid
+    const info = await stat(file)
+    if (!info.isFile() || info.size > 256 * 1024) return invalid
+    const data = JSON.parse(await readFile(file, 'utf8'))
+    if (data?.schema_version !== 1 || !Array.isArray(data.samples) ||
+        !data.samples.length || data.samples.length > 64 ||
+        !/^[a-f0-9]{64}$/.test(data.firmware_sha256)) return invalid
+    if (data.target !== strips.target || data.tint_budget_kib !== strips.tint_budget_kib ||
+        !['content_id', 'crc32', 'bytes'].every(key => Number.isSafeInteger(report.identity[key]) &&
+          data.identity?.[key] === report.identity[key])) return stale
+    if (!firmware) return { status: 'firmware_unavailable' }
+    const hash = createHash('sha256')
+    for await (const chunk of createReadStream(firmware.image_path)) hash.update(chunk)
+    const sha = hash.digest('hex')
+    if (sha !== data.firmware_sha256) return stale
+    const measurements = []
+    const count = n => Number.isSafeInteger(n) && n >= 0
+    for (const sample of data.samples) {
+      if (!sample || typeof sample !== 'object') return invalid
+      const { scene_id, workload, frames, elapsed_us, gaps_us, first_submit_us, requested, reused, conflicts,
+        releases, peak_payload_bytes } = sample
+      const scene = strips.scenes.find(item => item.scene_id === scene_id)
+      if (!scene?.tint_rows || peak_payload_bytes > scene.tint_payload_bytes) return stale
+      if (typeof workload !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(workload) ||
+          ![frames, elapsed_us, requested, reused, conflicts, releases, peak_payload_bytes].every(count) ||
+          !elapsed_us || frames < 2 || reused + conflicts > requested ||
+          !Array.isArray(gaps_us) || !gaps_us.length || gaps_us.length >= frames ||
+          !gaps_us.every(n => count(n) && n > 0) ||
+          (first_submit_us !== undefined && (!Array.isArray(first_submit_us) ||
+            first_submit_us.length !== frames - gaps_us.length ||
+            !first_submit_us.every(n => count(n) && n > 0))) ||
+          gaps_us.reduce((sum, n) => sum + n, 0) +
+            (first_submit_us?.reduce((sum, n) => sum + n, 0) ?? 0) > elapsed_us) return invalid
+      gaps_us.sort((a, b) => a - b)
+      const percentile = p => gaps_us[Math.ceil(gaps_us.length * p / 100) - 1]
+      measurements.push({
+        scene_id, workload, frames, intervals: gaps_us.length,
+        submissions_per_second: Number((frames * 1e6 / elapsed_us).toFixed(3)),
+        p95_us: percentile(95), p99_us: percentile(99),
+        ...(first_submit_us && { first_submit_us }),
+        requested, reused, conflicts, releases, peak_payload_bytes,
+        reuse_pct: requested ? Number((100 * reused / requested).toFixed(2)) : null,
+        reuse: !requested ? 'unobserved' : reused < requested / 4 ? 'low' : 'observed',
+      })
+    }
+    return { status: 'matched', evidence: 'reported_device_samples', firmware_sha256: sha, measurements }
+  } catch (error) {
+    if (error instanceof SyntaxError || error.code) return invalid
+    throw error
+  }
+}
+
+export async function verifyProjectBundle(project, compiler, run, requested, budget) {
+  const selected = await selectBundle(project, await inspectProjectBundles(project, compiler), { requested, run })
+  const command = ['verify', '--context', selected.bundle.path]
+  if (budget !== undefined) command.push('--budget-flash', String(budget))
+  const result = await compiler.json(command, { allowFailure: true })
+  const [cache, rendering, firmware] = await Promise.all([
+    readRuntimeBudget(project, selected.bundle, result.value),
+    readRenderingBudget(project, result.value),
+    readFirmwareBudget(project, run),
+  ])
+  const profile = await readTintProfile(project, selected.bundle, result.value,
+    rendering?.p4_jpeg_strips, firmware)
+  await confirmBundle(project, selected)
+  const verification = verificationReport(result, 'bundle', compiler, selected)
+  if (profile) verification.report.tint_profile = profile
+  if (firmware) verification.report.firmware_budget = firmware
+  if (cache || rendering) {
+    verification.report.runtime_budget = {
+      ...verification.report.runtime_budget,
+      ...(cache && { rgb565_background_cache: cache }),
+      ...rendering,
+    }
+  }
+  return verification
 }

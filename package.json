@@ -1,10 +1,12 @@
 {
   "name": "gsp-deepseek-harness",
-  "version": "0.1.3",
-  "description": "Native ESP-GSP project, widget and verification tools for DeepSeek Harness",
+  "version": "0.2.0",
+  "description": "Inspect ESP-GSP projects, verify scenes and preview Studio exports in DeepSeek Harness",
+  "keywords": ["dsh-plugin", "deepseek-harness", "esp-gsp", "gsp-studio", "gspc", "esp-idf", "esp32", "esp32-c61", "乐鑫"],
+  "homepage": "https://github.com/espressif/esp-gsp/tree/dsh-plugin",
   "type": "module",
   "main": "./index.js",
-  "files": ["index.js", "bundle-context.js", "project.js", "toolchain.js", "cordis.patch.yml", "LICENSE", "README.md"],
+  "files": ["index.js", "bundle-context.js", "project.js", "scene-tools.js", "toolchain.js", "simulator-check.js", "cordis.patch.yml", "LICENSE", "README.md"],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/espressif/esp-gsp.git"
@@ -12,10 +14,10 @@
   "license": "LicenseRef-Espressif-Modified-MIT",
   "publishConfig": { "access": "public" },
   "engines": {
-    "dsh": "0.2.2-rc.5"
+    "dsh": "0.2.2-rc.5 || >=0.3.0-rc.1 <0.4.0-0"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-tools": "0.2.2-rc.5"
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.5 || >=0.3.0-rc.1 <0.4.0-0"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh-tools": { "optional": true }

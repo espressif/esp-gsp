@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: LicenseRef-Espressif-Modified-MIT
 
 import { readFile, readdir, realpath, stat } from 'node:fs/promises'
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 export class GspError extends Error {
   constructor(code, message, details = {}) {
@@ -11,6 +11,10 @@ export class GspError extends Error {
     this.code = code
     this.details = details
   }
+}
+
+export function errorDetails(error) {
+  return { code: error.code, message: error.message, ...error.details }
 }
 
 export async function optional(read, path) {
@@ -47,6 +51,14 @@ export async function scenePath(project, path) {
   return actual
 }
 
+export async function artifactPath(project, path, suffix) {
+  const actual = await workspacePath(project.workspace, resolve(project.root, path))
+  if (!actual.endsWith(suffix) || !(await stat(actual)).isFile()) {
+    throw new GspError('invalid_artifact', `Select an existing ${suffix} file.`, { path })
+  }
+  return actual
+}
+
 async function isGspComponent(root) {
   const marker = await optional(stat, join(root, 'cmake', 'gsp_toolchain.cmake'))
   return marker?.isFile() ?? false
@@ -54,10 +66,18 @@ async function isGspComponent(root) {
 
 async function projectKind(root) {
   const cmake = (await readText(join(root, 'CMakeLists.txt'))) ?? ''
-  if (/(?:[/\\]tools[/\\]cmake[/\\]project\.cmake|\bidf_build_process\s*\()/i.test(cmake)) {
+  // Ignore disabled examples and mentions of an SDK path in other commands.
+  const commands = cmake.replace(/#\[(=*)\[[\s\S]*?\]\1\]/g, '')
+  const includes = commands.matchAll(/^[ \t]*include\s*\(\s*(?:"([^"\r\n]+)"|([^\s)#"]+))/gim)
+  if (/^[ \t]*idf_build_process\s*\(/im.test(commands) ||
+      Array.from(includes).some(([, quoted, path]) => /(?:^|[/\\])tools[/\\]cmake[/\\]project\.cmake$/i.test(quoted ?? path))) {
     return 'esp-idf'
   }
   if (await isGspComponent(root)) return 'gsp-component'
+  if ((await optional(stat, join(root, '.gsp-editor', 'project.json')))?.isFile()) return 'studio'
+  if ((await optional(stat, join(root, 'delivery.json')))?.isFile() &&
+      ((await optional(stat, join(root, 'build-context.json')))?.isFile() ||
+       (await optional(stat, join(root, 'firmware-context.json')))?.isFile())) return 'studio'
   if ((await optional(stat, join(root, 'scenes')))?.isDirectory() &&
       (await optional(stat, join(root, '.gspc_version')))?.isFile()) return 'scenes'
   return null
@@ -78,6 +98,13 @@ async function nestedProjects(root) {
     }
     if (candidate.depth === 3) continue
     const entries = (await optional(readdirWithTypes, candidate.root)) ?? []
+    // A custom CMake build may contain copied projects. Keep the selected root and in-source builds.
+    if (candidate.depth &&
+        entries.some(entry => entry.name === 'CMakeCache.txt' && entry.isFile()) &&
+        entries.some(entry => entry.name === 'CMakeFiles' && entry.isDirectory()) &&
+        !entries.some(entry => entry.name === 'CMakeLists.txt' && entry.isFile())) {
+      continue
+    }
     for (const entry of entries) {
       if (queue.length === 256) break
       if (entry.isDirectory() && !/^(?:\.|build(?:$|[-_])|managed_components$|node_modules$|target$)/.test(entry.name)) {
@@ -92,15 +119,27 @@ function readdirWithTypes(path) {
   return readdir(path, { withFileTypes: true })
 }
 
+const projectNotFoundMessage =
+  'Open or select an ESP-IDF application, Studio project or export, or ESP-GSP checkout. ' +
+  'For standalone scenes, put your GSPC version in .gspc_version next to scenes/ (for example, 0.14.0).'
+
 async function chooseProject(workspace, cwd, requested) {
   if (requested) {
     const root = await workspacePath(workspace, resolve(cwd, requested))
     const kind = await projectKind(root)
     if (kind) return { root, kind }
-    throw new GspError('project_not_found', 'Select an ESP-IDF application, ESP-GSP checkout or pinned scene directory.', { root })
+    throw new GspError('project_not_found', projectNotFoundMessage, { root })
   }
   for (let root = cwd; inside(workspace, root); root = dirname(root)) {
     const kind = await projectKind(root)
+    // Studio also saves metadata in ui/. Prefer the enclosing delivery or application when in scope.
+    if (kind === 'studio' && basename(root) === 'ui' && root !== workspace) {
+      const parent = dirname(root)
+      const owner = await projectKind(parent)
+      if (owner === 'esp-idf' || (owner === 'studio' && (await optional(stat, join(parent, 'build-context.json')))?.isFile())) {
+        return { root: parent, kind: owner }
+      }
+    }
     if (kind) return { root, kind }
     if (root === workspace) break
   }
@@ -109,7 +148,79 @@ async function chooseProject(workspace, cwd, requested) {
   if (candidates.length > 1) {
     throw new GspError('project_selection_required', 'Specify the project path for this call.', { candidates })
   }
-  throw new GspError('project_not_found', 'Open the application directory or specify its project path.', { cwd })
+  throw new GspError('project_not_found', projectNotFoundMessage, { cwd })
+}
+
+async function studioMetadata(root, path) {
+  const file = await workspacePath(root, path)
+  let value
+  try {
+    value = JSON.parse(await readText(file))
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error
+    throw new GspError('invalid_studio_metadata', 'Repair the invalid JSON or export the source again.', { path })
+  }
+  if (value?.schema_version !== 1) {
+    throw new GspError('invalid_studio_metadata', 'Open and save the project in Studio or export the source again.', { path })
+  }
+  return value
+}
+
+async function studioScenes(root, scenes) {
+  if (!Array.isArray(scenes) || scenes.some(path => typeof path !== 'string' || !path.trim())) {
+    throw new GspError('invalid_studio_metadata', 'Save a valid scene order in Studio.')
+  }
+  return Promise.all(scenes.map(path => scenePath({ root, workspace: root }, path)))
+}
+
+// Source deliveries are relocatable. Only the compiler's temporary copy uses absolute paths.
+export async function readStudioContext(path) {
+  const root = dirname(path)
+  const spec = await studioMetadata(root, path)
+  if (spec.deployable !== undefined && typeof spec.deployable !== 'boolean') {
+    throw new GspError('invalid_studio_metadata', 'Expected a boolean deployable flag in build-context.json.', { path })
+  }
+  spec.scenes = await studioScenes(root, spec.scenes)
+  if (!spec.scenes.length || spec.components_dir != null) {
+    throw new GspError('invalid_studio_metadata', 'Export the Studio source with its scenes and embedded components.', { path })
+  }
+  if (spec.localization) {
+    const catalog = spec.localization.catalog
+    if (typeof catalog !== 'string' || !catalog) {
+      throw new GspError('invalid_studio_metadata', 'Select the localization catalog in Studio.', { path })
+    }
+    spec.localization.catalog = await workspacePath(root, resolve(root, catalog))
+  }
+  return spec
+}
+
+async function describeStudio(root) {
+  const file = join(root, 'build-context.json')
+  const spec = (await optional(stat, file))?.isFile() ? await readStudioContext(file) : null
+  const editor = join(root, '.gsp-editor', 'project.json')
+  const metadata = (await optional(stat, editor))?.isFile() ? await studioMetadata(root, editor) : {}
+  const manifest = join(root, 'delivery.json')
+  if ((await optional(stat, manifest))?.isFile()) {
+    const delivery = await studioMetadata(root, manifest)
+    if (!spec && delivery.kind === 'precompiled' && delivery.deployable === true && /^[a-f0-9]{64}$/.test(delivery.bundleHash)) {
+      return { precompiled: delivery.bundleHash, scenes: [], deployable: true }
+    }
+    if (!spec || delivery.kind !== 'source') {
+      throw new GspError('invalid_studio_metadata', 'Open a complete source or precompiled Studio export.')
+    }
+  }
+  const compiler = spec?.compiler?.gspc_version ?? metadata.toolchain?.gspc
+  const preview = metadata.preview ?? {}
+  const components = preview.components_dir
+  return {
+    context: spec ? file : null,
+    scenes: spec?.scenes ?? await studioScenes(root, preview.scene_paths ?? metadata.scene_order ?? []),
+    compiler: typeof compiler === 'string' ? compiler : null,
+    deployable: spec?.deployable === true,
+    components: !spec && typeof components === 'string' && components
+      ? await workspacePath(root, resolve(root, components)) : null,
+    pixel_format: spec?.profile?.pixel_format ?? preview.pixel_format,
+  }
 }
 
 async function describeBuild(root, requested) {
@@ -197,6 +308,10 @@ export async function resolveProject(cwd, sessionRoot, args) {
   const workspace = await realpath(sessionRoot)
   const current = await workspacePath(workspace, resolve(cwd))
   const project = await chooseProject(workspace, current, args.project)
+  if (project.kind === 'studio') {
+    const studio = await describeStudio(project.root)
+    return { ...project, workspace, studio, build: { status: 'not_applicable', dir: null }, cache: {}, component: null }
+  }
   const build = await describeBuild(project.root, args.build_dir)
   const cache = await buildCache(project.root, build)
   const component = await findComponent({ ...project, build })
